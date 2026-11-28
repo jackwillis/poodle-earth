@@ -47,6 +47,11 @@ int main(int argc, char** argv) {
         XCloseDisplay(d);
         return 3; // Not discovered yet; host owns the deadline.
     }
+    XWindowAttributes attributes{};
+    if (!XGetWindowAttributes(d, w, &attributes) || attributes.map_state != IsViewable) {
+        XCloseDisplay(d);
+        return 3;
+    }
     int result = 0;
     if (std::strcmp(argv[1], "capture") == 0) {
         Window root = 0;
