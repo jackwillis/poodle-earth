@@ -246,6 +246,17 @@ if(GLOBE_BUILD_TESTS)
     set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
+      add_executable(x11_acceptance_adapter tests/x11_acceptance_adapter.cpp)
+      target_include_directories(x11_acceptance_adapter PRIVATE ${X11_INCLUDE_DIR})
+      target_link_libraries(x11_acceptance_adapter PRIVATE ${X11_LIBRARIES})
+      add_test(NAME x11_acceptance
+        COMMAND ${XVFB_RUN} -a -e ${CMAKE_BINARY_DIR}/x11-acceptance-xvfb.log
+                -s "-screen 0 1000x700x24"
+                ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance.py
+                $<TARGET_FILE:poodle-earth-x11> $<TARGET_FILE:x11_acceptance_adapter>
+                ${CMAKE_BINARY_DIR}/x11-acceptance)
+      set_tests_properties(x11_acceptance PROPERTIES TIMEOUT 90
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
       # Smoke tests against a private virtual X server at both common depths. trace1 includes a
       # resize, so the buffer-recreation path runs too.
       foreach(depth 24 16)
