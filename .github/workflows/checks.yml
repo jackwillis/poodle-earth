@@ -72,12 +72,19 @@ jobs:
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Prove graphical acceptance detects real application regressions
+        run: |
+          xvfb-run -a -e build/x11-mutations-xvfb.log -s "-screen 0 1000x700x24" \
+            python3 tests/check_x11_acceptance_mutations.py \
+            build/x11_acceptance_adapter build/x11-acceptance-mutations
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: x11-acceptance-gcc
           path: |
             build/x11-acceptance/
+            build/x11-acceptance-mutations/
+            build/x11-mutations-xvfb.log
             build/x11-acceptance-xvfb.log
             build/Testing/Temporary/LastTest.log
       - name: Lint (clang-tidy 22.1.8)
