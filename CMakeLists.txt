@@ -239,6 +239,9 @@ if(GLOBE_BUILD_TESTS)
              $<TARGET_FILE:poodle-earth-x11> --version)
     set_tests_properties(x11_version PROPERTIES PASS_REGULAR_EXPRESSION
                          "^poodle-earth ${PROJECT_VERSION} [(]build ")
+    add_test(NAME x11_help COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+             $<TARGET_FILE:poodle-earth-x11> --help)
+    set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
       # Smoke tests against a private virtual X server at both common depths. trace1 includes a
