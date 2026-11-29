@@ -29,8 +29,18 @@ void PrefsPane::attach(Window owner, int x, int y, const Preferences& current) {
                                   BlackPixel(display_, screen), WhitePixel(display_, screen));
     XSelectInput(display_, window_, ExposureMask | ButtonPressMask);
     gc_ = XCreateGC(display_, window_, 0, nullptr);
+    if (font_)
+        XSetFont(display_, gc_, font_->fid);
     XStoreName(display_, window_, "Poodle Earth preferences");
     XMapWindow(display_, window_);
+}
+void PrefsPane::set_font(XFontStruct* font) {
+    font_ = font;
+    if (gc_ && font_) {
+        XSetFont(display_, gc_, font_->fid);
+        if (window_)
+            draw();
+    }
 }
 void PrefsPane::place(int x, int y) {
     if (window_)
