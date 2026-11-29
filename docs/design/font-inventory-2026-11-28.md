@@ -23,8 +23,9 @@ checked against hardware.
    `XLoadQueryFont` with a pixel size of 12 loads Liberation Sans. They are unhinted outlines drawn
    without antialiasing by the core protocol.
 4. **They fail at 9 px.** In the specimen, Liberation Sans at 9 px drops stems ("L berat on", "Karach",
-   "Benga uru"); 10 px is acceptable and 12 px is good. The 9 px small-city size (#219) is therefore
-   unsafe on X11 with an unhinted face. X11 needs a minimum size of 10, or a hinted bitmap face at 9.
+   "Benga uru"); 10 px is acceptable and 12 px is good. X11 already draws small cities at 10 px
+   (`x11/main.cpp:205`); Classic draws them at 9 pt. The specimen is the reason not to copy Classic's 9 to X11
+   when sizes are unified: X11 needs a minimum size of 10, or a hinted bitmap face at 9.
 5. **Digits.** All the scalable faces tried have equal-width digits at 10 and 12 px (Liberation Sans
    `1111111111`, `0000000000` and `8888888888` measure the same width). Helvetica and Arial digits are
    tabular by design; Palatino's are not guaranteed, and I did not test any Macintosh face. The runtime
