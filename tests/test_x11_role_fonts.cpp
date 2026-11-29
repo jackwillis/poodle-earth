@@ -77,9 +77,22 @@ int main() {
             "A line of body text that is long enough to need wrapping in a narrow card.";
         card.line_count = 1;
         info.show(card); // wraps in the body font and draws; must not crash with either font null
+        // The GC drawing the body is never left on the heading font. With a body font it is the
+        // body font; with none it is the server default, even when a heading font is set.
+        InfoWindow reference(d);
+        reference.attach(owner, 0, 0, 220, 150);
+        const Font server_default = reference.gc_font();
+        CHECK(server_default != 0);
+        CHECK(info.gc_font() == body->fid);
+        info.set_fonts(fonts.font(FontRole::card_heading), nullptr);
+        info.show(card);
+        CHECK(info.gc_font() == server_default);
         info.set_fonts(nullptr, nullptr);
         info.show(card);
+        CHECK(info.gc_font() == server_default);
         info.set_fonts(fonts.font(FontRole::card_heading), body);
+        info.show(card);
+        CHECK(info.gc_font() == body->fid);
         StyleWindow looks(d);
         looks.set_font(body);
         looks.attach(owner, 0, 160, 0);
