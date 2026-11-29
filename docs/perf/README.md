@@ -227,3 +227,9 @@ point decoder 696 and 476. Both compile warning-free with the Retro68 PowerPC an
 (compile only). Not measured: running on OS 9, tiled decoding, decode into the terrain scene, or
 real floppy reads. Cost reading (inference): a 1 degree pack costs about 19 ms once at load, and a
 0.25 degree pack about 0.3 s, so it should decode once at load or per region, not per frame.
+
+## Other measurement records
+
+- [Compression sizes, 2026-11-01](compression.md) · [compression experiment](compression-experiment.md)
+- [Scene payload accounting, 2026-11-09](scene-memory-2026-11-09.md) · [settle path, 2026-11-09](settle-20261109.md)
+- [Renderer correctness and G4 measurement review, 2026-11-10](g4-validation-20261110.md) · [measured renderer integration and startup vectors, 2026-11-10](renderer-integration-20261110.md)
