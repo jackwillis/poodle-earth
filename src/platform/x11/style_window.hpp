@@ -21,11 +21,17 @@ class StyleWindow {
     void set_current(int row);
     Result handle(const XEvent& event);
 
+    // The chrome font, from the role table; null keeps the server default. The font belongs to the
+    // caller.
+    void set_font(XFontStruct* font);
+    XFontStruct* font() const { return font_; }
+
   private:
     void draw();
     Display* display_;
     Window window_ = 0;
     GC gc_ = nullptr;
+    XFontStruct* font_ = nullptr;
     int current_ = 0;
 };
 } // namespace globe

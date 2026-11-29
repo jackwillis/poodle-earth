@@ -17,6 +17,11 @@ class InfoWindow {
     const InfoCard& card() const { return card_; }
     bool handle(const XEvent& event);
     std::size_t scrolls() const { return scrolls_; }
+    // The card heading and body fonts, from the role table. Either may be null (the GC's font is
+    // used). The body font is also what the text is wrapped in. The fonts belong to the caller.
+    void set_fonts(XFontStruct* heading, XFontStruct* body);
+    XFontStruct* heading_font() const { return heading_; }
+    XFontStruct* body_font() const { return body_; }
 
   private:
     void draw();
@@ -25,6 +30,8 @@ class InfoWindow {
     Display* display_;
     Window window_ = 0;
     GC gc_ = nullptr;
+    XFontStruct* heading_ = nullptr;
+    XFontStruct* body_ = nullptr;
     InfoCard card_{};
     WrappedCard wrapped_{};
     int width_ = 220, height_ = 150, offset_ = 0;

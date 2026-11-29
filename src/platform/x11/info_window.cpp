@@ -25,8 +25,20 @@ void InfoWindow::attach(Window owner, int x, int y, int width, int height) {
     XSelectInput(display_, window_,
                  ExposureMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask);
     gc_ = XCreateGC(display_, window_, 0, nullptr);
+    if (body_)
+        XSetFont(display_, gc_, body_->fid);
     XStoreName(display_, window_, "Poodle Earth information");
     XMapWindow(display_, window_);
+}
+void InfoWindow::set_fonts(XFontStruct* heading, XFontStruct* body) {
+    heading_ = heading;
+    body_ = body;
+    if (!gc_ || !body_)
+        return;
+    XSetFont(display_, gc_, body_->fid);
+    rewrap();
+    if (window_)
+        draw();
 }
 void InfoWindow::place(int x, int y, int width, int height) {
     if (!window_)
@@ -78,8 +90,12 @@ void InfoWindow::draw() {
     XRectangle clip{4, 0, static_cast<unsigned short>(std::max(1, width_ - 28)),
                     static_cast<unsigned short>(height_)};
     XSetClipRectangles(display_, gc_, 0, 0, &clip, 1, Unsorted);
+    if (heading_)
+        XSetFont(display_, gc_, heading_->fid);
     XDrawString(display_, window_, gc_, 8, 22, card_.title.data(),
                 static_cast<int>(card_.title.size()));
+    if (body_)
+        XSetFont(display_, gc_, body_->fid); // the body, and the next wrap, use this one
     const int visible = std::max(1, (height_ - 48) / 20);
     for (int i = 0; i < visible && offset_ + i < static_cast<int>(wrapped_.count); ++i) {
         const auto line = wrapped_.rows[static_cast<unsigned>(offset_ + i)];
