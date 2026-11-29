@@ -179,7 +179,9 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 ### Not in this pass
 
 Capitals, oceans, seas, lakes, mountains, rivers and the wordmark have no data layer yet. Tracking
-(letterspacing) is left out: QuickDraw has no native tracking, so it means drawing character by character.
+(letterspacing) is left out of the first pass, not ruled out: Classic has `CharExtra(Fixed)` (declared in the Retro68
+multiversal `Multiverse.h`, trap 0xAA23; not yet run on the G4), and X11 would draw character by character.
+Corrected 2026-11-28: an earlier draft said QuickDraw has no native tracking.
 Xft or fontconfig is not proposed here; whether to adopt it is an owner decision once the inventory covers
 the NetBSD and Debian targets.
 
