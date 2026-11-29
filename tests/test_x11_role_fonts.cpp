@@ -10,11 +10,13 @@
 #include "style_window.hpp"
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <cctype>
 #include <cstdio>
 #include <string>
 using namespace globe;
 
-// The XLFD name a loaded font was opened from, lower-cased by the server's naming.
+// The XLFD name a loaded font was opened from, lower-cased: servers differ in capitalisation
+// (NetBSD's bitmap fonts are "-Adobe-Helvetica-Bold-R-Normal-…").
 static std::string font_name(Display* d, XFontStruct* font) {
     Atom value = 0;
     if (!font || !XGetFontProperty(font, XA_FONT, &value))
@@ -23,6 +25,8 @@ static std::string font_name(Display* d, XFontStruct* font) {
     std::string name = raw ? raw : "";
     if (raw)
         XFree(raw);
+    for (char& c : name)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return name;
 }
 
