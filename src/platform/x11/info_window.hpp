@@ -22,16 +22,22 @@ class InfoWindow {
     void set_fonts(XFontStruct* heading, XFontStruct* body);
     XFontStruct* heading_font() const { return heading_; }
     XFontStruct* body_font() const { return body_; }
+    // The font id the GC will draw the next text in, for tests: the body font, or the server
+    // default when there is none. Never the heading font.
+    Font gc_font() const;
 
   private:
     void draw();
     void rewrap();
+    void apply_fonts();
     void scroll(int lines);
     Display* display_;
     Window window_ = 0;
     GC gc_ = nullptr;
+    GC heading_gc_ = nullptr; // draws the title; the body GC never takes the heading font
     XFontStruct* heading_ = nullptr;
     XFontStruct* body_ = nullptr;
+    bool body_applied_ = false; // the body GC has been given a body font
     InfoCard card_{};
     WrappedCard wrapped_{};
     int width_ = 220, height_ = 150, offset_ = 0;
