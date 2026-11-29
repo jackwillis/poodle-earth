@@ -3,7 +3,7 @@
 // X11 front end: one window showing the globe. Sleeps until input or a one-shot wake, turns
 // X events into Msgs, runs update(), and renders only when update() asks for a redraw.
 //
-//   poodle-earth --version
+//   poodle-earth --help | --version
 //   poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] [--script TRACE [--exit-when-done]]
 //             [--idle-seconds N] [--verify-pixels] [--stats] [--no-zoom-preview]
 //             [--finish-refinement]
@@ -1215,6 +1215,27 @@ class App {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
+        std::puts(R"(Usage: poodle-earth [options]
+An offline globe for X11.
+
+Options:
+  -h, --help          Show this help and exit.
+  --version           Show the version, build commit and date, then exit.
+  --size WxH          Set the initial globe size in pixels.
+  --atlas FILE        Load a local atlas in place of the built-in atlas.
+  --elevation FILE    Load a local elevation pack. Repeat up to three times.
+
+Diagnostics:
+  --script TRACE       Replay a recorded interaction trace.
+  --exit-when-done     Exit when trace replay is complete.
+  --idle-seconds N     Measure idle time for N seconds after replay (0-3600).
+  --verify-pixels      Check displayed pixels against the rendered frame.
+  --stats              Print JSON timing and frame statistics.
+  --no-zoom-preview    Disable the quick zoom preview.
+  --finish-refinement  Finish each refinement before the next trace message.)");
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
         const auto revision =
             kBuildRevision.empty() ? std::string_view("unavailable") : kBuildRevision;
@@ -1262,11 +1283,9 @@ int main(int argc, char** argv) {
             opt.stats = true;
         } else {
             std::fprintf(stderr,
-                         "usage: poodle-earth --version\n"
-                         "       poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] "
-                         "[--script TRACE "
-                         "[--exit-when-done]] [--idle-seconds N] [--verify-pixels] [--stats] "
-                         "[--no-zoom-preview] [--finish-refinement]\n");
+                         "poodle-earth: unknown or incomplete option '%s'\n"
+                         "Try 'poodle-earth --help' for usage.\n",
+                         argv[i]);
             return 2;
         }
     }

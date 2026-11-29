@@ -239,6 +239,9 @@ if(GLOBE_BUILD_TESTS)
              $<TARGET_FILE:poodle-earth-x11> --version)
     set_tests_properties(x11_version PROPERTIES PASS_REGULAR_EXPRESSION
                          "^poodle-earth ${PROJECT_VERSION} [(]build ")
+    add_test(NAME x11_help COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+             $<TARGET_FILE:poodle-earth-x11> --help)
+    set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
       # Smoke tests against a private virtual X server at both common depths. trace1 includes a
@@ -263,7 +266,9 @@ if(GLOBE_BUILD_TESTS)
       endforeach()
       add_executable(test_x11_approved_repaint tests/test_x11_approved_repaint.cpp
         src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
-      target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR})
+      # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
+      add_dependencies(test_x11_approved_repaint x11_build_revision)
+      target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
       target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_fineelevation globe_embedded_places
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
