@@ -65,8 +65,8 @@ face. The size ternary and the save/restore block are the main duplication. X11 
 
 ## NetBSD 11.1/amd64 guest (measured 2026-11-28)
 
-Run in the persistent test guest on a new overlay (`L3-fonts-20261128`), Xvfb inside the guest. Raw notes
-are in the fixture's `evidence/20261128-font-inventory/README.txt`.
+Run in the NetBSD 11.1/amd64 test guest, with Xvfb inside the guest and read-only queries. The raw notes are
+kept locally and are not committed.
 
 - **Bitmap Helvetica is present** (Adobe, 75 dpi), medium and bold, at pixel sizes 8, 10, 12, 14, 18 and 24.
   The three X11 label loads (12 plain, 12 bold, 10 plain) all match. A request for 9 px loads, but 9 is not
