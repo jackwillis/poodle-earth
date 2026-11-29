@@ -34,7 +34,7 @@ candidate experiment remain in [the preceding report](g4-validation-20261110.md)
   #107. Full final host suite 61/61 and all 3 fresh CI jobs passed. G4 renderer-source revalidation is
   below. Merged as `1f4a818`; post-merge main run 42940777120 passed all 3 jobs.
 
-The original owner diff in `/home/jack/code/globe` remains unmodified and unstaged, SHA256
+The original owner diff in `<repo>` remains unmodified and unstaged, SHA256
 `3dec60be5c86a925ee26fcae85b2ee989f95df2df07d768e5b4434fc4ad38bfc`. Its contents are now represented
 in merged code, with the new list phase reconciled. Do not blindly update that dirty local main.
 No force push, release, destructive cleanup or other-session process termination occurred.

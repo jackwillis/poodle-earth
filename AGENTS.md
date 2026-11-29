@@ -115,6 +115,13 @@ issues/labels/milestones as the source of truth.
 - Follow §2 for task-branch pushes and actions that require explicit approval.
   Never commit binaries, archives, disk images or secrets. Never write
   preferences or caches on a user's machine silently (#49).
+- **This repository is public. Never commit agent-to-agent or session material:** no memos,
+  handoffs, session logs, transcripts, chat quotes or "interagent" notes, and nothing about the
+  owner's private setup (IP addresses, hostnames, share or FTP paths, logins, SSH aliases, home
+  paths, machine inventories, email addresses). Coordination goes in a brief comment on the
+  owning issue or PR, in public facts only (revision, command, result, next step). Put anything
+  longer in the issue, or tell the owner. If unsure whether something is private, do not commit
+  it; ask. Another file's precedent does not authorise it. See docs/public-repo-hygiene.md.
 - Local work: never `git add -A`, `reset --hard`, `clean`, `stash --all`, or delete a branch or
   worktree. Note unique commits that are not on main before anything destructive.
 - Keep the Elm-style Model / Msg / update / Effects core; portable C++20 with no
