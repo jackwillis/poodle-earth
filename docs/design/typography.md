@@ -130,13 +130,22 @@ entry is a last resort so chrome never vanishes; a label layer whose list resolv
 
 | Class | Classic (QuickDraw) | X11 (core XLFD, as proposed) |
 | --- | --- | --- |
-| Sans (Helvetica) | Helvetica, Geneva, the system font | `helvetica`, `liberation sans`, `arimo`, `dejavu sans`, `fixed` |
-| Serif (Palatino) | Palatino, New York, Times | `palatino`, `p052`, `liberation serif`, `utopia`, `fixed` |
-| Mono | Monaco, Courier | `liberation mono`, `courier 10 pitch`, `fixed` |
+| Sans (Helvetica) | Helvetica, Geneva, the system font | `helvetica`, `liberation sans`, `luxi sans`, `bitstream vera sans`, `fixed` |
+| Serif (Palatino) | Palatino, New York, Times | `palatino`, `liberation serif`, `utopia`, `fixed` |
+| Mono | Monaco, Courier | `liberation mono`, `luxi mono`, `courier 10 pitch`, `fixed` |
 
-Only `helvetica`, `liberation sans`, `liberation serif`, `liberation mono`, `utopia`, `courier 10 pitch` and
-`fixed` were seen on a real X server (the laptop). The other X11 names are guesses to confirm on the NetBSD
-test VM and a Debian image before they are written into code.
+Every X11 name above was seen on a real X server: `helvetica` on the NetBSD 11.1 guest (bitmap sizes 8, 10, 12,
+14, 18, 24); `liberation sans`, `liberation serif`, `liberation mono`, `utopia` and `courier 10 pitch` on the Fedora
+laptop; `luxi *` and `bitstream vera sans` on the guest. `arimo`, `dejavu sans` and `p052` were removed: none was
+visible as a core font anywhere I looked. `p052` is installed on the laptop but only through fontconfig, so it is
+usable only if Xft is adopted; no core `palatino` exists on either machine. Evidence:
+[inventory](font-inventory-2026-11-28.md).
+
+The serif class is not used by any of the eight roles below (no terrain labels exist yet), so its list is a
+placeholder. Palatino has no core-font equivalent on either machine checked. A fontconfig or Xft route would
+resolve `Palatino` to P052, TeX Gyre Pagella or Palladio through fontconfig's metric aliases; that is one
+more reason to evaluate Xft later. Liberation Serif is about 9.6% narrower than a Palatino clone (inventory), so
+it is a last resort, not a layout-preserving substitute.
 
 ### The eight roles
 

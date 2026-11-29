@@ -63,12 +63,52 @@ overriding native chrome; the same font number carries both card heading and bod
 face. The size ternary and the save/restore block are the main duplication. X11 has no equivalent of
 `apply_role`.
 
+## NetBSD 11.1/amd64 guest (measured 2026-11-28)
+
+Run in the persistent test guest on a new overlay (`L3-fonts-20261128`), Xvfb inside the guest. Raw notes
+are in the fixture's `evidence/20261128-font-inventory/README.txt`.
+
+- **Bitmap Helvetica is present** (Adobe, 75 dpi), medium and bold, at pixel sizes 8, 10, 12, 14, 18 and 24.
+  The three X11 label loads (12 plain, 12 bold, 10 plain) all match. A request for 9 px loads, but 9 is not
+  in the size list, so it is not a true 9 px strike.
+- **No Palatino.** `palatino` matches nothing; `p052`, Pagella and Palladio are neither core fonts nor in
+  fontconfig on the guest. New Century Schoolbook, Charter and Utopia bitmaps exist.
+- **Liberation fonts are installed as TTF files** and fontconfig sees them, but there are no core XLFD
+  matches for `liberation sans` or `liberation serif`, unlike on the Fedora laptop. Core scalable families
+  that do match: Bitstream Vera Sans/Serif/Mono, Luxi Sans/Serif/Mono, Charter, Courier 10 Pitch, Utopia.
+- **Digits:** equal widths within each face tested (Helvetica 10 and 12, Luxi Sans 12, New Century
+  Schoolbook 12). Bitstream Vera Sans 12 is wider (80 per ten digits against 70).
+- **Implication:** the current X11 label code works as written on NetBSD and falls back to `fixed` on a
+  current Linux desktop. A stack with `helvetica` first and `liberation sans` second covers both machines
+  I checked. `p052` appears only in fontconfig on the laptop, so it cannot be in a core-font list.
+
 ## Specimen (Xvfb, 24-bit, scaled 2x for reading)
 
 Digits row and three city names set in each face the X server offers, with widths of ten `1`, `0` and `8`
 (pixels): `fixed` 60/60/60; Liberation Sans 12: 70/70/70, 10: 60/60/60, 9: 50/50/50; Liberation Serif,
 Utopia and Liberation Mono 10 to 12: equal. The picture is not committed (the repository stores no
 binaries); it is reproducible with a 30-line Xlib program and `import -window root`.
+
+## Metric compatibility, measured (2026-11-28)
+
+Question from the owner: how close are the fallback faces to the faces we name? Method: unhinted advance
+widths from each font file's `hmtx` table, summed over all 304 city names in `data/cities.gplc`, as a fraction
+of the em. This ignores kerning and the integer rounding that hinting or a pixel grid adds at 9 to 12 px, so it
+bounds the design-level difference only.
+
+| Candidate | Compared with | Mean per-name width difference | Largest | Whole-set total |
+| --- | --- | --- | --- | --- |
+| Liberation Sans | Nimbus Sans (a Helvetica clone) | 0.02% | 0.04% | +0.02% |
+| Noto Sans | Nimbus Sans | 5.10% | 15.17% | +5.00% |
+| Liberation Serif | P052 (a Palatino clone) | 9.53% | 13.97% | -9.63% |
+
+Reading: Liberation Sans, which is metric-compatible with Arial, lays out the city names in the same width as
+the Helvetica clone, so it is a safe second entry after Helvetica. Noto Sans is about 5% wider on average and up to
+15% wider on one name, so swapping it in would change which labels fit. Liberation Serif, which follows Times,
+is about 9.6% narrower than a Palatino clone, so a Times-like fallback does not preserve Palatino's layout.
+Bitstream Charter was not measured (no font file found for it). Source Sans and Source Serif are not installed on
+this machine and were not measured. Digit widths at 10 and 12 px on a real X server agree between bitmap
+Helvetica (guest) and Liberation Sans (laptop): 60 and 70 per ten digits.
 
 ## Free substitutes for the named families (research, not hardware)
 
@@ -89,7 +129,6 @@ binaries); it is reproducible with a 30-line Xlib program and `import -window ro
 ## Not done, and why
 
 - **G4 font list and bitmap sizes:** needs owner hardware time.
-- **NetBSD amd64 test VM and the macppc target:** not started; whether the core `helvetica` pattern
-  matches there is the deciding fact for X11 on the project's own platform. Next step if the owner wants
-  it.
+- **NetBSD macppc (the G4's NetBSD) and a Debian image:** not checked. The amd64 guest answers for
+  NetBSD's X sets in general, but I did not look at the macppc sets.
 - **Xft/fontconfig:** not evaluated beyond noting it would be a new dependency (AGENTS.md section 2).
