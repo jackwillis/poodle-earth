@@ -48,6 +48,7 @@
 #include "globe/embedded_elevation.hpp"
 #include "globe/embedded_fineelevation.hpp"
 #include "globe/embedded_places.hpp"
+#include "globe/hover_name.hpp"
 #include "globe/looks.hpp"
 #include "globe/overlays.hpp"
 #include "globe/places.hpp"
@@ -119,6 +120,7 @@ class App {
             place_labels_ = places_->label_candidates();
             city_candidates_.reserve(kMaxLabelCandidates);
             dot_boxes_.reserve(places_->count());
+            drawn_cities_.reserve(2 * kMaxPlacedLabels);
         }
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
         if (countries_) {
@@ -177,7 +179,8 @@ class App {
         XStoreName(dpy_, win_, "Poodle Earth");
         XSelectInput(dpy_, win_,
                      ExposureMask | StructureNotifyMask | ButtonPressMask | ButtonReleaseMask |
-                         PointerMotionMask | KeyPressMask | EnterWindowMask | LeaveWindowMask);
+                         PointerMotionMask | KeyPressMask | EnterWindowMask | LeaveWindowMask |
+                         FocusChangeMask);
         wm_delete_ = XInternAtom(dpy_, "WM_DELETE_WINDOW", False);
         XSetWMProtocols(dpy_, win_, &wm_delete_, 1);
         gc_ = XCreateGC(dpy_, win_, 0, nullptr);
@@ -271,6 +274,8 @@ class App {
             }
             if (!quit)
                 refine_step();
+            if (!quit)
+                update_hover();
             const double turn = ms_since(turn_start);
             max_turn_ms_ = std::max(max_turn_ms_, turn);
             if (refining)
@@ -311,6 +316,16 @@ class App {
                     cursor_changes_);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
+        std::printf("  \"tooltips_shown\": %zu,\n  \"tooltips_suppressed\": %zu,\n"
+                    "  \"tooltip_clears\": %zu,\n  \"tooltip_names\": [",
+                    tooltips_shown_, tooltips_suppressed_, tooltip_clears_);
+        for (std::size_t i = 0; i < tooltip_names_.size(); ++i) {
+            std::printf(i ? ", \"" : "\"");
+            for (const char c : tooltip_names_[i]) // names are printable ASCII (Places::parse)
+                std::printf(c == '"' || c == '\\' ? "\\%c" : "%c", c);
+            std::printf("\"");
+        }
+        std::printf("],\n");
         std::printf("  \"terrain_style\": %u,\n", static_cast<unsigned>(model_.terrain_style));
         std::printf("  \"units\": %u,\n", static_cast<unsigned>(model_.prefs.units));
         print_summary("render_ms", r, false);
@@ -522,6 +537,8 @@ class App {
         }
         const std::uint64_t now = monotonic_ns() / 1000000ULL;
         std::uint64_t deadline = wake_at_ms_;
+        if (const auto due = hover_.due_ms(); due && (deadline == 0 || *due < deadline))
+            deadline = *due; // a tooltip dwell, not a Msg: it never reaches update()
         if (end_ms != 0 && (deadline == 0 || end_ms < deadline)) {
             deadline = end_ms;
         }
@@ -721,6 +738,7 @@ class App {
     }
 
     void draw_country_names() {
+        drawn_cities_.clear();
         if (!labels_shown_)
             return;
         const auto measure = [](void* context, std::string_view text,
@@ -783,6 +801,7 @@ class App {
                 const auto city_count = place_labels(model_.camera, city_candidates_, measure, font,
                                                      out, taken.first(taken_count));
                 draw(gc, out.first(city_count), city_candidates_);
+                note_drawn_cities(city_candidates_, out.first(city_count), drawn_cities_);
                 taken_count += city_count;
             }
         }
@@ -797,6 +816,8 @@ class App {
                   static_cast<unsigned>(fb_->height()));
         if (!presentation_held(model_) && frame_settled(model_, runner_.active()))
             draw_country_names();
+        if (tip_visible_)
+            draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
         t_.present_ms.push_back(ms_since(t));
         // The oracle compares with the frame last composed, which a held repaint no longer matches.
@@ -816,7 +837,11 @@ class App {
         const bool settled = frame_settled(model_, runner_.active());
         const bool show_labels =
             settled && !presentation_held(model_) && (country_names_ || city_names_) && label_gc_;
-        if (show_labels || labels_shown_) {
+        // A new frame means a new view or new labels: the tooltip belongs to the old ones.
+        const bool tip_over_rows = tip_visible_;
+        tip_visible_ = false;
+        hover_.reset();
+        if (show_labels || labels_shown_ || tip_over_rows) {
             first_row = 0;
             end_row = fb.height();
         }
@@ -846,6 +871,92 @@ class App {
             pixels_ok_ &= verify_window();
         }
         shown_.end(); // the frame is as it was rendered
+    }
+
+    // --- Hover names (#220): a stationary pointer on a dot whose name is not drawn. ---
+    // The tooltip is drawn straight on the window like the labels, so showing or clearing it never
+    // renders; clearing puts the packed image back with `resend`.
+    bool hover_possible() const {
+        return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
+               !overlays_.measuring() && frame_settled(model_, runner_.active()) &&
+               !presentation_held(model_);
+    }
+    void update_hover() {
+        const std::uint64_t now = monotonic_ns() / 1000000ULL;
+        if (button_down_) {
+            hover_.dismiss(pointer_); // a click or drag is not a rest; stay quiet until it moves
+            hide_tip();
+        } else if (!hover_possible()) {
+            hover_.reset();
+            hide_tip();
+        } else if (hover_.rest(pointer_, now)) {
+            hide_tip();
+            if (!overlays_.place_at(model_.camera, pointer_))
+                hover_.reset(); // nothing to name here: no wake, no work until the pointer moves
+        }
+        if (hover_.ready(now)) {
+            hover_.take();
+            const auto city = hover_city(overlays_, model_.camera, hover_.at(), drawn_cities_);
+            if (city)
+                show_tip(*city);
+            else if (overlays_.place_at(model_.camera, hover_.at()))
+                ++tooltips_suppressed_; // its name is already on the map
+        }
+        if (tip_clear_) {
+            tip_clear_ = false;
+            if (frame_valid_ && !need_redraw_)
+                resend();
+        }
+    }
+    void show_tip(std::uint32_t city) {
+        const std::string_view name =
+            places_.has_value() ? places_->name(city) : std::string_view{};
+        if (name.empty())
+            return;
+        tip_name_ = name; // views the pack, which outlives the window
+        tip_visible_ = true;
+        draw_tip();
+        XFlush(dpy_);
+        ++tooltips_shown_;
+        if (tooltip_names_.size() < 256)
+            tooltip_names_.emplace_back(name);
+    }
+    void hide_tip() {
+        if (!tip_visible_)
+            return;
+        tip_visible_ = false;
+        tip_clear_ = true;
+        ++tooltip_clears_;
+    }
+    // A small box beside the pointer, below it unless that runs out of the viewport, clamped to it.
+    void draw_tip() {
+        const std::string_view name = tip_name_;
+        constexpr int kPad = 3, kBelow = 20, kAbove = 12, kRight = 12;
+        const int view_w = model_.camera.width, view_h = model_.camera.height;
+        int length = static_cast<int>(name.size());
+        // XDrawString and XTextWidth take an explicit length; the name need not be NUL-terminated.
+        // NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
+        while (length > 1 && XTextWidth(label_font_, name.data(), length) + 2 * kPad > view_w)
+            --length;
+        const int width = XTextWidth(label_font_, name.data(), length) + 2 * kPad;
+        const int height = label_font_->ascent + label_font_->descent + 2 * kPad;
+        const auto at = hover_.at();
+        int x = static_cast<int>(at.x) + kRight;
+        int y = static_cast<int>(at.y) + kBelow;
+        if (y + height > view_h)
+            y = static_cast<int>(at.y) - kAbove - height;
+        x = std::max(0, std::min(x, view_w - width));
+        y = std::max(0, std::min(y, view_h - height));
+        const int screen = DefaultScreen(dpy_);
+        XSetForeground(dpy_, label_gc_, WhitePixel(dpy_, screen));
+        XFillRectangle(dpy_, win_, label_gc_, x, y, static_cast<unsigned>(width),
+                       static_cast<unsigned>(height));
+        XSetForeground(dpy_, label_gc_, BlackPixel(dpy_, screen));
+        XDrawRectangle(dpy_, win_, label_gc_, x, y, static_cast<unsigned>(width - 1),
+                       static_cast<unsigned>(height - 1));
+        XDrawString(dpy_, win_, label_gc_, x + kPad, y + kPad + label_font_->ascent, name.data(),
+                    length);
+        // NOLINTEND(bugprone-suspicious-stringview-data-usage)
     }
 
     CursorTarget cursor_target() const {
@@ -947,7 +1058,23 @@ class App {
             pointer_ = {double(ev.xmotion.x), double(ev.xmotion.y)};
             update_cursor();
         }
+        if (ev.type == ButtonPress || ev.type == ButtonRelease) {
+            if (ev.xbutton.button == Button1)
+                button_down_ = ev.type == ButtonPress;
+            hover_.dismiss(pointer_);
+            hide_tip();
+        }
         switch (ev.type) {
+        case FocusIn:
+        case FocusOut:
+            if (ev.xfocus.mode != NotifyGrab && ev.xfocus.mode != NotifyUngrab) {
+                has_focus_ = ev.type == FocusIn;
+                if (!has_focus_) {
+                    hover_.reset();
+                    hide_tip();
+                }
+            }
+            return false;
         case EnterNotify:
             pointer_ = {double(ev.xcrossing.x), double(ev.xcrossing.y)};
             update_cursor();
@@ -1012,6 +1139,8 @@ class App {
         case SelectionClear:
             return false;
         case KeyPress: {
+            hover_.dismiss(pointer_); // a key is an answer to the tooltip, whatever it does
+            hide_tip();
             const KeySym sym = XLookupKeysym(&ev.xkey, 0);
             if ((ev.xkey.state & ControlMask) && (sym == XK_c || sym == XK_C)) {
                 copy_card();
@@ -1174,6 +1303,14 @@ class App {
     GC gc_ = nullptr, label_gc_ = nullptr;
     XFontStruct* label_font_ = nullptr;
     bool labels_shown_ = false;
+    // Hover names. `drawn_cities_` are the pack records whose names the last repaint drew.
+    HoverDwell hover_;
+    std::vector<std::uint32_t> drawn_cities_;
+    bool has_focus_ = true, button_down_ = false;
+    bool tip_visible_ = false, tip_clear_ = false;
+    std::string_view tip_name_;
+    std::size_t tooltips_shown_ = 0, tooltips_suppressed_ = 0, tooltip_clears_ = 0;
+    std::vector<std::string> tooltip_names_;
     Visual* visual_ = nullptr;
     int depth_ = 0;
     Atom wm_delete_ = 0;

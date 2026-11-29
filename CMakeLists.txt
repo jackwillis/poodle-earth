@@ -39,6 +39,7 @@ add_library(globe_core
   src/render/measure.cpp
   src/render/overlays.cpp
   src/render/label_layout.cpp
+  src/render/hover_name.cpp
   src/render/zoom.cpp
   src/render/shown_frame.cpp
   src/render/scale_overlay.cpp
@@ -202,7 +203,7 @@ if(GLOBE_BUILD_TESTS)
   if(Python3_Interpreter_FOUND)
     add_test(NAME strings_generated COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_strings.py --check)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation terrain toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation terrain toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout hover_name)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -277,6 +278,12 @@ if(GLOBE_BUILD_TESTS)
       add_test(NAME x11_country_names COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
                $<TARGET_FILE:test_x11_country_names> $<TARGET_FILE:poodle-earth-x11>)
       set_tests_properties(x11_country_names PROPERTIES TIMEOUT 20)
+      add_executable(test_x11_hover_name tests/test_x11_hover_name.cpp)
+      target_include_directories(test_x11_hover_name PRIVATE ${X11_INCLUDE_DIR})
+      target_link_libraries(test_x11_hover_name PRIVATE globe_core ${X11_LIBRARIES})
+      add_test(NAME x11_hover_name COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+               $<TARGET_FILE:test_x11_hover_name> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
+      set_tests_properties(x11_hover_name PROPERTIES TIMEOUT 60)
       # A click and window exposes resend pixels; they never render or restart refinement.
       add_test(NAME x11_click
                COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"

@@ -49,6 +49,9 @@ class Overlays {
     // on the globe; otherwise on a place. Countries are not counted (an owner decision still
     // open), and no country test runs here, so this is cheap enough for every pointer motion.
     bool clickable_at(const Camera& camera, ScreenPoint at) const;
+    // The place a click at `at` would open: on the globe, not measuring, nearest dot in reach. The
+    // same pick as `click`, so hover and click agree.
+    std::optional<std::uint32_t> place_at(const Camera& camera, ScreenPoint at) const;
     std::optional<InfoCard> take_card();
     // The frame with the active overlays drawn on a copy kept here, or null when none is active.
     // `unix_seconds` is UTC; the sun position is refreshed at most every 30 s. With `quick` (frames

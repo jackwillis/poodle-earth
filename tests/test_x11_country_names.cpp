@@ -147,6 +147,15 @@ int main(int argc, char** argv) {
     XSendEvent(d, globe, False, ButtonReleaseMask, &press);
     XFlush(d);
     usleep(2000000);
+    // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
+    // pixels; take it away so only the labels toggle.
+    XEvent leave{};
+    leave.xcrossing.type = LeaveNotify;
+    leave.xcrossing.display = d;
+    leave.xcrossing.window = globe;
+    XSendEvent(d, globe, False, LeaveWindowMask, &leave);
+    XFlush(d);
+    usleep(300000);
     const auto settled = pixels(d, globe);
     toggle();
     CHECK(pixels(d, globe) != settled);
