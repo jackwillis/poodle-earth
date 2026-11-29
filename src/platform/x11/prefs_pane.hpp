@@ -22,11 +22,17 @@ class PrefsPane {
     void sync(const Preferences& current);
     Result handle(const XEvent& event);
 
+    // The chrome font, from the role table; null keeps the server default. The font belongs to the
+    // caller.
+    void set_font(XFontStruct* font);
+    XFontStruct* font() const { return font_; }
+
   private:
     void draw();
     Display* display_;
     Window window_ = 0;
     GC gc_ = nullptr;
+    XFontStruct* font_ = nullptr;
     Preferences shown_{};
 };
 } // namespace globe
