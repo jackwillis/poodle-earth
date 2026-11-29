@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 out=${1:-build-unix-archive}
 [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || { echo "package-unix-archive: Linux x86_64 host required" >&2; exit 2; }
 revision=$(git rev-parse HEAD)
-rev=$(git rev-parse --short HEAD)
+rev=$(git rev-parse --short "$revision")
 version=$(sed -n 's/^project(poodle-earth VERSION \([0-9][0-9.]*\).*/\1/p' CMakeLists.txt)
 [ -n "$version" ] || { echo 'package-unix-archive: no version in CMakeLists.txt' >&2; exit 2; }
 dirty=0
@@ -22,7 +22,7 @@ if [ "$dirty" = 1 ]; then
   echo "warning: working tree is dirty; the archive is built from committed HEAD only" >&2
 fi
 name="poodle-earth-$version-$rev-linux-x86_64"
-epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
+epoch=${SOURCE_DATE_EPOCH:-$(git show -s --format=%ct "$revision")}
 rm -rf "$out"
 mkdir -p "$out/work"
 out=$(cd "$out" && pwd)
@@ -30,7 +30,7 @@ work=$out/work
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 
 # The complete corresponding source, and the tree the binary is built from.
-git archive --format=tar --prefix="poodle-earth-$version-$rev/" HEAD | gzip -n > "$out/poodle-earth-$version-$rev-source.tar.gz"
+git archive --format=tar --prefix="poodle-earth-$version-$rev/" "$revision" | gzip -n > "$out/poodle-earth-$version-$rev-source.tar.gz"
 tar -xzf "$out/poodle-earth-$version-$rev-source.tar.gz" -C "$work"
 src=$work/poodle-earth-$version-$rev
 cmake -S "$src" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGLOBE_BUILD_TESTS=OFF >/dev/null
@@ -84,6 +84,8 @@ mkdir -p "$chk/unpack" "$chk/prefix"
 tar -xzf "$out/$name.tar.gz" -C "$chk/unpack"
 "$chk/unpack/$name/install.sh" --prefix "$chk/prefix" >/dev/null
 cmp "$chk/prefix/bin/poodle-earth" "$work/build/poodle-earth"
+commit_date=$(TZ=UTC git show -s --date=format-local:%Y-%m-%d --format=%cd "$revision")
+[ "$("$chk/prefix/bin/poodle-earth" --version)" = "poodle-earth $version (build $revision, $commit_date UTC)" ]
 cmp "$chk/prefix/share/doc/poodle-earth/LICENSE" LICENSE
 if [ "${GLOBE_SMOKE:-1}" = 1 ] && command -v xvfb-run >/dev/null 2>&1; then
   xvfb-run -a -s "-screen 0 800x600x24" "$chk/prefix/bin/poodle-earth" --size 160x120 \

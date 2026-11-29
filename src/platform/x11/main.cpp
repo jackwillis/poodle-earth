@@ -3,6 +3,7 @@
 // X11 front end: one window showing the globe. Sleeps until input or a one-shot wake, turns
 // X events into Msgs, runs update(), and renders only when update() asks for a redraw.
 //
+//   poodle-earth --version
 //   poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] [--script TRACE [--exit-when-done]]
 //             [--idle-seconds N] [--verify-pixels] [--stats] [--no-zoom-preview]
 //             [--finish-refinement]
@@ -35,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "build_revision.hpp"
 #include "cli.hpp"
 #include "clock.hpp"
 #include "elevation_packs.hpp"
@@ -56,6 +58,7 @@
 #include "globe/terrain.hpp"
 #include "globe/trace.hpp"
 #include "globe/trackball.hpp"
+#include "globe/version.hpp"
 #include "globe/zoom.hpp"
 #include "info_window.hpp"
 #include "pixel_format.hpp"
@@ -1212,6 +1215,18 @@ class App {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--version") {
+        const auto revision =
+            kBuildRevision.empty() ? std::string_view("unavailable") : kBuildRevision;
+        std::printf("poodle-earth %.*s (build %.*s", static_cast<int>(kVersion.size()),
+                    kVersion.data(), static_cast<int>(revision.size()), revision.data());
+        if (!kBuildCommitDate.empty()) {
+            std::printf(", %.*s UTC", static_cast<int>(kBuildCommitDate.size()),
+                        kBuildCommitDate.data());
+        }
+        std::puts(")");
+        return 0;
+    }
     Options opt;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -1247,7 +1262,8 @@ int main(int argc, char** argv) {
             opt.stats = true;
         } else {
             std::fprintf(stderr,
-                         "usage: poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] "
+                         "usage: poodle-earth --version\n"
+                         "       poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] "
                          "[--script TRACE "
                          "[--exit-when-done]] [--idle-seconds N] [--verify-pixels] [--stats] "
                          "[--no-zoom-preview] [--finish-refinement]\n");
