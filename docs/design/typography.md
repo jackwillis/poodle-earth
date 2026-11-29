@@ -156,7 +156,7 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 | Chrome (palette rows, prefs, buttons) | Sans, system font on Classic | Normal; bold marks the current row | 12 | 12 | Proportional | Classic keeps `TextFont(0)`: native chrome is not overridden |
 | Card heading | Sans | Bold | 12 (About title 14) | 12 | Proportional | Owner 2026-11-19: Helvetica Bold. **First call site to migrate** |
 | Card body | Sans | Normal | 12 | 12 | Tabular in measurements | Coordinates, distances and populations line up |
-| Country name | Sans | Bold | 10 | 12 | Proportional | Halo; settled frame only |
+| Country name | Sans | Bold (capitals are an open alternative; see below) | 10 | 12 | Proportional | Halo; settled frame only |
 | Large city (tiers 0 and 1) | Sans | Normal | 10 | 12 | Proportional | |
 | Small city (tiers 2 and 3) | Sans | Normal | 9 | 10 | Proportional | X11 floor is 10 px: unhinted 9 px lost stems in the specimen |
 | Tooltip (X11, PR #288) | Sans | Normal | 10 (not built) | 12 | Proportional | Same face as large city |
@@ -184,6 +184,42 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 6. **One native handle per role, resolved once at startup**, kept for the process lifetime. Missing
    families are reported, not silently replaced (see the inventory: today's Helvetica to `fixed` fallback is
    invisible).
+
+### Open question: country names in bold or in capitals
+
+**Status:** open; the recorded decision stays bold (owner, 2026-11-19) until the owner changes it. The owner
+asked on 2026-11-29 whether country names should be ALL CAPS instead of bold. The note already named capitals
+as a fallback "if bold is too heavy" (see the decisions list above). Claude's analysis, not a decision:
+
+**For capitals.** Capitals are the traditional cartographic form for countries and other areal features, and
+the MapPoint 2004 screenshot the owner shared uses spaced capitals for states and countries. They would free
+bold for capitals-as-cities (the design already pairs a bold name with a square marker for national
+capitals) so that each cue carries one meaning: capitals for areas, weight for importance. They also remove the
+dependence on a true bold face: Classic synthesizes bold when a family has none, and the owner's G4 has not
+been checked (rule 2 above).
+
+**Against, measured.** 177 country names from `data/countries.gpol`, Liberation Sans advances at 10 px, no
+kerning, wrapped at the placer's 80 px (`kCountryLabelWidth`) with at most three lines (`kMaxLabelLines`).
+The wrap is a re-implementation at spaces, not the project's `wrap`; advances are unhinted design widths.
+
+| Style | Mean width | Names wider than 80 px | Names needing 3+ lines | Names needing 4+ lines |
+| --- | --- | --- | --- | --- |
+| Bold, mixed case (today) | 47.0 px | 15 | 2 | 0 |
+| Regular, capitals | 56.5 px | 20 | 4 | 1 |
+| Bold, capitals | 57.7 px | 21 | 4 | 1 |
+| Regular, capitals, +1 px tracking | 65.3 px | 39 | 5 | 1 |
+
+Capitals are about 20% wider on average than today's bold. More names wrap, and one ("French Southern and
+Antarctic Lands") would need four lines where the placer allows three, so it would be truncated or dropped.
+One pixel of tracking on every country label roughly doubles the number that wrap, so tracking, if used at all,
+belongs to the largest area labels only (adaptive to the feature's size on screen; Classic has `CharExtra`,
+not yet run on the G4). Capitals also lose word shape on long names, which is worth judging by eye.
+
+**What would settle it.** A blind comparison of bold, capitals and tracked capitals on the same names at 10 px,
+on the same harness as the 2026-11-29 face comparison, and a look at real label sets on the globe (more
+wrapping changes which names survive). Not run. If capitals are adopted, the role table changes the country
+row's face to regular capitals, the wrap limit or the line cap may need revisiting, and this section becomes a
+decision.
 
 ### Not in this pass
 
