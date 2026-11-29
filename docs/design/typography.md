@@ -107,6 +107,82 @@ and the collisions (Egypt against Saudi Arabia, Alexandria against Cairo) are le
 they are what placement has to solve. The fonts are open look-alikes (Nimbus Sans, P052) used only to
 judge layout, not Helvetica or Palatino; on a real Mac the text is Apple's own rendering.*
 
+## Font roles v1 (proposal, #61)
+
+**Status:** proposal from the owner's decisions of 2026-11-28 and the
+[inventory](font-inventory-2026-11-28.md); architecture in [ADR 0007](../adr/0007-font-roles.md). Nothing
+here is implemented. Owner decisions this session: first pass has eight roles; the role table lives in the
+portable core and each adapter resolves it; the info-card heading is the first migrated call site; data
+names stay ASCII for now (UTF-8 may follow as an optional column); the owner wants tabular figures and
+proper punctuation. Everything else below is for the owner to accept or change.
+
+### Why
+
+The inventory found 22 hand-written font calls, a `large ? 10 : 9` size ternary, copied save/restore
+blocks, and on current Linux X11 the "Helvetica" labels draw in `fixed` because the server lists no
+Helvetica core font. X11 chrome (toolbar, card, palette, preferences) never chooses a font at all.
+
+### Family classes and fallback order
+
+A role names a **class**; the class holds an ordered list. The first entry the system has is used. The last
+entry is a last resort so chrome never vanishes; a label layer whose list resolves to nothing stays disabled
+(existing rule).
+
+| Class | Classic (QuickDraw) | X11 (core XLFD, as proposed) |
+| --- | --- | --- |
+| Sans (Helvetica) | Helvetica, Geneva, the system font | `helvetica`, `liberation sans`, `arimo`, `dejavu sans`, `fixed` |
+| Serif (Palatino) | Palatino, New York, Times | `palatino`, `p052`, `liberation serif`, `utopia`, `fixed` |
+| Mono | Monaco, Courier | `liberation mono`, `courier 10 pitch`, `fixed` |
+
+Only `helvetica`, `liberation sans`, `liberation serif`, `liberation mono`, `utopia`, `courier 10 pitch` and
+`fixed` were seen on a real X server (the laptop). The other X11 names are guesses to confirm on the NetBSD
+test VM and a Debian image before they are written into code.
+
+### The eight roles
+
+Sizes are what the code uses today, so migration changes no pixels. Classic points / X11 pixels.
+
+| Role | Class | Face | Classic | X11 | Numerals | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chrome (palette rows, prefs, buttons) | Sans, system font on Classic | Normal; bold marks the current row | 12 | 12 | Proportional | Classic keeps `TextFont(0)`: native chrome is not overridden |
+| Card heading | Sans | Bold | 12 (About title 14) | 12 | Proportional | Owner 2026-11-19: Helvetica Bold. **First call site to migrate** |
+| Card body | Sans | Normal | 12 | 12 | Tabular in measurements | Coordinates, distances and populations line up |
+| Country name | Sans | Bold | 10 | 12 | Proportional | Halo; settled frame only |
+| Large city (tiers 0 and 1) | Sans | Normal | 10 | 12 | Proportional | |
+| Small city (tiers 2 and 3) | Sans | Normal | 9 | 10 | Proportional | X11 floor is 10 px: unhinted 9 px lost stems in the specimen |
+| Tooltip (X11, PR #288) | Sans | Normal | 10 (not built) | 12 | Proportional | Same face as large city |
+| Scale numerals | Mono | Normal | Monaco 9 | built-in 5x7 bitmap | Tabular, fixed cell | Portable bitmap is the fallback, as today |
+
+### Rules
+
+1. **Sizes by role.** No `TextSize(10)` at a call site. A scalable core font is never drawn below 10 px;
+   the adapter raises the size and records that it did. Bitmap sizes are never scaled.
+2. **True faces only.** Use bold only where the system has it. X11 falls back to the plain face when the
+   server has no bold. QuickDraw synthesizes bold and italic, so a synthesized style is relied on only
+   after a G4 check.
+3. **Tabular figures.** A role marked tabular must show digits of one width. The adapter measures `0`
+   to `9` in the resolved face. If they differ it draws numerals in fixed cells of the widest digit (the
+   bitmap scale font already does), or it picks the mono class. Helvetica and Liberation Sans digits
+   already match; Palatino's are not assumed to.
+4. **Typographic punctuation in our own UI strings, never in data names.** Curly quotes, en and em dashes,
+   the multiplication sign and the degree sign are used where the resolved character set has them. Mac Roman
+   has all of them; ISO 8859-1 has the degree and multiplication signs but not curly quotes or the dashes.
+   X11 could use an `iso10646-1` face for the rest. **Open:** whether the substitution happens in the
+   adapter at draw time (source strings stay ASCII in `l10n/en.txt`) or the table stores them directly.
+   The first is the recommendation because the string table stays one portable ASCII file.
+5. **Names are ASCII for now.** `Places::parse` rejects bytes outside 32 to 126, which matches the
+   Latinized-names decision. A UTF-8 optional column is a separate, later format change (ADR 0007).
+6. **One native handle per role, resolved once at startup**, kept for the process lifetime. Missing
+   families are reported, not silently replaced (see the inventory: today's Helvetica to `fixed` fallback is
+   invisible).
+
+### Not in this pass
+
+Capitals, oceans, seas, lakes, mountains, rivers and the wordmark have no data layer yet. Tracking
+(letterspacing) is left out: QuickDraw has no native tracking, so it means drawing character by character.
+Xft or fontconfig is not proposed here; whether to adopt it is an owner decision once the inventory covers
+the NetBSD and Debian targets.
+
 ## Surface A: Classic Mac chrome
 
 - **Do not hard-code font numbers.** Apple's Font Manager documentation says to refer to a font by
