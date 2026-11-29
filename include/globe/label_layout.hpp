@@ -25,6 +25,9 @@ struct LabelCandidate {
     LabelSide side = LabelSide::center;
     // Wider than this many pixels wraps at spaces into up to kMaxLabelLines lines. 0 means never.
     int max_width = 0;
+    // The caller's own index for this candidate (a city's pack record), carried through so a
+    // placed label can be traced back after the batch was filtered. Not read by the placer.
+    std::uint32_t source = 0;
 };
 
 // Conservative painted bounds in pixels, relative to the baseline origin.
