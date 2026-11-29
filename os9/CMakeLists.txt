@@ -57,7 +57,7 @@ add_application(${APP} CREATOR PdlE
 add_custom_target(os9_build_revision
   COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${ROOT}"
     "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/write-build-revision.cmake"
+    -P "${ROOT}/tools/write-build-revision.cmake"
   BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
   VERBATIM)
 add_dependencies(${APP} os9_build_revision)

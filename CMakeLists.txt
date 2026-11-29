@@ -149,7 +149,14 @@ if(X11_FOUND AND TARGET globe_embedded_atlas)
   add_library(globe_embedded_fineelevation ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp)
   target_link_libraries(globe_embedded_fineelevation PUBLIC globe_core)
   add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
-  target_include_directories(poodle-earth-x11 PRIVATE ${X11_INCLUDE_DIR})
+  add_custom_target(x11_build_revision
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+      "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/write-build-revision.cmake"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+    VERBATIM)
+  add_dependencies(poodle-earth-x11 x11_build_revision)
+  target_include_directories(poodle-earth-x11 PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
   target_link_libraries(poodle-earth-x11 PRIVATE globe_embedded_fineelevation globe_embedded_places globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
                                           globe_clock_posix ${X11_LIBRARIES})
   target_compile_options(poodle-earth-x11 PRIVATE -Wall -Wextra -Wpedantic)
@@ -228,6 +235,10 @@ if(GLOBE_BUILD_TESTS)
       $<TARGET_FILE:globe-bench> ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
   endif()
   if(TARGET poodle-earth-x11)
+    add_test(NAME x11_version COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+             $<TARGET_FILE:poodle-earth-x11> --version)
+    set_tests_properties(x11_version PROPERTIES PASS_REGULAR_EXPRESSION
+                         "^poodle-earth ${PROJECT_VERSION} [(]build ")
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
       # Smoke tests against a private virtual X server at both common depths. trace1 includes a

@@ -77,17 +77,22 @@ void AboutWindow::draw() {
     // The card borrows these buffers through wrapping and drawing.
     char version_line[255];
     char build_line[255];
+    char date_line[255];
     const auto revision =
         kBuildRevision.empty() ? std::string_view(tr(Str::AboutBuildUnavailable)) : kBuildRevision;
     card.lines[0] = labelled_line(Str::AboutVersion, kVersion, version_line);
     card.lines[1] = labelled_line(Str::AboutBuild, revision, build_line);
-    card.lines[2] = tr(Str::AboutLine1);
-    card.lines[3] = tr(Str::AboutLine2);
-    card.lines[4] = tr(Str::AboutLine3);
-    card.lines[5] = tr(Str::AboutLine4);
-    card.lines[6] = tr(Str::AboutLine5);
-    card.lines[7] = tr(Str::AboutLine6);
-    card.line_count = 8;
+    card.line_count = 2;
+    if (!kBuildCommitDate.empty()) {
+        card.lines[card.line_count++] =
+            labelled_line(Str::AboutCommitDate, kBuildCommitDate, date_line);
+    }
+    card.lines[card.line_count++] = tr(Str::AboutLine1);
+    card.lines[card.line_count++] = tr(Str::AboutLine2);
+    card.lines[card.line_count++] = tr(Str::AboutLine3);
+    card.lines[card.line_count++] = tr(Str::AboutLine4);
+    card.lines[card.line_count++] = tr(Str::AboutLine5);
+    card.lines[card.line_count++] = tr(Str::AboutLine6);
     const auto rows = wrap_card(card, kWidth - 2 * kMargin, [](std::string_view text) {
         return static_cast<int>(
             TextWidth(const_cast<char*>(text.data()), 0, static_cast<short>(text.size())));
