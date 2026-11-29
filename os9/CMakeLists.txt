@@ -53,6 +53,15 @@ add_application(${APP} CREATOR PdlE
   ${CMAKE_BINARY_DIR}/embedded_places.cpp
   ${CMAKE_BINARY_DIR}/embedded_atlas.cpp ${CMAKE_BINARY_DIR}/embedded_elevation.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/globe.r)
+# Refresh the build hash even when rebuilding after HEAD moves without reconfiguring.
+add_custom_target(os9_build_revision
+  COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${ROOT}"
+    "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/write-build-revision.cmake"
+  BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+  VERBATIM)
+add_dependencies(${APP} os9_build_revision)
+target_include_directories(${APP} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(${APP} PRIVATE GLOBE_FLOPPY=1)
 # Measurement builds show the settle timing in the window title; release builds keep "Poodle Earth".
 option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title" OFF)
