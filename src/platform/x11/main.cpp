@@ -33,7 +33,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "build_revision.hpp"
@@ -50,6 +52,7 @@
 #include "globe/embedded_elevation.hpp"
 #include "globe/embedded_fineelevation.hpp"
 #include "globe/embedded_places.hpp"
+#include "globe/font_roles.hpp"
 #include "globe/looks.hpp"
 #include "globe/overlays.hpp"
 #include "globe/places.hpp"
@@ -64,6 +67,7 @@
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
 #include "style_window.hpp"
+#include "xlfd.hpp"
 
 using namespace globe;
 
@@ -108,6 +112,19 @@ bool read_file(const char* path, std::vector<std::uint8_t>& out) {
 
 double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
+}
+
+// Looks for a core font family in one face and size; the font it loads stays in `loaded` on
+// success.
+struct FontProbe {
+    Display* display;
+    XFontStruct* loaded;
+};
+bool probe_font(void* context, std::string_view family, bool bold, int pixels) {
+    auto& probe = *static_cast<FontProbe*>(context);
+    const std::string name = xlfd_pattern(family, bold, pixels);
+    probe.loaded = XLoadQueryFont(probe.display, name.c_str());
+    return probe.loaded != nullptr;
 }
 
 class App {
@@ -184,31 +201,8 @@ class App {
         wm_delete_ = XInternAtom(dpy_, "WM_DELETE_WINDOW", False);
         XSetWMProtocols(dpy_, win_, &wm_delete_, 1);
         gc_ = XCreateGC(dpy_, win_, 0, nullptr);
-        if (!opt_.verify_pixels && (!country_labels_.empty() || !place_labels_.empty())) {
-            label_font_ =
-                XLoadQueryFont(dpy_, "-*-helvetica-medium-r-normal--12-*-*-*-*-*-iso8859-1");
-            if (!label_font_)
-                label_font_ = XLoadQueryFont(dpy_, "fixed");
-            if (label_font_) {
-                XGCValues values{};
-                values.font = label_font_->fid;
-                label_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
-                // Country names are bold where the server has one; otherwise they match the cities.
-                label_bold_font_ =
-                    XLoadQueryFont(dpy_, "-*-helvetica-bold-r-normal--12-*-*-*-*-*-iso8859-1");
-                if (label_bold_font_) {
-                    values.font = label_bold_font_->fid;
-                    label_bold_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
-                }
-                // Smaller cities use a 10-pixel face when there is one.
-                label_small_font_ =
-                    XLoadQueryFont(dpy_, "-*-helvetica-medium-r-normal--10-*-*-*-*-*-iso8859-1");
-                if (label_small_font_) {
-                    values.font = label_small_font_->fid;
-                    label_small_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
-                }
-            }
-        }
+        if (!opt_.verify_pixels && (!country_labels_.empty() || !place_labels_.empty()))
+            load_label_fonts();
         if (!make_buffers(opt_.width, opt_.height)) {
             return false;
         }
@@ -312,6 +306,9 @@ class App {
                     packs_.count(), packs_.bytes());
         std::printf("  \"toolbar_commands\": %zu,\n  \"cursor_changes\": %zu,\n", toolbar_commands_,
                     cursor_changes_);
+        std::printf("  \"label_font\": \"%.*s\",\n  \"label_bold\": %s,\n  \"label_small\": %s,\n",
+                    static_cast<int>(label_family_.size()), label_family_.data(),
+                    label_bold_font_ ? "true" : "false", label_small_font_ ? "true" : "false");
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
         std::printf("  \"terrain_style\": %u,\n", static_cast<unsigned>(model_.terrain_style));
@@ -791,6 +788,39 @@ class App {
         }
     }
 
+    // The map-label fonts, from the role table. One family serves all three roles: the bold face
+    // and the 10-pixel face are used only if the family that gave the plain face has them, and
+    // `fixed` has neither. Without them the labels fall back to the plain face, as before the
+    // table.
+    void load_label_fonts() {
+        const RoleSpec& plain = role_spec(FontRole::city_large);
+        const auto families = x11_families(plain.family);
+        FontProbe probe{dpy_, nullptr};
+        const auto first =
+            first_available(families, probe_font, &probe, plain.bold, plain.x11_pixels);
+        if (!first)
+            return;
+        label_font_ = probe.loaded;
+        label_family_ = families[*first];
+        XGCValues values{};
+        values.font = label_font_->fid;
+        label_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
+        if (label_family_ == "fixed")
+            return;
+        const auto one_family = families.subspan(*first, 1);
+        const auto add = [&](FontRole role, XFontStruct*& font, GC& gc) {
+            const RoleSpec& spec = role_spec(role);
+            probe.loaded = nullptr;
+            if (!first_available(one_family, probe_font, &probe, spec.bold, spec.x11_pixels))
+                return;
+            font = probe.loaded;
+            values.font = font->fid;
+            gc = XCreateGC(dpy_, win_, GCFont, &values);
+        };
+        add(FontRole::country_name, label_bold_font_, label_bold_gc_);
+        add(FontRole::city_small, label_small_font_, label_small_gc_);
+    }
+
     // Shows the already packed image again, without rendering or converting.
     void resend() {
         if (!fb_ || image_ == nullptr)
@@ -1176,6 +1206,7 @@ class App {
     std::size_t toolbar_commands_ = 0, cursor_changes_ = 0;
     GC gc_ = nullptr, label_gc_ = nullptr;
     XFontStruct* label_font_ = nullptr;
+    std::string_view label_family_; // the family chosen for the map labels; empty if none loaded
     bool labels_shown_ = false;
     Visual* visual_ = nullptr;
     int depth_ = 0;

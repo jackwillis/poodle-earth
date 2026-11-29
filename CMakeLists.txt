@@ -18,6 +18,7 @@ add_library(globe_core
   src/core/trackball.cpp
   src/core/app.cpp
   src/core/controls.cpp
+  src/core/font_roles.cpp
   src/core/countries.cpp
   src/core/places.cpp
   src/core/strings.cpp
@@ -209,7 +210,7 @@ if(GLOBE_BUILD_TESTS)
   if(Python3_Interpreter_FOUND)
     add_test(NAME strings_generated COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_strings.py --check)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation terrain toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation terrain toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout font_roles)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -290,6 +291,12 @@ if(GLOBE_BUILD_TESTS)
       add_test(NAME x11_country_names COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
                $<TARGET_FILE:test_x11_country_names> $<TARGET_FILE:poodle-earth-x11>)
       set_tests_properties(x11_country_names PROPERTIES TIMEOUT 20)
+      add_executable(test_x11_label_fonts tests/test_x11_label_fonts.cpp)
+      target_include_directories(test_x11_label_fonts PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
+      target_link_libraries(test_x11_label_fonts PRIVATE globe_core ${X11_LIBRARIES})
+      add_test(NAME x11_label_fonts COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+               $<TARGET_FILE:test_x11_label_fonts> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
+      set_tests_properties(x11_label_fonts PROPERTIES TIMEOUT 60)
       # A click and window exposes resend pixels; they never render or restart refinement.
       add_test(NAME x11_click
                COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
