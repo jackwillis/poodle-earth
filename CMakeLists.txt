@@ -266,7 +266,7 @@ if(GLOBE_BUILD_TESTS)
       endforeach()
       add_executable(test_x11_approved_repaint tests/test_x11_approved_repaint.cpp
         src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
-      # This test compiles main.cpp and also consumes the generated build revision.
+      # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
       add_dependencies(test_x11_approved_repaint x11_build_revision)
       target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
       target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_fineelevation globe_embedded_places
