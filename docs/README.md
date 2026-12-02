@@ -32,6 +32,7 @@
 - [OS 9 cooperative scheduling](os9-scheduling.md) · [G4 benchmark workflow](g4-benchmark.md) · [edition size report](floppy-size.md) · [X11 tools](toolbar.md)
 - [Fetch and pack installation design](fetch-design.md)
 - [Rendering and portability experiment registry](research/rendering-experiment-program.md) (exploratory, nonbinding)
+- [Camera interaction study: KDE Marble and Poodle Earth](research/marble-camera-245.md) (research for #245; unadopted, no implementation authorized)
 - [Architecture decisions](adr/0001-m2-to-m5-decisions.md) · [rendering and usability (ADR 0002)](adr/0002-rendering-shared-code-and-usability.md) · [atlas builder boundary](adr/0003-atlas-production-boundary.md) · [map ocean skip (ADR 0004)](adr/0004-map-ocean-skip.md)
 - [Typography](design/typography.md) · [text layout](design/text-layout.md) · [country labels](design/country-labels.md) · [English-first UI](design/english-first-ui.md) · [menu bar](design/menu-bar.md)
 - [Shared presentation](design/shared-presentation-architecture.md) · [rendering backends and execution](research/rendering-backends-and-execution.md) (exploratory, nonbinding)
