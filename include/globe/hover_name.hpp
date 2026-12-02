@@ -25,16 +25,22 @@ class HoverDwell {
     // The pointer is at `at` at `now_ms`. Returns true when this starts a new dwell (first sight,
     // or it moved beyond the jitter); a pointer that stays put keeps its original start.
     bool rest(ScreenPoint at, std::uint64_t now_ms);
-    // Nothing pending: the pointer left, a drag or measurement began, or the view changed.
+    // Forget this position when the pointer leaves.
     void reset() { state_ = State::idle; }
+    // A new frame or temporary unavailability rearms an ordinary rest, but an explicit
+    // click/key dismissal stays quiet at this position until the pointer moves.
+    void invalidate() {
+        if (state_ != State::dismissed)
+            reset();
+    }
     // The dwell has run its course and not yet been taken.
     bool ready(std::uint64_t now_ms) const;
     // Marks the ready dwell as taken, so it is not offered again until the pointer moves.
-    void take() { dismiss(at_); }
+    void take() { state_ = State::taken; }
     // Gives up on this spot, whatever the state: nothing is offered here until the pointer moves
-    // beyond the jitter (a click, a key press, a tooltip already shown).
+    // beyond the jitter (a click or a key press), even across frame changes.
     void dismiss(ScreenPoint at) {
-        state_ = State::taken;
+        state_ = State::dismissed;
         at_ = at;
     }
     // When to look again, for the event loop's sleep; empty if no dwell is pending.
@@ -42,7 +48,7 @@ class HoverDwell {
     ScreenPoint at() const { return at_; }
 
   private:
-    enum class State : std::uint8_t { idle, waiting, taken };
+    enum class State : std::uint8_t { idle, waiting, taken, dismissed };
     State state_ = State::idle;
     ScreenPoint at_{0, 0};
     std::uint64_t start_ms_ = 0;

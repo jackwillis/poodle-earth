@@ -857,7 +857,7 @@ class App {
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
         tip_visible_ = false;
-        hover_.reset();
+        hover_.invalidate();
         if (show_labels || labels_shown_ || tip_over_rows) {
             first_row = 0;
             end_row = fb.height();
@@ -904,7 +904,7 @@ class App {
             hover_.dismiss(pointer_); // a click or drag is not a rest; stay quiet until it moves
             hide_tip();
         } else if (!hover_possible()) {
-            hover_.reset();
+            hover_.invalidate();
             hide_tip();
         } else if (hover_.rest(pointer_, now)) {
             hide_tip();
@@ -1071,7 +1071,7 @@ class App {
             }
             return false;
         }
-        if (ev.type == MotionNotify || ev.type == ButtonPress || ev.type == ButtonRelease) {
+        if (ev.type == ButtonPress || ev.type == ButtonRelease) {
             pointer_ = {double(ev.xmotion.x), double(ev.xmotion.y)};
             update_cursor();
         }
@@ -1087,7 +1087,7 @@ class App {
             if (ev.xfocus.mode != NotifyGrab && ev.xfocus.mode != NotifyUngrab) {
                 has_focus_ = ev.type == FocusIn;
                 if (!has_focus_) {
-                    hover_.reset();
+                    hover_.invalidate();
                     hide_tip();
                 }
             }
@@ -1097,6 +1097,7 @@ class App {
             update_cursor();
             return false;
         case LeaveNotify:
+            hover_.reset();
             pointer_ = {-1e20, -1e20};
             update_cursor();
             return false;
@@ -1142,6 +1143,8 @@ class App {
             while (XCheckTypedWindowEvent(dpy_, win_, MotionNotify, &next)) {
                 ev = next; // only the latest pointer position matters
             }
+            pointer_ = {double(ev.xmotion.x), double(ev.xmotion.y)};
+            update_cursor();
             if ((ev.xmotion.state & Button1Mask) != 0) {
                 return apply(PointerMove{now, static_cast<double>(ev.xmotion.x),
                                          static_cast<double>(ev.xmotion.y)});

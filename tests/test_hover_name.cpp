@@ -75,6 +75,18 @@ int main(int argc, char** argv) {
     CHECK(!dwell.ready(9000) && !dwell.due_ms());
     CHECK(dwell.rest({30, 10}, 9000)); // after a reset the same spot begins a fresh dwell
 
+    // A new frame rearms a consumed tooltip, but cannot undo an explicit dismissal.
+    dwell.take();
+    dwell.invalidate();
+    CHECK(dwell.rest({30, 10}, 10000) && dwell.due_ms() == 10500);
+    dwell.dismiss({30, 10});
+    dwell.invalidate();
+    CHECK(!dwell.rest({33, 7}, 20000) && !dwell.due_ms() && !dwell.ready(30000));
+    CHECK(dwell.rest({34, 10}, 30000) && dwell.due_ms() == 30500);
+    dwell.dismiss({34, 10});
+    dwell.reset(); // leaving and returning may offer the same position again
+    CHECK(dwell.rest({34, 10}, 40000));
+
     // Cities on a whole globe: two large ones whose names cannot both fit, one small one the zoom
     // never names, one on the far side.
     const auto bytes = pack(
@@ -100,7 +112,11 @@ int main(int argc, char** argv) {
     Overlays overlays;
     overlays.attach(&*countries, &*country_scene, &*places, &*scene);
 
-    const auto camera = *make_camera({{0, 0}, 0, 50, 160, 120});
+    const auto camera_result = make_camera({{0, 0}, 0, 50, 160, 120});
+    CHECK(camera_result);
+    if (!camera_result)
+        return 1;
+    const auto camera = *camera_result;
     const auto labels = places->label_candidates();
     CHECK(labels.size() == 4 && labels[2].source == 2 && labels[3].source == 3);
     std::vector<LabelCandidate> candidates;
@@ -140,11 +156,19 @@ int main(int argc, char** argv) {
     CHECK(!hover_city(overlays, camera, {-1e20, -1e20}, {}));
     CHECK(!hover_city(overlays, camera, {std::nan(""), 60}, {}));
     // The far side has a dot but is not pickable from here.
-    const auto behind = *make_camera({{0, 180}, 0, 50, 160, 120});
+    const auto behind_result = make_camera({{0, 180}, 0, 50, 160, 120});
+    CHECK(behind_result);
+    if (!behind_result)
+        return 1;
+    const auto behind = *behind_result;
     CHECK(hover_city(overlays, behind, at(behind, *places, 3), {}) == 3);
     CHECK(!hover_city(overlays, camera, {80, 60 + 49}, {}));
     // A different view no longer has the dot under the old pointer.
-    const auto turned = *make_camera({{0, 40}, 0, 50, 160, 120});
+    const auto turned_result = make_camera({{0, 40}, 0, 50, 160, 120});
+    CHECK(turned_result);
+    if (!turned_result)
+        return 1;
+    const auto turned = *turned_result;
     CHECK(!hover_city(overlays, turned, alpha, {}));
     // Measuring owns the pointer: no names.
     overlays.toggle_measure();

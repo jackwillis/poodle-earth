@@ -11,9 +11,12 @@ Cursor changes request no timer or redraw. The one exception on X11 is the hover
 pointer resting about 500 ms on a city dot whose name is not drawn arms a single one-shot select
 deadline in the event loop (not a `Msg`), then draws a small tooltip straight on the window and
 clears it by resending the packed image, never by rendering. It is presentation only: not in the
-Model, and no selection, card or history changes. The UI otherwise redraws on exposure or changed
-command state. Tests cover gaps, half-open edges, nonfinite coordinates, both drag modes, native clicks,
-disabled North up and actual cursor transition calls. Cursor-disabled and inclusive-edge mutants
+Model, and no selection, card or history changes. A click or key dismisses the tooltip until
+the pointer moves beyond its jitter allowance; repaint and refinement uploads preserve that
+dismissal. Other new frames rearm an ordinary hover from the current view. Motion coalescing uses
+the final queued pointer position for both hover and cursor targeting. The UI otherwise redraws
+on exposure or changed command state. Tests cover gaps, half-open edges, nonfinite coordinates,
+both drag modes, native clicks, disabled North up and actual cursor transition calls. Cursor-disabled and inclusive-edge mutants
 fail; the X11 interaction test initially failed because no toolbar window existed.
 
 GCC ASan/UBSan 24/24 passed, including both pixel depths and quiet idle. The first clang X11 run

@@ -10,6 +10,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -114,7 +115,13 @@ void toggle_city_names() {
 }
 long stat(const std::string& json, const char* key) {
     const auto at = json.find(std::string("\"") + key + "\": ");
-    return at == std::string::npos ? -1 : std::atol(json.c_str() + at + std::strlen(key) + 4);
+    if (at == std::string::npos)
+        return -1;
+    const char* begin = json.c_str() + at + std::strlen(key) + 4;
+    char* end = nullptr;
+    errno = 0;
+    const long value = std::strtol(begin, &end, 10);
+    return errno || end == begin ? -1 : value;
 }
 
 struct Dot {

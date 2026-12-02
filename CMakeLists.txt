@@ -332,6 +332,18 @@ if(GLOBE_BUILD_TESTS)
       add_test(NAME x11_hover_name COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
                $<TARGET_FILE:test_x11_hover_name> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_hover_name PROPERTIES TIMEOUT 60)
+      add_executable(test_x11_hover_state tests/test_x11_hover_state.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+        src/platform/x11/role_fonts.cpp)
+      add_dependencies(test_x11_hover_state x11_build_revision)
+      target_include_directories(test_x11_hover_state PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+      target_link_libraries(test_x11_hover_state PRIVATE globe_embedded_fineelevation globe_embedded_places
+        globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+        globe_clock_posix ${X11_LIBRARIES})
+      target_compile_options(test_x11_hover_state PRIVATE -Wall -Wextra -Wpedantic)
+      add_test(NAME x11_hover_state COMMAND ${XVFB_RUN} -a -s "-screen 0 1024x768x24"
+        $<TARGET_FILE:test_x11_hover_state>)
+      set_tests_properties(x11_hover_state PROPERTIES TIMEOUT 30)
       # A click and window exposes resend pixels; they never render or restart refinement.
       add_test(NAME x11_click
                COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
