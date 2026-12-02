@@ -284,7 +284,8 @@ if(GLOBE_BUILD_TESTS)
       check_linker_flag(CXX "LINKER:--wrap=XCreateImage,--wrap=malloc" GLOBE_LINKER_WRAP)
       if(GLOBE_LINKER_WRAP)
         add_executable(test_x11_resize tests/test_x11_resize.cpp
-          src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
+          src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+          src/platform/x11/role_fonts.cpp)
         add_dependencies(test_x11_resize x11_build_revision)
         target_include_directories(test_x11_resize PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
         target_link_libraries(test_x11_resize PRIVATE globe_embedded_fineelevation globe_embedded_places
