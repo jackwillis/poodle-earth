@@ -149,7 +149,7 @@ if(X11_FOUND AND TARGET globe_embedded_atlas)
     DEPENDS data/elevation-0.5deg.gelv tools/embed_atlas.py)
   add_library(globe_embedded_fineelevation ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp)
   target_link_libraries(globe_embedded_fineelevation PUBLIC globe_core)
-  add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
+  add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
   add_custom_target(x11_build_revision
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
       "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
@@ -266,7 +266,7 @@ if(GLOBE_BUILD_TESTS)
         set_tests_properties(x11_pixels_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       add_executable(test_x11_approved_repaint tests/test_x11_approved_repaint.cpp
-        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
+        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
       # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
       add_dependencies(test_x11_approved_repaint x11_build_revision)
       target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
@@ -284,7 +284,8 @@ if(GLOBE_BUILD_TESTS)
       check_linker_flag(CXX "LINKER:--wrap=XCreateImage,--wrap=malloc" GLOBE_LINKER_WRAP)
       if(GLOBE_LINKER_WRAP)
         add_executable(test_x11_resize tests/test_x11_resize.cpp
-          src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp)
+          src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+          src/platform/x11/role_fonts.cpp)
         add_dependencies(test_x11_resize x11_build_revision)
         target_include_directories(test_x11_resize PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
         target_link_libraries(test_x11_resize PRIVATE globe_embedded_fineelevation globe_embedded_places
@@ -317,6 +318,13 @@ if(GLOBE_BUILD_TESTS)
       add_test(NAME x11_label_fonts COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
                $<TARGET_FILE:test_x11_label_fonts> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_label_fonts PROPERTIES TIMEOUT 60)
+      add_executable(test_x11_role_fonts tests/test_x11_role_fonts.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+        src/platform/x11/role_fonts.cpp)
+      target_include_directories(test_x11_role_fonts PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
+      target_link_libraries(test_x11_role_fonts PRIVATE globe_core ${X11_LIBRARIES})
+      add_test(NAME x11_role_fonts COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24" $<TARGET_FILE:test_x11_role_fonts>)
+      set_tests_properties(x11_role_fonts PROPERTIES TIMEOUT 60)
       # A click and window exposes resend pixels; they never render or restart refinement.
       add_test(NAME x11_click
                COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"

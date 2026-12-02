@@ -66,6 +66,7 @@
 #include "info_window.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
+#include "role_fonts.hpp"
 #include "style_window.hpp"
 #include "xlfd.hpp"
 
@@ -114,25 +115,13 @@ double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
 }
 
-// Looks for a core font family in one face and size; the font it loads stays in `loaded` on
-// success.
-struct FontProbe {
-    Display* display;
-    XFontStruct* loaded;
-};
-bool probe_font(void* context, std::string_view family, bool bold, int pixels) {
-    auto& probe = *static_cast<FontProbe*>(context);
-    const std::string name = xlfd_pattern(family, bold, pixels);
-    probe.loaded = XLoadQueryFont(probe.display, name.c_str());
-    return probe.loaded != nullptr;
-}
-
 class App {
     friend struct ResizeTest; // X11 integration fixture; no runtime failure-injection switches.
   public:
     App(Display* dpy, const Scene& scene, ElevationPacks& packs, const Options& opt)
         : dpy_(dpy), scene_(scene), packs_(packs), opt_(opt),
-          model_(initial_model(opt.width, opt.height)), info_(dpy), styles_(dpy), prefs_pane_(dpy) {
+          model_(initial_model(opt.width, opt.height)), fonts_(dpy), info_(dpy), styles_(dpy),
+          prefs_pane_(dpy) {
         packs_.register_levels(model_);
         places_ = Places::parse(kEmbeddedPlacesData, kEmbeddedPlacesSize);
         if (places_) {
@@ -166,14 +155,8 @@ class App {
             XFreeGC(dpy_, label_gc_);
         if (label_small_gc_)
             XFreeGC(dpy_, label_small_gc_);
-        if (label_small_font_)
-            XFreeFont(dpy_, label_small_font_);
         if (label_bold_gc_)
             XFreeGC(dpy_, label_bold_gc_);
-        if (label_bold_font_)
-            XFreeFont(dpy_, label_bold_font_);
-        if (label_font_)
-            XFreeFont(dpy_, label_font_);
         if (gc_ != nullptr) {
             XFreeGC(dpy_, gc_);
         }
@@ -202,6 +185,8 @@ class App {
         wm_delete_ = XInternAtom(dpy_, "WM_DELETE_WINDOW", False);
         XSetWMProtocols(dpy_, win_, &wm_delete_, 1);
         gc_ = XCreateGC(dpy_, win_, 0, nullptr);
+        if (XFontStruct* chrome = fonts_.font(FontRole::chrome))
+            XSetFont(dpy_, gc_, chrome->fid); // the toolbar's text
         if (!opt_.verify_pixels && (!country_labels_.empty() || !place_labels_.empty()))
             load_label_fonts();
         if (!make_buffers(opt_.width, opt_.height)) {
@@ -221,6 +206,9 @@ class App {
                     XCreateFontCursor(dpy_, XC_fleur), XCreateFontCursor(dpy_, XC_hand2)};
         XDefineCursor(dpy_, win_, cursors_[0]);
         // The sidebar: looks above, information below, both children of the one window.
+        styles_.set_font(fonts_.font(FontRole::chrome));
+        prefs_pane_.set_font(fonts_.font(FontRole::chrome));
+        info_.set_fonts(fonts_.font(FontRole::card_heading), fonts_.font(FontRole::card_body));
         styles_.attach(win_, opt_.width, 0, looks_row(model_.terrain_style));
         prefs_pane_.attach(win_, opt_.width, StyleWindow::kHeight, model_.prefs);
         info_.attach(win_, opt_.width, kInfoTop, StyleWindow::kWidth,
@@ -794,37 +782,27 @@ class App {
         }
     }
 
-    // The map-label fonts, from the role table. One family serves all three roles: the bold face
-    // and the 10-pixel face are used only if the family that gave the plain face has them, and
-    // `fixed` has neither. Without them the labels fall back to the plain face, as before the
-    // table.
+    // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
+    // only if the family that gave the plain face has them; otherwise the labels use the plain
+    // face.
     void load_label_fonts() {
-        const RoleSpec& plain = role_spec(FontRole::city_large);
-        const auto families = x11_families(plain.family);
-        FontProbe probe{dpy_, nullptr};
-        const auto first =
-            first_available(families, probe_font, &probe, plain.bold, plain.x11_pixels);
-        if (!first)
+        label_font_ = fonts_.font(FontRole::city_large);
+        if (!label_font_)
             return;
-        label_font_ = probe.loaded;
-        label_family_ = families[*first];
+        label_family_ = fonts_.family();
         XGCValues values{};
         values.font = label_font_->fid;
         label_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
-        if (label_family_ == "fixed")
-            return;
-        const auto one_family = families.subspan(*first, 1);
-        const auto add = [&](FontRole role, XFontStruct*& font, GC& gc) {
-            const RoleSpec& spec = role_spec(role);
-            probe.loaded = nullptr;
-            if (!first_available(one_family, probe_font, &probe, spec.bold, spec.x11_pixels))
-                return;
-            font = probe.loaded;
-            values.font = font->fid;
-            gc = XCreateGC(dpy_, win_, GCFont, &values);
-        };
-        add(FontRole::country_name, label_bold_font_, label_bold_gc_);
-        add(FontRole::city_small, label_small_font_, label_small_gc_);
+        label_bold_font_ = fonts_.font(FontRole::country_name);
+        if (label_bold_font_) {
+            values.font = label_bold_font_->fid;
+            label_bold_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
+        }
+        label_small_font_ = fonts_.font(FontRole::city_small);
+        if (label_small_font_) {
+            values.font = label_small_font_->fid;
+            label_small_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
+        }
     }
 
     // Shows the already packed image again, without rendering or converting.
@@ -1179,6 +1157,7 @@ class App {
     ElevationPacks& packs_;
     Options opt_;
     Model model_;
+    RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
     StyleWindow styles_;
     PrefsPane prefs_pane_;

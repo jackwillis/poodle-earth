@@ -8,6 +8,8 @@
 #include <string>
 namespace globe {
 InfoWindow::~InfoWindow() {
+    if (heading_gc_)
+        XFreeGC(display_, heading_gc_);
     if (gc_)
         XFreeGC(display_, gc_);
     // The window is a child of the Globe window and goes with it.
@@ -25,8 +27,43 @@ void InfoWindow::attach(Window owner, int x, int y, int width, int height) {
     XSelectInput(display_, window_,
                  ExposureMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask);
     gc_ = XCreateGC(display_, window_, 0, nullptr);
+    heading_gc_ = XCreateGC(display_, window_, 0, nullptr);
+    apply_fonts();
     XStoreName(display_, window_, "Poodle Earth information");
     XMapWindow(display_, window_);
+}
+// Gives the body GC the body font (or the server default when there is none) and the heading GC the
+// heading font. The default cannot be named, so a GC that had a body font is made again without
+// one.
+void InfoWindow::apply_fonts() {
+    if (!gc_)
+        return;
+    if (body_) {
+        XSetFont(display_, gc_, body_->fid);
+    } else if (body_applied_) {
+        XFreeGC(display_, gc_);
+        gc_ = XCreateGC(display_, window_, 0, nullptr);
+    }
+    body_applied_ = body_ != nullptr;
+    if (heading_)
+        XSetFont(display_, heading_gc_, heading_->fid);
+}
+void InfoWindow::set_fonts(XFontStruct* heading, XFontStruct* body) {
+    heading_ = heading;
+    body_ = body;
+    if (!gc_)
+        return;
+    apply_fonts();
+    rewrap();
+    if (window_)
+        draw();
+}
+Font InfoWindow::gc_font() const {
+    if (!gc_)
+        return 0;
+    XGCValues values{};
+    XGetGCValues(display_, gc_, GCFont, &values);
+    return values.font;
 }
 void InfoWindow::place(int x, int y, int width, int height) {
     if (!window_)
@@ -78,7 +115,13 @@ void InfoWindow::draw() {
     XRectangle clip{4, 0, static_cast<unsigned short>(std::max(1, width_ - 28)),
                     static_cast<unsigned short>(height_)};
     XSetClipRectangles(display_, gc_, 0, 0, &clip, 1, Unsorted);
-    XDrawString(display_, window_, gc_, 8, 22, card_.title.data(),
+    GC title_gc = gc_;
+    if (heading_) {
+        title_gc = heading_gc_;
+        XSetForeground(display_, title_gc, BlackPixel(display_, screen));
+        XSetClipRectangles(display_, title_gc, 0, 0, &clip, 1, Unsorted);
+    }
+    XDrawString(display_, window_, title_gc, 8, 22, card_.title.data(),
                 static_cast<int>(card_.title.size()));
     const int visible = std::max(1, (height_ - 48) / 20);
     for (int i = 0; i < visible && offset_ + i < static_cast<int>(wrapped_.count); ++i) {
