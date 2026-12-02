@@ -160,6 +160,13 @@ bool Overlays::clickable_at(const Camera& camera, ScreenPoint at) const {
         return true;
     return place_scene_ != nullptr && place_scene_->pick(camera, at).has_value();
 }
+std::optional<std::uint32_t> Overlays::place_at(const Camera& camera, ScreenPoint at) const {
+    const double x = (at.x - camera.center_x) / camera.radius_px;
+    const double y = (at.y - camera.center_y) / camera.radius_px;
+    if (!(x * x + y * y <= 1) || measuring_ || place_scene_ == nullptr)
+        return std::nullopt;
+    return place_scene_->pick(camera, at);
+}
 std::optional<InfoCard> Overlays::take_card() {
     if (!card_ready_)
         return std::nullopt;
