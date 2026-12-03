@@ -7,12 +7,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <variant>
 
 namespace globe {
 
 namespace {
 
-constexpr std::size_t kMaxLine = 200;
+// Exhaustiveness guard: format_message below has one branch per Msg alternative (11 today).
+// Adding an alternative to Msg fails this assert until a formatter branch (or an explicit
+// "not representable" branch) exists, parse_message learns the verb, and this count is updated.
+constexpr std::size_t kFormattedAlternatives = 11;
+static_assert(std::variant_size_v<Msg> == kFormattedAlternatives,
+              "Msg changed: add a format_message branch and a parse_message verb, then update "
+              "kFormattedAlternatives");
+
 constexpr std::size_t kMaxTokens = 6;
 
 struct CommandEntry {
@@ -170,10 +178,10 @@ const char* command_name(Command command) {
 }
 
 std::optional<Msg> parse_message(std::string_view line) {
-    if (line.size() > kMaxLine) {
+    if (line.size() > kTraceMaxLine) {
         return std::nullopt;
     }
-    char buf[kMaxLine + 1];
+    char buf[kTraceMaxLine + 1];
     std::memcpy(buf, line.data(), line.size());
     buf[line.size()] = '\0';
     if (std::memchr(buf, '\0', line.size()) != nullptr) {
@@ -297,8 +305,10 @@ std::size_t format_message(const Msg& msg, char* buf, std::size_t capacity) {
         w.integer(resize->width);
         w.text(" ");
         w.integer(resize->height);
-    } else {
+    } else if (std::holds_alternative<Repaint>(msg)) {
         w.text("expose");
+    } else {
+        return 0; // SetPreferences has no trace verb: not representable, never another verb
     }
     return w.finish();
 }

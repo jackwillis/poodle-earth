@@ -334,6 +334,14 @@ Model initial_model(int width, int height) {
     return m;
 }
 
+// Exhaustiveness guard: update() below has one branch per Msg alternative (11 today). Adding an
+// alternative to Msg fails this assert until its branch (even an empty one) exists and this
+// count is updated.
+constexpr std::size_t kHandledMsgAlternatives = 11;
+static_assert(std::variant_size_v<Msg> == kHandledMsgAlternatives,
+              "Msg changed: handle the new alternative in update(), then update "
+              "kHandledMsgAlternatives");
+
 Effects update(Model& model, const Msg& msg) {
     Effects fx;
     const auto initial_generation = model.generation;

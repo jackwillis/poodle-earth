@@ -939,6 +939,37 @@ void test_trace_text_round_trip() {
     }
 }
 
+void test_trace_line_limits() {
+    // A maximum-length line (padded with spaces) parses, and its re-formatted text fits a buffer
+    // of kTraceMaxLine + 1 (output plus NUL).
+    std::string longest = "tick 12345";
+    longest.resize(kTraceMaxLine, ' ');
+    CHECK(longest.size() == kTraceMaxLine);
+    const auto msg = parse_message(longest);
+    CHECK(msg.has_value());
+    char buf[kTraceMaxLine + 1];
+    const std::size_t n = msg ? format_message(*msg, buf, sizeof buf) : 0;
+    CHECK(n == 10 && std::strcmp(buf, "tick 12345") == 0);
+    // The widest formatted line is well under the limit, and capacity is exact: output plus NUL.
+    const Msg wide =
+        PointerMove{9007199254740992ULL, -1.2345678901234567e-300, -1.2345678901234567e-300};
+    const std::size_t wn = format_message(wide, buf, sizeof buf);
+    CHECK(wn > 0 && wn <= kTraceMaxLine);
+    char exact[kTraceMaxLine + 1];
+    CHECK(format_message(wide, exact, wn + 1) == wn && parse_message(exact).has_value());
+    CHECK(format_message(wide, exact, wn) == 0);
+    // One byte over the limit is rejected; so are 7 tokens (6 is the most accepted).
+    CHECK(!parse_message(std::string(kTraceMaxLine + 1 - 6, ' ') + "tick 1"));
+    std::string over = "tick 12345";
+    over.resize(kTraceMaxLine + 1, ' ');
+    CHECK(over.size() == kTraceMaxLine + 1 && !parse_message(over));
+    CHECK(!parse_message("down 1 2 3 4 5 6"));
+    CHECK(!parse_message("a b c d e f g"));
+    CHECK(!parse_message("key 1 left 3 4 5 6"));
+    // SetPreferences has no trace form: reported as unrepresentable, never printed as another verb.
+    CHECK(format_message(SetPreferences{}, buf, sizeof buf) == 0);
+}
+
 void test_trace_parse_rejects_malformed() {
     const char* bad[] = {
         "elevation 4 360 180",
@@ -1177,6 +1208,7 @@ int main(int argc, char** argv) {
     test_stage_trace_replay();
     test_toolbar_state();
     test_trace_text_round_trip();
+    test_trace_line_limits();
     test_trace_parse_rejects_malformed();
     test_replay(root);
     return TEST_MAIN_RESULT();
