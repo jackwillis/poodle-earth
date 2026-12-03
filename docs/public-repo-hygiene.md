@@ -12,4 +12,4 @@ Avoid rewriting historical shared commits merely to hide non-sensitive paths. Up
 
 ## Check before a release
 
-`python3 tools/check_public_hygiene.py --links` scans tracked files for private addresses, home paths, `ftp://` URLs, personal email addresses, private-key headers and agent session files, and checks relative Markdown links. After building a source archive, run `python3 tools/check_public_hygiene.py --archive PATH.tar.gz` on the archive itself. It is a pattern scan, not a secret scanner, and does not look at Git history. It is run by hand and is not part of CI.
+`python3 tools/check_public_hygiene.py --links` scans tracked files for private addresses, home paths, FTP URLs, personal email addresses, private-key headers and agent session files, and checks relative Markdown links. After building a source archive, run `python3 tools/check_public_hygiene.py --archive PATH.tar.gz` on the archive itself. It is a pattern scan, not a secret scanner, and does not look at Git history. It is run by hand and is not part of CI.
