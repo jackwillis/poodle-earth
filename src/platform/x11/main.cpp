@@ -667,15 +667,16 @@ class App {
             ++refine_bands_;
             present_refine(step.first_row, step.end_row);
         }
-        if (runner_.job() != nullptr && !runner_.active() &&
-            (upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
+        // An aborted job leaves its frame unfinished: neither show it nor report it (#268).
+        const auto outcome = runner_.take_outcome();
+        if (!outcome || !outcome->finished())
+            return;
+        if ((upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
             upload(0, fb_->height()); // the last throttled frame is always shown
             upload_dirty_ = false;
         }
-        if (runner_.job() != nullptr && !runner_.active() && model_.refine_active) {
-            apply(RefinementFinished{model_.generation, model_.refine_level});
-            return; // a successor owns a fresh continuation and its own pacing
-        }
+        apply(RefinementFinished{outcome->generation, outcome->level});
+        // a successor owns a fresh continuation and its own pacing
     }
 
     // Showing a frame costs time (pack plus upload, a lot on a slow machine or a remote display),
@@ -831,7 +832,7 @@ class App {
         const std::uint64_t t = monotonic_ns();
         XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb_->width()),
                   static_cast<unsigned>(fb_->height()));
-        if (!presentation_held(model_) && frame_settled(model_, runner_.active()))
+        if (!presentation_held(model_) && frame_settled(model_, runner_.unfinished()))
             draw_country_names();
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
@@ -851,7 +852,7 @@ class App {
         std::uint64_t t = monotonic_ns();
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
-        const bool settled = frame_settled(model_, runner_.active());
+        const bool settled = frame_settled(model_, runner_.unfinished());
         const bool show_labels =
             settled && !presentation_held(model_) && (country_names_ || city_names_) && label_gc_;
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
@@ -895,7 +896,7 @@ class App {
     // renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
-               !overlays_.measuring() && frame_settled(model_, runner_.active()) &&
+               !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
                !presentation_held(model_);
     }
     void update_hover() {

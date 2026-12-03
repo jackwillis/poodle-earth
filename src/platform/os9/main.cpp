@@ -245,6 +245,7 @@ class Application {
                 const auto slice_end = turn_start + kWorkSliceMs;
                 auto step_start = now_ms();
                 unsigned steps = 0;
+                bool finished = false;
                 do {
                     const auto band = runner_.step(*fb_, model_, kWorkUnitsPerStep);
                     auto step_end = now_ms();
@@ -253,8 +254,12 @@ class Application {
                         present(band.first_row, band.end_row);
                         step_end = now_ms();
                     }
-                    if (!runner_.active() && model_.refine_active) {
-                        apply(RefinementFinished{model_.generation, model_.refine_level});
+                    // Only a finished job reports, with its own identity; an aborted one
+                    // leaves its frame unfinished and unreported (#268).
+                    if (const auto outcome = runner_.take_outcome()) {
+                        finished = outcome->finished();
+                        if (finished)
+                            apply(RefinementFinished{outcome->generation, outcome->level});
                         break;
                     }
                     step_start = step_end;
@@ -263,14 +268,14 @@ class Application {
                         break; // dispatch queued input before spending another geometry budget
                 } while (runner_.active() && step_start < slice_end);
                 // The final snapshot includes the full settled overlays.
-                if (!runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
+                if (finished && !runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
                     !presentation_held(model_))
                     presentation_.request(model_.generation);
             }
             if (foreground_)
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
-                !runner_.active() && !titled_ && !presentation_.pending(model_.generation) &&
+                !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
                 !dirty_)
                 show_timing();
             Point pointer;
@@ -533,7 +538,7 @@ class Application {
             return false;
         const PixelFormat format{16, 0x7c00, 0x03e0, 0x001f, true};
         const auto stride = static_cast<std::uint16_t>((**pix).rowBytes) & 0x3fffU;
-        const bool settled = frame_settled(model_, runner_.active());
+        const bool settled = frame_settled(model_, runner_.unfinished());
         scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
         shown_.set_scale_label(scale_label_.bitmap());
         shown_.set_scale_units(model_.prefs.units);
@@ -616,7 +621,7 @@ class Application {
         const bool countries = country_names_ && !country_labels_.empty();
         const bool cities = city_names_ && places_ && !place_labels_.empty();
         if ((!countries && !cities) || presentation_held(model_) ||
-            !frame_settled(model_, runner_.active()))
+            !frame_settled(model_, runner_.unfinished()))
             return;
         const short family = country_name_font();
         if (!family)
@@ -719,7 +724,7 @@ class Application {
         // one the full.
         bool converted = true;
         if (convert) { // else the rows were converted by capture(); only submit them
-            const bool settled = frame_settled(model_, runner_.active());
+            const bool settled = frame_settled(model_, runner_.unfinished());
             scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
             shown_.set_scale_label(scale_label_.bitmap());
             shown_.set_scale_units(model_.prefs.units);
