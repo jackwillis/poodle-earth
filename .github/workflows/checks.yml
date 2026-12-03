@@ -125,6 +125,52 @@ jobs:
             build/x11-acceptance-xvfb.log
             build/Testing/Temporary/LastTest.log
 
+  coverage:
+    name: GCC host coverage diagnostic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            cmake ninja-build gcc g++ pipx python3 libx11-dev xvfb xauth time
+          pipx install gcovr==8.9
+      - name: Configure, build, test and report
+        run: |
+          mkdir coverage-report
+          {
+            git rev-parse HEAD
+            uname -sm
+            cat /etc/os-release
+            g++ --version
+            gcov --version
+            gcovr --version
+            cmake --version
+            echo 'Ninja, Debug, GLOBE_COVERAGE=ON, GLOBE_SANITIZE=OFF'
+          } > coverage-report/build.txt
+          /usr/bin/time -a -o coverage-report/timing.txt -f 'configure: %e seconds' \
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=g++ -DGLOBE_COVERAGE=ON
+          /usr/bin/time -a -o coverage-report/timing.txt -f 'build: %e seconds' cmake --build build
+          /usr/bin/time -a -o coverage-report/timing.txt -f 'CTest: %e seconds' \
+            ctest --test-dir build --output-on-failure
+          /usr/bin/time -a -o coverage-report/timing.txt -f 'report: %e seconds' \
+            gcovr --root . --filter 'src/(core|data|render)/' \
+            --txt coverage-report/lines.txt --txt-metric line \
+            --json-summary coverage-report/summary.json \
+            --html-details coverage-report/index.html build
+          python3 -c 'import json; report = json.load(open("coverage-report/summary.json")); assert report["files"], "gcovr found no instrumented source files"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gcc-host-coverage
+          path: coverage-report/
+          if-no-files-found: error
+
   retro68:
     name: Retro68 compile probe (PowerPC and 68k)
     runs-on: ubuntu-24.04
