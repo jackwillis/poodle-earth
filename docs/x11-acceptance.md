@@ -32,7 +32,7 @@ Mac OS, NetBSD or another frontend, and does not replace native release acceptan
 cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build -R '^x11_acceptance(_harness)?$' --output-on-failure
-xvfb-run -a -e build/x11-mutations-xvfb.log -s '-screen 0 1000x700x24' \
+python3 tests/xvfb_run.py --screen 1000x700x24 --log build/x11-mutations-xvfb.log -- \
   python3 tests/check_x11_acceptance_mutations.py \
   build/x11_acceptance_adapter build/x11-acceptance-mutations
 ```
