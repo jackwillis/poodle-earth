@@ -95,9 +95,10 @@ The current source locks contain no admin-1 polygon layer, Madison is absent fro
 
 Synthetic navigation and fixed-metric placement experiments use test-only references and can
 proceed independently of P1–P3. [#312](https://github.com/jackwillis/poodle-earth/issues/312)
-tracks the disposable navigation experiment and its implementation prerequisites:
+records the completed disposable navigation experiment. Its prerequisites
 [#313](https://github.com/jackwillis/poodle-earth/pull/313) and
-[#316](https://github.com/jackwillis/poodle-earth/pull/316) must be merged before it starts.
+[#316](https://github.com/jackwillis/poodle-earth/pull/316) are merged. The experimental
+successful reply required nine tokens; shipping traces retain their six-token and 200-byte limits.
 Promotion requires a separate production issue and review.
 
 ## Small experiments and independent progress
