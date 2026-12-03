@@ -1084,6 +1084,8 @@ void test_pick_replay_round_trip() {
 }
 
 void test_trace_parse_rejects_malformed() {
+    CHECK(!parse_message(std::string_view{}).has_value());
+    CHECK(!parse_message(std::string_view("", 0)).has_value());
     const char* bad[] = {
         "elevation 4 360 180",
         "elevation 1 361 180",

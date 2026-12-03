@@ -185,7 +185,7 @@ const char* command_name(Command command) {
 }
 
 std::optional<Msg> parse_message(std::string_view line) {
-    if (line.size() > kTraceMaxLine) {
+    if (line.empty() || line.size() > kTraceMaxLine) {
         return std::nullopt;
     }
     char buf[kTraceMaxLine + 1];
