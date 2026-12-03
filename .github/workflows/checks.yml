@@ -158,7 +158,7 @@ jobs:
             -DCMAKE_CXX_COMPILER=g++ -DGLOBE_COVERAGE=ON
           /usr/bin/time -a -o coverage-report/timing.txt -f 'build: %e seconds' cmake --build build
           /usr/bin/time -a -o coverage-report/timing.txt -f 'CTest: %e seconds' \
-            ctest --test-dir build --output-on-failure -j4
+            ctest --test-dir build --output-on-failure
           /usr/bin/time -a -o coverage-report/timing.txt -f 'report: %e seconds' \
             gcovr --root . --filter 'src/(core|data|render)/' \
             --txt coverage-report/lines.txt --txt-metric line \
