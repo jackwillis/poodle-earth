@@ -1,9 +1,8 @@
-# Portable text and label placement (#36): design only
+# Portable text and label placement (#36)
 
-Typography is decided in [typography.md](typography.md): **Helvetica and Palatino as installed
-system fonts, nothing bundled**, with sensible fallbacks. This note settles the boundary between
-placement logic and text drawing so labels (#38) can proceed without a font engine. Nothing here is
-implemented.
+**Status:** Portable placement and native drawing are implemented. The rasterization alternative
+below remains a proposal. [Typography](typography.md) records the policy of using installed system
+fonts with fallbacks and without bundled font or glyph data.
 
 ## Where the earlier research stands
 
@@ -15,32 +14,32 @@ them moot for production: no libschrift, no FreeType, no bundled fonts or glyph 
 restart them unless a concrete system-font limitation appears. An installed proprietary font is not
 permission to copy or redistribute its outlines or its rasterized glyphs; drawing through the OS is.
 
-## The boundary
+## Implemented boundary
 
-Core (portable, no QuickDraw, no X11) owns the first five stages; the platform owns the last.
+1. The caller picks a batch of up to `kMaxLabelCandidates` (256). Each `LabelCandidate` has a
+   borrowed text view, an Earth-centered `Vec3` anchor, a priority and an optional caller source
+   index. `LabelRole::area` and `LabelRole::point` describe the kind of label. Font selection uses
+   separate `FontRole` values such as `country_name`, `city_large` and `city_small`.
+2. `place_labels` projects anchors through the shown camera and considers higher priorities first,
+   breaking ties in input order. It clips placements to the viewport and globe disk.
+3. The native `MeasureLabel` callback returns `LabelMetrics` with left and right bearings, ascent
+   and descent, or no value when the run cannot be measured. Width limits can wrap names at spaces
+   into up to three lines. The last line takes the remaining text.
+4. `LabelSide::center` centers a label. If its box would occupy an avoid box, it tries up, down,
+   right and left, in that order, and drops the label if none fits. `LabelSide::right` puts the
+   label beside its marker and drops it if the box collides. Both cases reject overlap with earlier
+   placements in the batch.
+5. The output span holds at most `kMaxPlacedLabels` (32) accepted labels per call. A `PlacedLabel`
+   contains the candidate index, first baseline, measured box and optional fixed line slices and
+   pitch. The placer uses fixed work arrays and retains no text. `label_runs` uses the candidate's
+   text with each placement to produce the positioned native text runs.
 
-1. **Candidates and priority**: `LabelCandidate { text, kind, priority, anchor (LatLon) }`, sorted
-   by (priority, id), so order is deterministic.
-2. **Anchor**: project to a screen point; drop anything on the far side or outside the limb margin.
-3. **Measure**: through `TextMetrics`, supplied by the platform:
-   `width(face, text) -> int`, `ascent(face)`, `descent(face)`, `leading(face)`, and `has_glyphs(face,
-   text) -> bool`. Faces are roles (`Place`, `Country`, `Water`, `Interface`), not font names; the
-   platform maps roles to Helvetica or Palatino and falls back (Geneva, Times) when absent.
-4. **Collision**: axis-aligned boxes with a padding, greedily accepted in priority order against the
-   accepted set (small N, a flat array; no allocation per frame beyond a bounded vector).
-5. **Placement and clip**: try candidate offsets in a fixed order (right, left, above, below), keep
-   the first that avoids collisions and stays inside the globe limb circle and the view; truncate
-   long names to a maximum width with a trailing mark, or drop; skip text where `has_glyphs` is false.
-6. **Draw** (platform): given `PlacedLabel { text, face, x, y }`, draw it.
+Both Classic and X11 measure and draw with installed fonts over settled frames. The glyphs stay
+out of the portable terrain and zoom-preview source images. The label-placement tests inject a
+metrics callback; platform typography and drawing have their own evidence. Entity-aware
+label hit testing is a separate [proposal](entity-navigation-contract.md).
 
-A `FixedMetrics` provider for tests uses fixed widths (for example 6 px per character), ascent 8,
-descent 2, spacing 2. Golden tests, all deterministic for a given input and provider: candidate
-order and stable placement across two runs; two labels that collide (the lower priority is moved or
-dropped); a label that would cross the limb; a very long place name; text with a missing glyph;
-the same inputs with a second provider giving different widths (different positions, same algorithm,
-no pixel comparison between platforms).
-
-## Native drawing or platform rasterization
+## Implemented native drawing and proposed platform rasterization
 
 | | A. Native drawing (QuickDraw, X11 text) | B. Platform glyph bitmaps composed by the core |
 |---|---|---|
@@ -52,9 +51,9 @@ no pixel comparison between platforms).
 | Memory | none held by Globe | a glyph cache the ledger must account for |
 | Performance | one OS call per label; labels drawn once per settled frame | cheaper to redraw with the frame, dearer to build |
 
-**Recommendation: A.** Draw labels natively after the settled frame, as `ShownFrame` already treats
-overlays (a copy path or a window-time draw, never part of refinement). The placement code stays in
-the core, pixel-exact parity between OS 9 and X11 is not a requirement, and B can be revisited only
-if A cannot do what the design needs (for example, labels baked into exports, #43). One G4
-experiment is the useful next step: draw one label with QuickDraw in the OS 9 build and time it.
-That needs hardware, so it was not done here.
+Native drawing (A) is the current path. The two adapters can produce different glyph pixels from
+the same portable placement rules. Platform glyph bitmaps (B) remain an alternative for a concrete
+need such as labels baked into exports (#43). The historical one-label QuickDraw probe was proposed
+before native drawing landed. The [v0.1.3 release notes](../release-notes-0.1.3.md) record a release
+with native country and city labels accepted on Classic. Label-specific performance still needs
+measurements with the target fonts and workload.
