@@ -667,15 +667,16 @@ class App {
             ++refine_bands_;
             present_refine(step.first_row, step.end_row);
         }
-        if (runner_.job() != nullptr && !runner_.active() &&
-            (upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
+        // An aborted job leaves its frame unfinished: neither show it nor report it (#268).
+        const auto outcome = runner_.take_outcome();
+        if (!outcome || !outcome->finished())
+            return;
+        if ((upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
             upload(0, fb_->height()); // the last throttled frame is always shown
             upload_dirty_ = false;
         }
-        if (runner_.job() != nullptr && !runner_.active() && model_.refine_active) {
-            apply(RefinementFinished{model_.generation, model_.refine_level});
-            return; // a successor owns a fresh continuation and its own pacing
-        }
+        apply(RefinementFinished{outcome->generation, outcome->level});
+        // a successor owns a fresh continuation and its own pacing
     }
 
     // Showing a frame costs time (pack plus upload, a lot on a slow machine or a remote display),

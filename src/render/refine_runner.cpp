@@ -9,6 +9,8 @@ void RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terr
     preview_shown_ = false;
     job_.emplace(model.camera, *scene_, kDefaultPalette, effective_layers(model), quality,
                  model.generation, terrain);
+    job_level_ = model.refine_level;
+    outcome_taken_ = false;
     if (quality.terrain && fb != nullptr && preview_enabled_) { // every level: coarse previews too
         if (auto* snapshot =
                 zoom_.begin_job(model.camera, model.terrain_style, fb->width(), fb->height()))
@@ -20,6 +22,12 @@ void RefineRunner::cancel(const Framebuffer* fb, const Camera& now) {
         zoom_.keep_partial(*fb, active(), now);
     if (job_.has_value())
         job_->cancel();
+}
+std::optional<RefineOutcome> RefineRunner::take_outcome() {
+    if (!job_.has_value() || job_->active() || outcome_taken_)
+        return std::nullopt;
+    outcome_taken_ = true;
+    return RefineOutcome{job_->end(), job_->generation(), job_level_};
 }
 RenderStep RefineRunner::step(Framebuffer& fb, const Model& model, unsigned max_work_units) {
     if (!job_.has_value())

@@ -451,6 +451,8 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
     if (!active_ || generation != generation_ ||
         (terrain_ != nullptr && terrain_->token() != terrain_token_) ||
         fb.width() != camera_.width || fb.height() != camera_.height) {
+        if (active_)
+            end_ = JobEnd::Aborted;
         active_ = false;
         return result;
     }
@@ -747,6 +749,8 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                 phase_ = Phase::Clear;
                 active_ = band_first_ < fb.height();
             }
+            if (!active_)
+                end_ = JobEnd::Finished;
         }
     }
     fb.clip_rows(saved_first, saved_end);

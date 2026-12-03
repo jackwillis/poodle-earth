@@ -245,6 +245,7 @@ class Application {
                 const auto slice_end = turn_start + kWorkSliceMs;
                 auto step_start = now_ms();
                 unsigned steps = 0;
+                bool finished = false;
                 do {
                     const auto band = runner_.step(*fb_, model_, kWorkUnitsPerStep);
                     auto step_end = now_ms();
@@ -253,8 +254,12 @@ class Application {
                         present(band.first_row, band.end_row);
                         step_end = now_ms();
                     }
-                    if (!runner_.active() && model_.refine_active) {
-                        apply(RefinementFinished{model_.generation, model_.refine_level});
+                    // Only a finished job reports, with its own identity; an aborted one
+                    // leaves its frame unfinished and unreported (#268).
+                    if (const auto outcome = runner_.take_outcome()) {
+                        finished = outcome->finished();
+                        if (finished)
+                            apply(RefinementFinished{outcome->generation, outcome->level});
                         break;
                     }
                     step_start = step_end;
@@ -263,7 +268,7 @@ class Application {
                         break; // dispatch queued input before spending another geometry budget
                 } while (runner_.active() && step_start < slice_end);
                 // The final snapshot includes the full settled overlays.
-                if (!runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
+                if (finished && !runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
                     !presentation_held(model_))
                     presentation_.request(model_.generation);
             }
