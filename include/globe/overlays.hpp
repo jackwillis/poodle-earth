@@ -4,8 +4,10 @@
 // great-circle arc and the focused country. The rendered frame is never changed; `compose` returns
 // a copy with the overlays on it, so clearing one needs no re-render and no pin moves.
 #pragma once
+#include "globe/app.hpp"
 #include "globe/countries.hpp"
 #include "globe/framebuffer.hpp"
+#include "globe/highlight.hpp"
 #include "globe/places.hpp"
 #include "globe/projection.hpp"
 #include <cstdint>
@@ -32,19 +34,27 @@ class Overlays {
     }
     bool night() const { return night_; }
     bool measuring() const { return measuring_; }
-    std::optional<std::uint32_t> focused() const { return focused_; }
-    // True when something is drawn over the frame.
-    bool active() const { return night_ || focused_.has_value() || measure_a_.has_value(); }
+    // True when something is drawn over the frame; `selection` is the Model's.
+    bool active(const Selection& selection) const {
+        return night_ || focused_country(selection).has_value() || measure_a_.has_value();
+    }
     void toggle_night() { night_ = !night_; }
     // Units for card text (the shell takes them from Model). A finished measurement's distance card
     // is remade in the new units and offered again through `take_card`.
     void set_preferences(const Preferences& prefs);
     // Leaving measure mode clears the measured points.
     void toggle_measure();
-    // A click that survived the double-click wait, at screen point `at`. Handles measuring, places
-    // and countries; returns true when what is drawn over the frame changed. A card to show, if
-    // any, is taken with `take_card` (its text stays valid until the next click).
-    bool click(const Camera& camera, ScreenPoint at);
+    // What a click found. `measured`: a measure click, so the overlay changed and needs showing
+    // again. `picked`: the new selection to send as PickResolved; empty while measuring, off the
+    // globe, or with no pick data (the selection then stays as it is).
+    struct ClickResult {
+        bool measured = false;
+        std::optional<Selection> picked;
+    };
+    // A click that survived the double-click wait, at screen point `at`, given the Model's current
+    // selection. Handles measuring, places and countries; this class keeps no selection. A card to
+    // show, if any, is taken with `take_card` (its text stays valid until the next click).
+    ClickResult click(const Camera& camera, ScreenPoint at, const Selection& current);
     // Whether a click at `at` would do something beyond starting a drag: while measuring, anywhere
     // on the globe; otherwise on a place. Countries are not counted (an owner decision still
     // open), and no country test runs here, so this is cheap enough for every pointer motion.
@@ -57,9 +67,10 @@ class Overlays {
     // `unix_seconds` is UTC; the sun position is refreshed at most every 30 s. With `quick` (frames
     // that move, or are still refining) the night side is only a terminator line and the country
     // is outlined without the dither fill, so dragging stays fast; the full overlays come with the
-    // settled frame.
+    // settled frame. A Country `selection` (the Model's) is highlighted; Nothing or Place draws
+    // none.
     Framebuffer* compose(const Framebuffer& frame, const Camera& camera, std::int64_t unix_seconds,
-                         bool quick = false);
+                         bool quick = false, const Selection& selection = {});
 
   private:
     void measure_click(LatLon point);
@@ -70,9 +81,9 @@ class Overlays {
     const PlaceScene* place_scene_ = nullptr;
     Preferences prefs_{};
     bool night_ = false, measuring_ = false;
-    std::optional<std::uint32_t> focused_;
     std::optional<LatLon> measure_a_, measure_b_;
     std::optional<Framebuffer> copy_;
+    HighlightScratch highlight_scratch_; // grows to the largest focused country, then is reused
     Vec3 sun_{1, 0, 0};
     std::int64_t sun_time_ = 0;
     char text_[4][64] = {};

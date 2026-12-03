@@ -24,9 +24,11 @@ class ShownFrame {
   public:
     // The frame to convert for `fb`: an overlay copy if any overlay is active, else `fb` itself.
     // Map furniture and the progress bar go on the copy, or into `fb` with their rows stashed, so
-    // call end() once the frame has been converted. Valid until end().
+    // call end() once the frame has been converted. Valid until end(). `selection` is the Model's:
+    // a Country is highlighted; the default (Nothing) draws no highlight.
     const Framebuffer& begin(Overlays& overlays, Framebuffer& fb, const Camera& camera,
-                             std::int64_t unix_seconds, bool settled, double progress);
+                             std::int64_t unix_seconds, bool settled, double progress,
+                             const Selection& selection = {});
     // A label for the scale drawn by the front end with a system font, or null for the built-in
     // digits. Not owned; keep it alive while frames are built.
     void set_scale_label(const LabelBitmap* label) { label_ = label; }
@@ -40,6 +42,9 @@ class ShownFrame {
     bool bar() const { return bar_; }
 
   private:
+    // The stashed rows: resized in begin() to width x rows, so it allocates only the first time a
+    // frame needs more pixels than any before it (first bar, scale or compass at a size, or a
+    // wider window). A same-size or smaller frame reuses the capacity; it is never shrunk.
     std::vector<Rgb565> stash_;
     Rgb565* rows_ = nullptr; // where the stashed rows go back
     bool quick_ = false;

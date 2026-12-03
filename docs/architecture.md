@@ -21,8 +21,14 @@ still converts the current frame again (`upload`). Classic update events are pla
 and not covered by that X11 rule. A click below drag slop changes no camera, stage, generation or render request; an
 active drag, camera/size/data/style change invalidates old screen work. The replay remains deterministic.
 
-Sources, cached unit vectors, shading indices and workspaces allocate at load; frame paths
-allocate nothing (a refinement job allocates its line layer and snapshot buffer when it starts).
+Sources, cached unit vectors, shading indices and workspaces allocate at load. Steady-state frame
+paths allocate nothing: a refinement job allocates its line layer and snapshot buffer when it
+starts, and the overlay copy, the country-highlight scratch (`HighlightScratch`), the stashed rows
+of `ShownFrame` and the zoom column table grow on first use, or when a larger country, a wider
+frame or a new size needs more, and are then reused (never shrunk). `tests/test_steady_alloc.cpp`
+counts allocations of repeated highlight composes, `ShownFrame` frames and zoom previews after a
+warm-up pass and fails if any occur. The label path reserves its vectors in the front-end
+constructors; the library API does not enforce that reserve.
 Only the current generation/token may use a terrain projection workspace. Moving views draw
 outlines, or, while only the zoom changes, a scaled copy of the last finished terrain frame with
 fresh lines on top (`ZoomPreview`). A settled refinement draws its lines into a private layer first

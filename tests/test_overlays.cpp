@@ -18,6 +18,16 @@ static std::vector<std::uint8_t> read(const std::string& path) {
     }
     return b;
 }
+// What a front end does with a click: pick, then PickResolved through update() into the Model.
+// Returns what the old Overlays::click returned: the overlay changed (a measure click or a change
+// of country focus).
+static bool click(Overlays& o, Model& model, const Camera& camera, ScreenPoint point) {
+    const auto before = focused_country(model.selection);
+    const auto result = o.click(camera, point, model.selection);
+    if (result.picked)
+        update(model, PickResolved{*result.picked});
+    return result.measured || focused_country(model.selection) != before;
+}
 static ScreenPoint at(const Camera& camera, double lat, double lon) {
     return to_screen(camera, to_camera_space(camera, to_unit_vector({lat, lon})));
 }
@@ -33,6 +43,7 @@ int main(int argc, char** argv) {
     if (!scene)
         return 1;
     const auto camera = *make_camera({{0, 26}, 0, 90, 160, 120});
+    Model model = initial_model(160, 120);
     auto fb = Framebuffer::create(160, 120);
     CHECK(fb);
     if (!fb)
@@ -41,7 +52,8 @@ int main(int argc, char** argv) {
 
     Overlays o;
     o.attach(&*countries, &*scene, nullptr, nullptr);
-    CHECK(!o.active() && o.compose(*fb, camera, 0) == nullptr);
+    CHECK(!o.active(model.selection) &&
+          o.compose(*fb, camera, 0, false, model.selection) == nullptr);
     // Nothing is clickable on the globe without places or measuring; off the globe never.
     CHECK(!o.clickable_at(camera, at(camera, 0, 25)));
     o.toggle_measure();
@@ -50,12 +62,12 @@ int main(int argc, char** argv) {
     CHECK(!o.clickable_at(camera, {NAN, 0}));
     o.toggle_measure();
     // A click inside the country focuses it, offers its card once, and draws the overlay.
-    CHECK(o.click(camera, at(camera, 0, 25)));
-    CHECK(o.focused() == 2u && o.active());
+    CHECK(click(o, model, camera, at(camera, 0, 25)));
+    CHECK(focused_country(model.selection) == 2u && o.active(model.selection));
     const auto card = o.take_card();
     CHECK(card && card->title == "Hole country");
     CHECK(!o.take_card());
-    auto* shown = o.compose(*fb, camera, 0);
+    auto* shown = o.compose(*fb, camera, 0, false, model.selection);
     CHECK(shown && shown != &*fb);
     std::size_t changed = 0;
     for (int i = 0; i < 160 * 120; ++i)
@@ -65,29 +77,83 @@ int main(int argc, char** argv) {
         CHECK(fb->data()[i] == 0x1234); // the rendered frame is untouched
     // Quick frames (dragging, refining) outline the country but skip the dither fill.
     {
-        auto* quick_frame = o.compose(*fb, camera, 0, true);
+        auto* quick_frame = o.compose(*fb, camera, 0, true, model.selection);
         CHECK(quick_frame != nullptr);
         std::size_t quick_changed = 0;
         for (int i = 0; i < 160 * 120; ++i)
             quick_changed += quick_frame->data()[i] != 0x1234;
         CHECK(quick_changed > 20 && quick_changed < changed); // the outline only
     }
+    // A repeat click on the country already focused: the focus is unchanged, so the focus diff asks
+    // for no redraw, but the click still resolves to the same country and offers its card again.
+    {
+        const auto before = focused_country(model.selection);
+        const auto repeat = o.click(camera, at(camera, 0, 25), model.selection);
+        CHECK(!repeat.measured);
+        CHECK(repeat.picked && repeat.picked->kind == Selection::Kind::Country &&
+              repeat.picked->index == 2u);
+        const auto repeat_card = o.take_card();
+        CHECK(repeat_card && repeat_card->title == "Hole country");
+        CHECK(!o.take_card());
+        CHECK(!click(o, model, camera, at(camera, 0, 25))); // helper: no focus change, no redraw
+        CHECK(focused_country(model.selection) == before && before == 2u);
+        const auto again_card = o.take_card();
+        CHECK(again_card && again_card->title == "Hole country");
+    }
     // Clicking the sea, or off the globe, clears the focus (or does nothing).
-    CHECK(!o.click(camera, {1, 1})); // off the globe: no change
-    CHECK(o.focused() == 2u);
-    CHECK(o.click(camera, at(camera, 0, 60)) && !o.focused() && !o.active());
+    CHECK(!click(o, model, camera, {1, 1})); // off the globe: no change
+    CHECK(focused_country(model.selection) == 2u);
+    CHECK(click(o, model, camera, at(camera, 0, 60)) && !focused_country(model.selection) &&
+          !o.active(model.selection));
     const auto blank = o.take_card(); // clearing the selection offers the blank card, once
     CHECK(blank && blank->title == "Selection" && blank->line_count == 1 &&
           blank->lines[0] == "Nothing is selected.");
     CHECK(!o.take_card());
-    CHECK(!o.click(camera, at(camera, 0, 60)) && !o.take_card()); // nothing to clear: no card
+    CHECK(!click(o, model, camera, at(camera, 0, 60)) &&
+          !o.take_card()); // nothing to clear: no card
     CHECK(o.compose(*fb, camera, 0) == nullptr);
+    // The same plumbing with a non-trivial Model selection: a Country draws and returns a copy, a
+    // Place (or Nothing) draws nothing while no other overlay is active.
+    {
+        const Selection country{Selection::Kind::Country, 2};
+        const Selection place{Selection::Kind::Place, 0};
+        CHECK(o.active(country) && !o.active(place) && !o.active(Selection{}));
+        auto* drawn = o.compose(*fb, camera, 0, false, country);
+        CHECK(drawn != nullptr && drawn != &*fb);
+        std::size_t drawn_changed = 0;
+        for (int i = 0; drawn && i < 160 * 120; ++i)
+            drawn_changed += drawn->data()[i] != 0x1234;
+        CHECK(drawn_changed > 100);
+        CHECK(o.compose(*fb, camera, 0, true, country) != nullptr);
+        CHECK(o.compose(*fb, camera, 0, false, place) == nullptr);
+        CHECK(o.compose(*fb, camera, 0, true, place) == nullptr);
+        CHECK(o.compose(*fb, camera, 0, false, Selection{}) == nullptr);
+    }
+    // A click when the country data are not attached (either half missing) picks nothing, offers
+    // no card and leaves the caller's selection alone.
+    {
+        const Selection held{Selection::Kind::Country, 2};
+        Overlays none, no_scene, no_countries;
+        none.attach(nullptr, nullptr, nullptr, nullptr);
+        no_scene.attach(&*countries, nullptr, nullptr, nullptr);
+        no_countries.attach(nullptr, &*scene, nullptr, nullptr);
+        for (auto* bare : {&none, &no_scene, &no_countries}) {
+            const auto result = bare->click(camera, at(camera, 0, 25), held);
+            CHECK(!result.measured && !result.picked);
+            CHECK(!bare->take_card());
+            CHECK(!bare->active(Selection{}) && bare->active(held));
+        }
+        Model other = initial_model(160, 120);
+        update(other, PickResolved{held});
+        CHECK(!click(none, other, camera, at(camera, 0, 25)));
+        CHECK(other.selection == held); // nothing picked, so nothing was sent
+    }
 
     // Measure mode: the first click marks a point, the second yields the distance card.
     o.toggle_measure();
-    CHECK(o.measuring() && o.click(camera, at(camera, 0, 10)) && o.active());
+    CHECK(o.measuring() && click(o, model, camera, at(camera, 0, 10)) && o.active(model.selection));
     CHECK(!o.take_card());
-    CHECK(o.click(camera, at(camera, 0, 40)));
+    CHECK(click(o, model, camera, at(camera, 0, 40)));
     const auto distance = o.take_card();
     CHECK(distance && distance->title == "Distance" && distance->line_count == 4);
     CHECK(distance &&
@@ -103,20 +169,21 @@ int main(int argc, char** argv) {
     o.set_preferences(Preferences{Units::Imperial});
     CHECK(!o.take_card());
     // A new measurement uses the units now in force.
-    CHECK(o.click(camera, at(camera, 0, 10)) && !o.take_card());
-    CHECK(o.click(camera, at(camera, 0, 40)));
+    CHECK(click(o, model, camera, at(camera, 0, 10)) && !o.take_card());
+    CHECK(click(o, model, camera, at(camera, 0, 40)));
     const auto again = o.take_card();
     CHECK(again && again->lines[2].find("2073 mi") != std::string_view::npos);
     o.set_preferences(Preferences{});
     const auto metric = o.take_card();
     CHECK(metric && metric->lines[2].find("3336 km") != std::string_view::npos);
-    CHECK(o.click(camera, at(camera, 0, 20)) && !o.take_card()); // a third click starts over
-    o.toggle_measure();                                          // leaving clears the points
-    CHECK(!o.active());
+    CHECK(click(o, model, camera, at(camera, 0, 20)) &&
+          !o.take_card()); // a third click starts over
+    o.toggle_measure();    // leaving clears the points
+    CHECK(!o.active(model.selection));
 
     // Night: composes without any click, and the time is the caller's.
     o.toggle_night();
-    CHECK(o.night() && o.active());
+    CHECK(o.night() && o.active(model.selection));
     fb->clear(0xFFFF);
     // 1793793600 is 4 Nov 2026 12:00 UTC: the sun is near Greenwich, so the east limb is night.
     auto* day = o.compose(*fb, camera, 1793793600);
@@ -133,8 +200,35 @@ int main(int argc, char** argv) {
         shaded += quick->data()[i] != 0xFFFF && quick->data()[i] != kTerminatorColor;
     }
     CHECK(line > 40 && shaded == 0);
+    // Night with a selection: a Country adds its highlight to the shading, a Place changes nothing.
+    {
+        fb->clear(0xFFFF);
+        auto* night_only = o.compose(*fb, camera, 1793793600, false, Selection{});
+        CHECK(night_only != nullptr);
+        std::size_t night_changed = 0;
+        for (int i = 0; night_only && i < 160 * 120; ++i)
+            night_changed += night_only->data()[i] != 0xFFFF;
+        auto* with_place =
+            o.compose(*fb, camera, 1793793600, false, Selection{Selection::Kind::Place, 0});
+        CHECK(with_place != nullptr);
+        std::size_t place_changed = 0;
+        for (int i = 0; with_place && i < 160 * 120; ++i)
+            place_changed += with_place->data()[i] != 0xFFFF;
+        CHECK(place_changed == night_changed);
+        auto* with_country =
+            o.compose(*fb, camera, 1793793600, false, Selection{Selection::Kind::Country, 2});
+        CHECK(with_country != nullptr);
+        std::size_t country_changed = 0;
+        for (int i = 0; with_country && i < 160 * 120; ++i)
+            country_changed += with_country->data()[i] != 0xFFFF;
+        CHECK(country_changed > night_changed);
+    }
     o.toggle_night();
     CHECK(o.compose(*fb, camera, 1793793600) == nullptr);
+    const Selection place_sel{Selection::Kind::Place, 0};
+    const Selection country_sel{Selection::Kind::Country, 2};
+    CHECK(o.compose(*fb, camera, 1793793600, false, place_sel) == nullptr);
+    CHECK(o.compose(*fb, camera, 1793793600, false, country_sel) != nullptr);
     // The progress bar is opaque and minimal: only the filled part of the bottom ten rows changes,
     // a black edge on top and white below; nothing above it, nothing right of it.
     {
@@ -177,14 +271,15 @@ int main(int argc, char** argv) {
         shown.end();
         Overlays focused;
         focused.attach(&*countries, &*scene, nullptr, nullptr);
-        CHECK(focused.click(camera, at(camera, 0, 25)));
-        const auto& copy = shown.begin(focused, *fb, camera, 0, false, 0.5);
+        CHECK(click(focused, model, camera, at(camera, 0, 25)));
+        const auto& copy = shown.begin(focused, *fb, camera, 0, false, 0.5, model.selection);
         CHECK(&copy != &*fb && shown.bar() && shown.quick());
         CHECK(copy.pixel(10, 115) == kProgressFill);
         for (int i = 0; i < 160 * 120; ++i)
             CHECK(fb->data()[i] == 0x2222); // the frame was never drawn on
         shown.end();
-        const auto& settled_copy = shown.begin(focused, *fb, camera, 0, true, -1.0);
+        const auto& settled_copy =
+            shown.begin(focused, *fb, camera, 0, true, -1.0, model.selection);
         CHECK(&settled_copy != &*fb && !shown.quick() && !shown.bar());
         shown.end();
     }

@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Jack Willis
 #include "globe/app.hpp"
 #include "globe/elevation.hpp"
+#include "msg_dispatch.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 
 #include "globe/trackball.hpp"
 #include "globe/zoom.hpp"
@@ -334,19 +336,19 @@ Model initial_model(int width, int height) {
     return m;
 }
 
-Effects update(Model& model, const Msg& msg) {
-    Effects fx;
-    const auto initial_generation = model.generation;
-    bool input = false;
-    std::uint64_t input_ms = 0;
-    if (const auto* down = std::get_if<PointerDown>(&msg)) {
-        if (finite(down->x, down->y)) {
-            const ScreenPoint p{down->x, down->y};
+namespace {
+
+template <typename Message>
+void update_message(Model& model, const Message& message, Effects& fx, bool& input,
+                    std::uint64_t& input_ms) {
+    if constexpr (std::is_same_v<Message, PointerDown>) {
+        if (finite(message.x, message.y)) {
+            const ScreenPoint p{message.x, message.y};
             const bool second_click =
-                model.click_valid && down->time_ms >= model.click_ms &&
-                down->time_ms - model.click_ms <= kDoubleClickMs &&
+                model.click_valid && message.time_ms >= model.click_ms &&
+                message.time_ms - model.click_ms <= kDoubleClickMs &&
                 distance_squared(p, model.click_pos) <= kDoubleClickSlopPx * kDoubleClickSlopPx;
-            model.last_input_ms = down->time_ms;
+            model.last_input_ms = message.time_ms;
             model.pick_pending = false; // a second press (or a drag) cancels the waiting pick
             if (second_click && on_globe(model.camera, p)) {
                 // Bring the clicked point to the center, then zoom in on it.
@@ -368,7 +370,7 @@ Effects update(Model& model, const Msg& msg) {
                                               min_radius_px(centered.width, centered.height),
                                               max_radius_px(centered.width, centered.height)));
                 input = fx.redraw; // a zoom that changed nothing is not input
-                input_ms = down->time_ms;
+                input_ms = message.time_ms;
             } else {
                 // A press alone is not input: the settled frame stays, see kDragSlopPx.
                 model.dragging = true;
@@ -377,12 +379,12 @@ Effects update(Model& model, const Msg& msg) {
                 model.drag_last = p;
                 model.click_valid = true;
                 model.click_pos = p;
-                model.click_ms = down->time_ms;
+                model.click_ms = message.time_ms;
             }
         }
-    } else if (const auto* move = std::get_if<PointerMove>(&msg)) {
-        if (model.dragging && finite(move->x, move->y)) {
-            const ScreenPoint to{move->x, move->y};
+    } else if constexpr (std::is_same_v<Message, PointerMove>) {
+        if (model.dragging && finite(message.x, message.y)) {
+            const ScreenPoint to{message.x, message.y};
             // drag_last stays at the press position until the slop is passed.
             if (!model.drag_active &&
                 distance_squared(to, model.drag_last) > kDragSlopPx * kDragSlopPx) {
@@ -394,11 +396,11 @@ Effects update(Model& model, const Msg& msg) {
                 model.drag_moved |= fx.redraw;
                 model.drag_last = to;
                 input = true;
-                input_ms = move->time_ms;
-                model.last_input_ms = move->time_ms;
+                input_ms = message.time_ms;
+                model.last_input_ms = message.time_ms;
             }
         }
-    } else if (const auto* up = std::get_if<PointerUp>(&msg)) {
+    } else if constexpr (std::is_same_v<Message, PointerUp>) {
         // The graticule was hidden while dragging; bring it back, but only if the drag drew.
         // If the drag paused long enough to start refining, that work stands: release changes
         // nothing.
@@ -411,42 +413,42 @@ Effects update(Model& model, const Msg& msg) {
             // While settling, the settle wakes already serve the pending pick (see Tick).
             model.pick_pending = true;
             model.pick_pos = model.drag_last;
-            model.pick_due_ms = up->time_ms + kPickDelayMs;
+            model.pick_due_ms = message.time_ms + kPickDelayMs;
             if (model.stage == QualityStage::Refine)
                 fx.wake_after_ms = static_cast<std::uint32_t>(kPickDelayMs);
         }
         model.dragging = false;
         model.drag_active = false;
         model.drag_moved = false;
-        input_ms = up->time_ms;
+        input_ms = message.time_ms;
         if (input) {
-            model.last_input_ms = up->time_ms;
+            model.last_input_ms = message.time_ms;
         }
-    } else if (const auto* wheel = std::get_if<Wheel>(&msg)) {
-        fx = set_camera(model, zoom_camera(model.camera, wheel->steps));
+    } else if constexpr (std::is_same_v<Message, Wheel>) {
+        fx = set_camera(model, zoom_camera(model.camera, message.steps));
         input = true;
-        input_ms = wheel->time_ms;
-        model.last_input_ms = wheel->time_ms;
-    } else if (const auto* command = std::get_if<CommandIssued>(&msg)) {
-        fx = on_command(model, command->command);
+        input_ms = message.time_ms;
+        model.last_input_ms = message.time_ms;
+    } else if constexpr (std::is_same_v<Message, CommandIssued>) {
+        fx = on_command(model, message.command);
         input = true;
-        input_ms = command->time_ms;
-        model.last_input_ms = command->time_ms;
-    } else if (const auto* resize = std::get_if<Resize>(&msg)) {
-        if (resize->width >= 1 && resize->height >= 1 && resize->width <= kMaxViewportDimension &&
-            resize->height <= kMaxViewportDimension &&
-            (resize->width != model.camera.width || resize->height != model.camera.height)) {
+        input_ms = message.time_ms;
+        model.last_input_ms = message.time_ms;
+    } else if constexpr (std::is_same_v<Message, Resize>) {
+        if (message.width >= 1 && message.height >= 1 && message.width <= kMaxViewportDimension &&
+            message.height <= kMaxViewportDimension &&
+            (message.width != model.camera.width || message.height != model.camera.height)) {
             Camera cam = model.camera;
             // Keep the globe the same fraction of the window, within the new size's limits.
-            const double scale = short_side(resize->width, resize->height) /
+            const double scale = short_side(message.width, message.height) /
                                  short_side(model.camera.width, model.camera.height);
             cam.radius_px =
-                std::clamp(cam.radius_px * scale, min_radius_px(resize->width, resize->height),
-                           max_radius_px(resize->width, resize->height));
-            cam.width = resize->width;
-            cam.height = resize->height;
-            cam.center_x = resize->width / 2.0;
-            cam.center_y = resize->height / 2.0;
+                std::clamp(cam.radius_px * scale, min_radius_px(message.width, message.height),
+                           max_radius_px(message.width, message.height));
+            cam.width = message.width;
+            cam.height = message.height;
+            cam.center_x = message.width / 2.0;
+            cam.center_y = message.height / 2.0;
             model.camera = cam;
             model.pick_pending = false;
             model.stage = QualityStage::Moving;
@@ -455,9 +457,9 @@ Effects update(Model& model, const Msg& msg) {
             fx.wake_after_ms = kSettleDelayMs;
             fx.redraw = true;
         }
-    } else if (const auto* tick = std::get_if<Tick>(&msg)) {
+    } else if constexpr (std::is_same_v<Message, Tick>) {
         if (model.stage_needs_time) {
-            model.stage_since_ms = tick->time_ms;
+            model.stage_since_ms = message.time_ms;
             model.stage_needs_time = false;
         }
         if (model.stage == QualityStage::Moving || model.stage == QualityStage::Settle) {
@@ -465,31 +467,32 @@ Effects update(Model& model, const Msg& msg) {
                 model.stage == QualityStage::Moving
                     ? (model.dragging && model.drag_active ? kDragPauseMs : kSettleDelayMs)
                     : kRefineDelayMs;
-            const std::uint64_t elapsed =
-                tick->time_ms >= model.stage_since_ms ? tick->time_ms - model.stage_since_ms : 0;
+            const std::uint64_t elapsed = message.time_ms >= model.stage_since_ms
+                                              ? message.time_ms - model.stage_since_ms
+                                              : 0;
             if (elapsed < delay) {
                 fx.wake_after_ms = delay - static_cast<std::uint32_t>(elapsed);
             } else if (model.stage == QualityStage::Moving) {
                 model.stage = QualityStage::Settle;
-                model.stage_since_ms = tick->time_ms;
+                model.stage_since_ms = message.time_ms;
                 fx.wake_after_ms = kRefineDelayMs;
             } else {
                 fx.refine = start_refinement(model).refine;
             }
         }
         if (model.pick_pending) {
-            if (tick->time_ms >= model.pick_due_ms) {
+            if (message.time_ms >= model.pick_due_ms) {
                 model.pick_pending = false;
                 fx.pick = true;
                 fx.pick_at = model.pick_pos;
             } else {
-                const auto left = static_cast<std::uint32_t>(model.pick_due_ms - tick->time_ms);
+                const auto left = static_cast<std::uint32_t>(model.pick_due_ms - message.time_ms);
                 fx.wake_after_ms = fx.wake_after_ms != 0 ? std::min(fx.wake_after_ms, left) : left;
             }
         }
-    } else if (const auto* done = std::get_if<RefinementFinished>(&msg)) {
-        if (model.refine_active && done->generation == model.generation &&
-            done->level == model.refine_level) {
+    } else if constexpr (std::is_same_v<Message, RefinementFinished>) {
+        if (model.refine_active && message.generation == model.generation &&
+            message.level == model.refine_level) {
             const auto next = next_resolution(model, model.elevations[model.refine_level].width,
                                               model.elevations[model.refine_target].width);
             if (next < kElevationLevels) {
@@ -503,25 +506,40 @@ Effects update(Model& model, const Msg& msg) {
                 model.settled_style = model.terrain_style;
             }
         }
-    } else if (const auto* pack = std::get_if<RegisterElevation>(&msg)) {
-        if (pack->level < kElevationLevels && pack->height > 0 && pack->width <= 32768 &&
-            pack->width == 2 * static_cast<std::uint64_t>(pack->height) &&
-            static_cast<std::uint64_t>(pack->width) * pack->height <=
+    } else if constexpr (std::is_same_v<Message, RegisterElevation>) {
+        if (message.level < kElevationLevels && message.height > 0 && message.width <= 32768 &&
+            message.width == 2 * static_cast<std::uint64_t>(message.height) &&
+            static_cast<std::uint64_t>(message.width) * message.height <=
                 static_cast<std::uint64_t>(kElevationMaxCells) &&
-            (model.elevations[pack->level].width != pack->width ||
-             model.elevations[pack->level].height != pack->height)) {
-            model.elevations[pack->level] = {pack->width, pack->height};
+            (model.elevations[message.level].width != message.width ||
+             model.elevations[message.level].height != message.height)) {
+            model.elevations[message.level] = {message.width, message.height};
             ++model.generation;
             model.stage = QualityStage::Moving;
             model.stage_needs_time = true;
             fx.redraw = true;
             fx.wake_after_ms = kSettleDelayMs;
         }
-    } else if (const auto* prefs = std::get_if<SetPreferences>(&msg)) {
-        model.prefs = prefs->prefs; // only text and units change: no redraw, no new generation
-    } else if (std::holds_alternative<Repaint>(msg)) {
+    } else if constexpr (std::is_same_v<Message, SetPreferences>) {
+        model.prefs = message.prefs; // only text and units change: no redraw, no new generation
+    } else if constexpr (std::is_same_v<Message, PickResolved>) {
+        model.selection = message.selection; // no camera, generation or render change, no redraw
+    } else if constexpr (std::is_same_v<Message, Repaint>) {
         fx.present_only = true; // the model is unchanged: show the existing pixels again
+    } else {
+        static_assert(!std::is_same_v<Message, Message>, "Unhandled Msg in update()");
     }
+}
+
+} // namespace
+
+Effects update(Model& model, const Msg& msg) {
+    Effects fx;
+    const auto initial_generation = model.generation;
+    bool input = false;
+    std::uint64_t input_ms = 0;
+    detail::dispatch_message(
+        msg, [&](const auto& message) { update_message(model, message, fx, input, input_ms); });
     if (input) {
         model.pick_pending = false; // the view changed: a waiting pick is stale
         ++model.generation;

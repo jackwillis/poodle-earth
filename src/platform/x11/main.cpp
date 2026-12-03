@@ -405,14 +405,16 @@ class App {
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const bool changed = overlays_.click(model_.camera, at);
+        const auto result = overlays_.click(model_.camera, at, model_.selection);
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             info_.show(*card);
             // The selected card already uses the single release UI language.
             ++info_cards_;
         }
-        if (changed)
+        if (result.picked)
+            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+        if (result.measured)
             reshow();
     }
     // Shows the current frame again (an overlay changed); no render, no refine.
@@ -435,7 +437,10 @@ class App {
         }
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
+        const auto focus = focused_country(model_.selection);
         Effects fx = update(model_, msg);
+        if (focused_country(model_.selection) != focus)
+            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (model_.generation != old_generation) {
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
             if (old_stage == QualityStage::Refine)
@@ -870,9 +875,9 @@ class App {
             end_row = fb.height();
         }
         shown_.set_scale_units(model_.prefs.units);
-        const Framebuffer* shown =
-            &shown_.begin(overlays_, fb, model_.camera,
-                          static_cast<std::int64_t>(std::time(nullptr)), settled, progress);
+        const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
+                                                 static_cast<std::int64_t>(std::time(nullptr)),
+                                                 settled, progress, model_.selection);
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         shown_frame_ = shown;
@@ -978,7 +983,8 @@ class App {
     }
 
     CursorTarget cursor_target() const {
-        return {overlays_.focused().has_value(), overlays_.clickable_at(model_.camera, pointer_)};
+        return {focused_country(model_.selection).has_value(),
+                overlays_.clickable_at(model_.camera, pointer_)};
     }
     void update_cursor() {
         const auto intent = cursor_for(model_, pointer_, cursor_target());
