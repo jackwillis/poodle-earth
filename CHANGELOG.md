@@ -5,6 +5,17 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- A real Linux/X11 window is now checked in CI: the border command must change
+  independently sampled map features, with captured evidence and deliberate
+  regression controls. Existing C++ tests and low-level trace replay remain.
+- X11 information cards and controls use the shared font roles, and unlabeled
+  city dots can show a hover name.
+- Selection is recorded in the application model and replayed. Aborted
+  refinement cannot publish a completed frame; country highlights reuse scratch
+  storage. Empty trace views are rejected before copying.
+- Optional GCC host line/branch coverage reports support investigation without
+  adding a percentage threshold or release gate.
+
 - X11 keeps the current globe and rendering work usable when resize buffer
   allocation fails, and accepts a later resize when memory is available.
 
