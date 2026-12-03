@@ -6,16 +6,16 @@
 //   style TIME | tick TIME | refined GENERATION LEVEL | elevation LEVEL WIDTH HEIGHT
 //   resize W H | expose | picked none | picked country INDEX | picked place INDEX
 //
-// Blank lines and lines starting with '#' are comments. Tokens are separated by spaces or tabs
-// (no quoting); a line has at most 6 tokens and kTraceMaxLine (200) bytes. Numbers are written
-// with enough digits to round-trip exactly. `key` and `style` both parse to CommandIssued;
-// `style TIME` is accepted as input and formatted as `key TIME style`. `refined` carries
-// RefinementFinished. `picked` carries PickResolved: ids only, INDEX is a row index 0..4294967295
-// (`none` has no index and always parses as index 0). SetPreferences has no verb. There is no
-// `order` verb: it was removed and is rejected.
+// Blank lines and lines starting with '#' are comments. Tokens are separated by spaces, tabs,
+// or carriage returns (no quoting); a line has at most 6 tokens and kTraceMaxLine (200) bytes.
+// Numbers are written with enough digits to round-trip exactly. `key` and `style` both parse to
+// CommandIssued; `style TIME` is accepted as input and formatted as `key TIME style`. `refined`
+// carries RefinementFinished. `picked` carries PickResolved. INDEX is a row index in
+// 0..4294967295. `picked none` has no index and parses as index 0. SetPreferences has no verb.
+// There is no `order` verb: it was removed and is rejected.
 //
-// PROPOSED RULE (pending owner decision on #309, not yet binding): trace lines carry
-// identifiers, status codes and coordinates, never display text such as place names.
+// Trace lines carry identifiers, status codes and coordinates. Display text such as place
+// names comes from the catalog at replay time and never determines replay identity.
 #pragma once
 
 #include <cstddef>
@@ -36,7 +36,8 @@ inline constexpr std::size_t kTraceMaxLine = 200;
 
 // Writes the line form (without newline) and a terminating NUL into buf. Returns the length, or
 // 0 if capacity is too small or the message has no trace form (SetPreferences). Output plus NUL
-// must fit capacity, so a buffer of kTraceMaxLine + 1 holds any line parse_message accepts.
+// must fit capacity and the same byte and token limits as parse_message, so a buffer of
+// kTraceMaxLine + 1 holds any line parse_message accepts.
 std::size_t format_message(const Msg& msg, char* buf, std::size_t capacity);
 
 const char* command_name(Command key);

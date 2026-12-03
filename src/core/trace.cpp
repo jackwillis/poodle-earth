@@ -2,25 +2,20 @@
 // Copyright (c) 2026 Jack Willis
 #include "globe/trace.hpp"
 #include "globe/elevation.hpp"
+#include "msg_dispatch.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 #include <variant>
 
 namespace globe {
 
 namespace {
-
-// Exhaustiveness guard: format_message below has one branch per Msg alternative (12 today).
-// Adding an alternative to Msg fails this assert until a formatter branch (or an explicit
-// "not representable" branch) exists, parse_message learns the verb, and this count is updated.
-constexpr std::size_t kFormattedAlternatives = 12;
-static_assert(std::variant_size_v<Msg> == kFormattedAlternatives,
-              "Msg changed: add a format_message branch and a parse_message verb, then update "
-              "kFormattedAlternatives");
 
 constexpr std::size_t kMaxTokens = 6;
 
@@ -112,14 +107,14 @@ class Writer {
   public:
     Writer(char* buf, std::size_t cap) : buf_(buf), cap_(cap) {}
 
-    void text(const char* s) {
-        const std::size_t n = std::strlen(s);
-        if (!ok_ || len_ + n >= cap_) {
+    void token(const char* s) {
+        if (++tokens_ > kMaxTokens) {
             ok_ = false;
             return;
         }
-        std::memcpy(buf_ + len_, s, n);
-        len_ += n;
+        if (tokens_ > 1)
+            append(" ");
+        append(s);
     }
 
     void u64(std::uint64_t v) {
@@ -134,7 +129,7 @@ class Writer {
             out[i] = digits[n - 1 - i];
         }
         out[n] = '\0';
-        text(out);
+        token(out);
     }
 
     void integer(int v) { formatted("%d", v); }
@@ -151,6 +146,16 @@ class Writer {
     }
 
   private:
+    void append(const char* s) {
+        const std::size_t n = std::strlen(s);
+        if (!ok_ || len_ + n >= cap_) {
+            ok_ = false;
+            return;
+        }
+        std::memcpy(buf_ + len_, s, n);
+        len_ += n;
+    }
+
     template <typename T> void formatted(const char* fmt, T v) {
         char tmp[40];
         const int n = std::snprintf(tmp, sizeof tmp, fmt, v);
@@ -158,12 +163,13 @@ class Writer {
             ok_ = false;
             return;
         }
-        text(tmp);
+        token(tmp);
     }
 
     char* buf_;
     std::size_t cap_;
     std::size_t len_ = 0;
+    std::size_t tokens_ = 0;
     bool ok_ = true;
 };
 
@@ -263,78 +269,86 @@ std::optional<Msg> parse_message(std::string_view line) {
     return std::nullopt;
 }
 
+namespace {
+
+template <typename Message> bool format_tokens(Writer& w, const Message& message) {
+    if constexpr (std::is_same_v<Message, PointerDown>) {
+        w.token("down");
+        w.u64(message.time_ms);
+        w.real(message.x);
+        w.real(message.y);
+    } else if constexpr (std::is_same_v<Message, PointerMove>) {
+        w.token("move");
+        w.u64(message.time_ms);
+        w.real(message.x);
+        w.real(message.y);
+    } else if constexpr (std::is_same_v<Message, PointerUp>) {
+        w.token("up");
+        w.u64(message.time_ms);
+    } else if constexpr (std::is_same_v<Message, Wheel>) {
+        w.token("wheel");
+        w.u64(message.time_ms);
+        w.integer(message.steps);
+    } else if constexpr (std::is_same_v<Message, CommandIssued>) {
+        w.token("key");
+        w.u64(message.time_ms);
+        w.token(command_name(message.command));
+    } else if constexpr (std::is_same_v<Message, Tick>) {
+        w.token("tick");
+        w.u64(message.time_ms);
+    } else if constexpr (std::is_same_v<Message, RefinementFinished>) {
+        w.token("refined");
+        w.u64(message.generation);
+        w.u64(message.level);
+    } else if constexpr (std::is_same_v<Message, RegisterElevation>) {
+        w.token("elevation");
+        w.u64(message.level);
+        w.u64(message.width);
+        w.u64(message.height);
+    } else if constexpr (std::is_same_v<Message, Resize>) {
+        w.token("resize");
+        w.integer(message.width);
+        w.integer(message.height);
+    } else if constexpr (std::is_same_v<Message, Repaint>) {
+        w.token("expose");
+    } else if constexpr (std::is_same_v<Message, PickResolved>) {
+        // Nothing carries no index: it formats (and parses back) as index 0.
+        switch (message.selection.kind) {
+        case Selection::Kind::Nothing:
+            w.token("picked");
+            w.token("none");
+            break;
+        case Selection::Kind::Country:
+            w.token("picked");
+            w.token("country");
+            w.u64(message.selection.index);
+            break;
+        case Selection::Kind::Place:
+            w.token("picked");
+            w.token("place");
+            w.u64(message.selection.index);
+            break;
+        }
+    } else if constexpr (std::is_same_v<Message, SetPreferences>) {
+        return false; // SetPreferences has no trace verb
+    } else {
+        static_assert(!std::is_same_v<Message, Message>, "Unhandled Msg in format_message()");
+    }
+    return true;
+}
+
+} // namespace
+
 std::size_t format_message(const Msg& msg, char* buf, std::size_t capacity) {
     if (buf == nullptr || capacity == 0) {
         return 0;
     }
-    Writer w(buf, capacity);
-    if (const auto* down = std::get_if<PointerDown>(&msg)) {
-        w.text("down ");
-        w.u64(down->time_ms);
-        w.text(" ");
-        w.real(down->x);
-        w.text(" ");
-        w.real(down->y);
-    } else if (const auto* move = std::get_if<PointerMove>(&msg)) {
-        w.text("move ");
-        w.u64(move->time_ms);
-        w.text(" ");
-        w.real(move->x);
-        w.text(" ");
-        w.real(move->y);
-    } else if (const auto* up = std::get_if<PointerUp>(&msg)) {
-        w.text("up ");
-        w.u64(up->time_ms);
-    } else if (const auto* wheel = std::get_if<Wheel>(&msg)) {
-        w.text("wheel ");
-        w.u64(wheel->time_ms);
-        w.text(" ");
-        w.integer(wheel->steps);
-    } else if (const auto* key = std::get_if<CommandIssued>(&msg)) {
-        w.text("key ");
-        w.u64(key->time_ms);
-        w.text(" ");
-        w.text(command_name(key->command));
-    } else if (const auto* tick = std::get_if<Tick>(&msg)) {
-        w.text("tick ");
-        w.u64(tick->time_ms);
-    } else if (const auto* done = std::get_if<RefinementFinished>(&msg)) {
-        w.text("refined ");
-        w.u64(done->generation);
-        w.text(" ");
-        w.u64(done->level);
-    } else if (const auto* pack = std::get_if<RegisterElevation>(&msg)) {
-        w.text("elevation ");
-        w.u64(pack->level);
-        w.text(" ");
-        w.u64(pack->width);
-        w.text(" ");
-        w.u64(pack->height);
-    } else if (const auto* resize = std::get_if<Resize>(&msg)) {
-        w.text("resize ");
-        w.integer(resize->width);
-        w.text(" ");
-        w.integer(resize->height);
-    } else if (std::holds_alternative<Repaint>(msg)) {
-        w.text("expose");
-    } else if (const auto* pick = std::get_if<PickResolved>(&msg)) {
-        // Nothing carries no index: it formats (and parses back) as index 0.
-        switch (pick->selection.kind) {
-        case Selection::Kind::Nothing:
-            w.text("picked none");
-            break;
-        case Selection::Kind::Country:
-            w.text("picked country ");
-            w.u64(pick->selection.index);
-            break;
-        case Selection::Kind::Place:
-            w.text("picked place ");
-            w.u64(pick->selection.index);
-            break;
-        }
-    } else {
-        return 0; // SetPreferences has no trace verb: not representable, never another verb
-    }
+    Writer w(buf, std::min(capacity, kTraceMaxLine + 1));
+    bool formatted = false;
+    detail::dispatch_message(msg,
+                             [&](const auto& message) { formatted = format_tokens(w, message); });
+    if (!formatted)
+        return 0;
     return w.finish();
 }
 
