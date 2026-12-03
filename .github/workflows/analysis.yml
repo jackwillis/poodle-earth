@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Analysis diagnostics
+on:
+  pull_request:
+    paths: ['src/**', 'include/**', 'tests/**', 'tools/**', 'CMakeLists.txt', '.github/workflows/analysis.yml']
+  push:
+    branches: [main]
+    paths: ['src/**', 'include/**', 'tests/**', 'tools/**', 'CMakeLists.txt', '.github/workflows/analysis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: analysis-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  static:
+    name: Clang static analyzer trial
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Coverage publication regression tests
+        run: python3 -m unittest discover -s tests -p test_coverage_pages.py -v
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang-18 clang-tidy-18 libx11-dev
+      - name: Configure and analyze host sources
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir analysis-report
+          { git rev-parse HEAD; clang-tidy-18 --version; } > analysis-report/build.txt
+          cmake -S . -B build-analyzer -G Ninja -DCMAKE_CXX_COMPILER=clang++-18 -DGLOBE_BUILD_TESTS=OFF
+          cmake --build build-analyzer
+          git ls-files -z 'src/*.cpp' ':!:src/platform/os9/*' | \
+            xargs -0 clang-tidy-18 -p build-analyzer --checks='-*,clang-analyzer-*' \
+              --warnings-as-errors='*' 2>&1 | tee analysis-report/clang-analyzer.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clang-analyzer
+          path: analysis-report/
+  fuzz:
+    name: Bounded trace fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev
+      - name: Fuzz trace parser with ASan and UBSan (30 seconds)
+        shell: bash
+        env:
+          CXX: clang++-18
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -o pipefail
+          mkdir build-fuzz
+          { git rev-parse HEAD; "$CXX" --version; } > build-fuzz/build.txt
+          tools/fuzz-trace.sh build-fuzz 30 2>&1 | tee build-fuzz/fuzz.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trace-fuzz
+          path: |
+            build-fuzz/build.txt
+            build-fuzz/fuzz.log
+            build-fuzz/crashes/
+            build-fuzz/corpus/

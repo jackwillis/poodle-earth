@@ -295,5 +295,28 @@ int main(int argc, char** argv) {
         const double none_yet = bar_progress(m, nullptr);
         CHECK(none_yet >= 0.0 && none_yet < 0.01);
     }
+    Overlays clock_overlay;
+    clock_overlay.toggle_night();
+    fb->clear(0xFFFF);
+    // A clock correction backwards must refresh the shade immediately.
+    const auto* midnight = clock_overlay.compose(*fb, camera, 1793793600 + 12 * 60 * 60);
+    CHECK(midnight && midnight->pixel(80, 60) != 0xFFFF);
+    const auto* rewound = clock_overlay.compose(*fb, camera, 1793793600);
+    CHECK(rewound && rewound->pixel(80, 60) == 0xFFFF);
+
+    // Resizing either axis replaces a retained overlay copy. Composing must leave the base intact.
+    for (const auto& dims : {std::pair{180, 120}, std::pair{180, 140}}) {
+        auto resized = Framebuffer::create(dims.first, dims.second);
+        const auto resized_camera = make_camera({{0, 26}, 0, 90, dims.first, dims.second});
+        CHECK(resized && resized_camera);
+        if (!resized || !resized_camera)
+            return 1;
+        resized->clear(0x4321);
+        const auto* result = clock_overlay.compose(*resized, *resized_camera, 1793793600);
+        CHECK(result && result != &*resized && result->width() == dims.first &&
+              result->height() == dims.second);
+        CHECK(result && result->pixel(0, 0) == 0x4321);
+        CHECK(resized->pixel(dims.first / 2, dims.second / 2) == 0x4321);
+    }
     return TEST_MAIN_RESULT();
 }

@@ -9,6 +9,11 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
+      - 'tools/coverage-pages.py'
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,10 +25,51 @@ concurrency:
 
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Fetch latest successful main coverage artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          import json, os, subprocess
+          from pathlib import Path
+          def api(endpoint):
+              return json.loads(subprocess.check_output(['gh', 'api', endpoint], text=True))
+          repo = os.environ['GITHUB_REPOSITORY']
+          artifacts = api(f'repos/{repo}/actions/artifacts?name=gcc-host-coverage&per_page=100')['artifacts']
+          for artifact in artifacts:
+              workflow = artifact.get('workflow_run', {})
+              if artifact['expired'] or workflow.get('head_branch') != 'main':
+                  continue
+              run = api(f"repos/{repo}/actions/runs/{workflow['id']}")
+              if (run['event'] != 'push' or run['conclusion'] != 'success'
+                      or run['head_repository']['full_name'] != repo
+                      or run['path'] != '.github/workflows/checks.yml'):
+                  continue
+              subprocess.run(['gh', 'run', 'download', str(run['id']), '--repo', repo,
+                              '--name', 'gcc-host-coverage', '--dir', 'coverage-input'], check=True)
+              subprocess.run(['python3', 'tools/coverage-pages.py', 'site/coverage',
+                              '--source', 'coverage-input', '--revision', run['head_sha'],
+                              '--run-url', run['html_url']], check=True)
+              break
+          else:
+              subprocess.run(['python3', 'tools/coverage-pages.py', 'site/coverage'], check=True)
+          PYCODE
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

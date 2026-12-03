@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: CodeQL
+on:
+  pull_request:
+    paths: ['src/**', 'include/**', 'tools/**', 'CMakeLists.txt', '.github/workflows/codeql.yml']
+  push:
+    branches: [main]
+    paths: ['src/**', 'include/**', 'tools/**', 'CMakeLists.txt', '.github/workflows/codeql.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    name: C++ host security analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ libx11-dev
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: c-cpp
+          build-mode: manual
+      - name: Build host application for extraction
+        run: |
+          cmake -S . -B build-codeql -G Ninja -DGLOBE_BUILD_TESTS=OFF
+          cmake --build build-codeql
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: '/language:cpp/host'
+          output: codeql-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-host
+          path: codeql-results/
