@@ -1,6 +1,6 @@
 # Shared presentation architecture — exploratory proposal
 
-**Status:** Nonbinding research/design, 2026-11-12, condensed 2026-11-13. No adopted interface, release gate or authorization to refactor the running frontends. The decision it feeds is tracked in [#114](https://github.com/jackwillis/poodle-earth/issues/114); geographic identity and the navigation journey are defined in [PR #110](https://github.com/jackwillis/poodle-earth/pull/110) and are not redefined here.
+**Status:** Draft research proposal, first written 2026-11-12. The inventory reflects shared code used today. The candidate snapshot remains a design for #114. The decision it feeds is tracked in [#114](https://github.com/jackwillis/poodle-earth/issues/114); geographic identity and the navigation journey are defined in [PR #110](https://github.com/jackwillis/poodle-earth/pull/110) and are not redefined here.
 
 **Question:** Globe has one portable application and two presentation shells (native Classic Mac and X11). Would a small shared description of *semantic* presentation decisions reduce drift between frontends, without recreating system widgets? The honest alternative (H0 in #114) is that today's small explicit per-frontend translations are cheaper.
 
@@ -14,11 +14,12 @@
 | `CommandIssued` in `Msg` | Delivery of a command, with its time, through `update()` | Producing the command from native input |
 | `binding_for_char`, `KeyBinding` | Character → command or frontend-handled overlay; documented as "the part that must not drift" | Decoding native key events |
 | `menu_choice` (`globe/menus.hpp`) | (menu, item) → `Command`, overlay, About or Close; which items are enabled or checked; item numbers match the Toolbox `MENU` resources | The menu bar widgets; Toolbox/X11 specifics |
-| `InfoCard` (`globe/countries.hpp`), `card_text`, word wrap (`globe/wrap.hpp`) | Card content (title, up to 12 lines of borrowed `string_view`), clipboard text, wrapping at a platform-measured width | Drawing, the sidebar/info window, text measurement and editing |
-| `Overlays` and `ShownFrame` | Which overlays (night, measure, focused country) and progress bar are composed, and when, on a copy of the rendered frame | Pixel conversion and submission |
-| `RefineRunner`, `ZoomPreview` | Job start/cancel, preview, step, place markers, moving-frame rendering | Event loop, wake timers, window and pixel APIs |
+| `InfoCard` (`globe/countries.hpp`), `card_text`, word wrap (`globe/wrap.hpp`) | Card content (borrowed title and up to 21 body lines as `string_view`, with up to 48 wrapped row views), clipboard text, wrapping at a platform-measured width | Drawing, the sidebar/info window, text measurement and editing |
+| `Overlays` and `ShownFrame` | Night, measure and country highlight on an overlay copy. Scale, compass and progress on that copy or on stashed rows restored after submission | Pixel conversion and submission |
+| `RefineRunner`, `ZoomPreview` | Job start/cancel, preview, step, finished versus aborted outcomes, place markers, moving-frame rendering | Event loop, wake timers, window and pixel APIs |
+| `label_layout`, `FontRole`, `hover_name` | Label placement and wrapping, role specs and fallback order, city hover lookup and dwell | Native measurement and drawing, font lookup, event-loop integration for hover |
 
-Consequence: a shared **action vocabulary** and a shared **menu/shortcut mapping** already exist. Do not introduce a competing `ActionId`, enabled/checked table or second card representation; new actions extend `Command` and `menu_choice`. What the repository does *not* yet have is a card model for selected entities, and that is defined once, as `EntitySummary`, in the [PR #110 contract](https://github.com/jackwillis/poodle-earth/pull/110). Any presentation snapshot would be derived from it, not defined in parallel.
+Consequence: a shared **action vocabulary** and a shared **menu/shortcut mapping** already exist. Do not introduce a competing `ActionId`, enabled/checked table or second card representation; new actions extend `Command` and `menu_choice`. The current card is an `InfoCard`. The [entity navigation contract](entity-navigation-contract.md) proposes a bounded, owned `EntitySummary` for stable references. A future presentation snapshot would derive its card data from that result.
 
 ## Candidate composition
 
@@ -26,17 +27,20 @@ Keep the Elm-style core authoritative: native event → `Command`/`Msg` → `upd
 
 A semantic action vocabulary is also a possible input for keyboard mapping, tests, accessibility and the optional Listener/command-observation idea ([#63](https://github.com/jackwillis/poodle-earth/issues/63)); none of these may mutate the Model outside `update()`.
 
-**Ownership:** distinguish authoritative application state (camera, selection, history), optional UI session state (pane or scroll position, open tool) and ephemeral native-widget state (focus, tracking, handles). Never copy camera or selection into a second mutable model. Begin, if at all, with derived immutable snapshots; add persisted UI state only when needed.
+**Ownership:** `Model` owns the camera. `Overlays` keeps the focused country index. The native
+card widgets keep a copy of the card views, scroll position and native handles. The proposal
+puts stable entity selection and history in `Model` and derives immutable presentation snapshots
+from it. Persisted UI state would be added only where a concrete need exists.
 
 ## Test for the idea
 
-[#114](https://github.com/jackwillis/poodle-earth/issues/114) owns the experiment and its decision gate. In outline: inventory actual duplicated decisions across OS 9 and X11 (the table above is the starting list); run the single geographic journey defined in the PR #110 contract through both frontends and require *semantically* identical state transitions, navigation and card content (not pixel-identical UI); compare code, allocation, partition impact and responsiveness against the current design. The X11 sidebar (#83) is still in progress, so drift measured before it lands may overstate or understate the need.
+[#114](https://github.com/jackwillis/poodle-earth/issues/114) owns the experiment and its decision gate. In outline: inventory actual duplicated decisions across OS 9 and X11 (the table above is the starting list); run the single geographic journey defined in the PR #110 contract through both frontends and require *semantically* identical state transitions, navigation and card content (not pixel-identical UI); compare code, allocation, partition impact and responsiveness against the current design. Use the existing X11 information window and Classic sidebar as the baseline when assessing duplicated card decisions.
 
 **Exit:** retain existing adapters, extract narrow shared functions, or propose a separate owner-reviewed ADR. A failed or neutral result is a valid outcome, and per [ADR 0002](../adr/0002-rendering-shared-code-and-usability.md) (D6) a generic coordinator stays rejected until a demonstrated need.
 
 ## Typography boundary
 
-Accepted policy: installed fonts, no bundled font or glyph data ([typography](typography.md)); placement is portable and glyph drawing native ([text layout](text-layout.md), recommendation A). Compositing system-generated glyph masks into the shared framebuffer (alternative B in `text-layout.md`) is an **alternative to evaluate under [#36](https://github.com/jackwillis/poodle-earth/issues/36), not an adopted design**. Its prerequisites are the native-drawing baseline measurement that `text-layout.md` already names, and review of the memory and licensing points in `typography.md`. Labels stay out of reusable terrain and zoom-preview source images in either case.
+The current implementation uses portable placement and native glyph drawing ([text layout](text-layout.md)). Installed fonts and fallbacks follow [typography](typography.md). Compositing system-generated glyph masks into the shared framebuffer (alternative B in `text-layout.md`) is an **alternative to evaluate under [#36](https://github.com/jackwillis/poodle-earth/issues/36), not an adopted design**. Its prerequisites are the native-drawing baseline measurement that `text-layout.md` already names, and review of the memory and licensing points in `typography.md`. Labels stay out of reusable terrain and zoom-preview source images in either case.
 
 ## Risks and non-goals
 
