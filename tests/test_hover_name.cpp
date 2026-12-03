@@ -146,7 +146,8 @@ int main(int argc, char** argv) {
         if (!hovered)
             continue;
         CHECK(overlays.place_at(camera, point) == hovered);
-        overlays.click(camera, point);
+        const auto picked = overlays.click(camera, point, Selection{}).picked;
+        CHECK(picked && picked->kind == Selection::Kind::Place && picked->index == *hovered);
         const auto card = overlays.take_card();
         CHECK(card && card->title == places->name(*hovered));
     }

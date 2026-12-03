@@ -334,10 +334,10 @@ Model initial_model(int width, int height) {
     return m;
 }
 
-// Exhaustiveness guard: update() below has one branch per Msg alternative (11 today). Adding an
+// Exhaustiveness guard: update() below has one branch per Msg alternative (12 today). Adding an
 // alternative to Msg fails this assert until its branch (even an empty one) exists and this
 // count is updated.
-constexpr std::size_t kHandledMsgAlternatives = 11;
+constexpr std::size_t kHandledMsgAlternatives = 12;
 static_assert(std::variant_size_v<Msg> == kHandledMsgAlternatives,
               "Msg changed: handle the new alternative in update(), then update "
               "kHandledMsgAlternatives");
@@ -527,6 +527,8 @@ Effects update(Model& model, const Msg& msg) {
         }
     } else if (const auto* prefs = std::get_if<SetPreferences>(&msg)) {
         model.prefs = prefs->prefs; // only text and units change: no redraw, no new generation
+    } else if (const auto* picked = std::get_if<PickResolved>(&msg)) {
+        model.selection = picked->selection; // no camera, generation or render change, no redraw
     } else if (std::holds_alternative<Repaint>(msg)) {
         fx.present_only = true; // the model is unchanged: show the existing pixels again
     }

@@ -146,7 +146,7 @@ struct AfTest {
             const Framebuffer& shown =
                 probe.begin(app.overlays_, *app.fb_, app.model_.camera,
                             static_cast<std::int64_t>(std::time(nullptr)), settled,
-                            bar_progress(app.model_, app.runner_.job()));
+                            bar_progress(app.model_, app.runner_.job()), app.model_.selection);
             CHECK(convert_pixels_generic(shown, app.format_, bytes.data(), stride));
             probe.end();
         } else {

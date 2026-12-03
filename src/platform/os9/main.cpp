@@ -447,7 +447,7 @@ class Application {
                 apply(PointerMove{time, position.x, position.y});
             // Only the cheap hover test runs, and only when the pointer, view or selection moved:
             // the country pick that follows a click is the expensive one.
-            const bool selected = overlays_.focused().has_value();
+            const bool selected = focused_country(model_.selection).has_value();
             if (!hover_valid_ || position.x != hover_at_.x || position.y != hover_at_.y ||
                 selected != hover_.selection || generation_seen_ != model_.generation) {
                 hover_ = {selected, overlays_.clickable_at(model_.camera, position)};
@@ -538,7 +538,7 @@ class Application {
         shown_.set_scale_label(scale_label_.bitmap());
         shown_.set_scale_units(model_.prefs.units);
         const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
-                                         bar_progress(model_, runner_.job()));
+                                         bar_progress(model_, runner_.job()), model_.selection);
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         const bool ok = convert_pixels(
@@ -723,8 +723,9 @@ class Application {
             scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
             shown_.set_scale_label(scale_label_.bitmap());
             shown_.set_scale_units(model_.prefs.units);
-            const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(),
-                                             settled, bar_progress(model_, runner_.job()));
+            const auto& shown =
+                shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
+                             bar_progress(model_, runner_.job()), model_.selection);
             shown_quick_ = shown_.quick();
             bar_shown_ = shown_.bar();
             converted = convert_pixel_rows(shown, format,
@@ -749,7 +750,10 @@ class Application {
     bool apply(const Msg& msg) {
         const auto generation = model_.generation;
         const auto stage = model_.stage;
+        const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
+        if (focused_country(model_.selection) != focus)
+            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -778,13 +782,15 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const bool changed = overlays_.click(model_.camera, at);
+        const auto result = overlays_.click(model_.camera, at, model_.selection);
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);
             SetPortWindowPort(window_);
         }
-        if (changed)
+        if (result.picked)
+            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+        if (result.measured)
             reshow();
     }
     // Shows the current frame again (an overlay changed); no render, no refine.

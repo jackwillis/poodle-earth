@@ -93,18 +93,22 @@ int main(int argc, char** argv) {
     // Highlight compose: night side plus the focused country with its dither fill.
     {
         Overlays overlays;
+        Selection selection; // the Model's, here a plain value
         overlays.attach(&*countries, &*scene, nullptr, nullptr);
         overlays.toggle_night();
         const auto& c0 = cameras[0];
-        CHECK(overlays.click(c0, to_screen(c0, to_camera_space(c0, to_unit_vector({0, 25})))));
-        CHECK(overlays.focused().has_value());
+        const auto picked = overlays.click(
+            c0, to_screen(c0, to_camera_space(c0, to_unit_vector({0, 25}))), selection);
+        CHECK(picked.picked.has_value());
+        selection = *picked.picked;
+        CHECK(focused_country(selection).has_value());
         for (const auto& camera : cameras)
-            CHECK(overlays.compose(*fb, camera, 0) != nullptr);
+            CHECK(overlays.compose(*fb, camera, 0, false, selection) != nullptr);
         const std::size_t before = g_allocations;
         constexpr int kRounds = 5;
         for (int round = 0; round < kRounds; ++round)
             for (const auto& camera : cameras)
-                CHECK(overlays.compose(*fb, camera, 0) != nullptr);
+                CHECK(overlays.compose(*fb, camera, 0, false, selection) != nullptr);
         const std::size_t used = g_allocations - before;
         std::printf("highlight compose: %zu allocations in %d composes\n", used,
                     kRounds * static_cast<int>(cameras.size()));

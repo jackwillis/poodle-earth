@@ -46,6 +46,21 @@ enum class Command : std::uint8_t {
     CycleStyle,
 };
 
+// What the user last picked on the globe, as today's atlas row indices (GPOL country, GPLC place).
+// Plain data: card text and picking stay in the platform layer; only the result enters the Model.
+struct Selection {
+    enum class Kind : std::uint8_t { Nothing, Country, Place };
+    Kind kind = Kind::Nothing;
+    std::uint32_t index = 0; // row index of `kind`; 0 for Nothing (X11 defines None as a macro)
+    bool operator==(const Selection&) const = default;
+};
+// The country highlighted over the map. A selected place highlights nothing and does not count.
+constexpr std::optional<std::uint32_t> focused_country(const Selection& selection) {
+    if (selection.kind == Selection::Kind::Country)
+        return selection.index;
+    return std::nullopt;
+}
+
 constexpr unsigned kElevationLevels = 4;
 struct ElevationLevel {
     std::uint32_t width = 0, height = 0;
@@ -55,7 +70,8 @@ struct Model {
     unsigned refine_level = 0, refine_target = 0;
     bool refine_active = false, refine_first = true;
     TerrainStyle terrain_style = TerrainStyle::Map;
-    Preferences prefs; // units; changed by SetPreferences, never redraws the globe
+    Preferences prefs;   // units; changed by SetPreferences, never redraws the globe
+    Selection selection; // changed only by PickResolved; moves no camera and starts no render
     Camera camera;
     Layers layers;
     DragMode drag_mode;
@@ -132,8 +148,14 @@ struct RefinementFinished {
     unsigned level;
 };
 
+// The front end resolved a plain click (Effects::pick) against its picking data. Not sent while
+// measuring or when the click was off the globe. Replaces the selection; nothing else changes.
+struct PickResolved {
+    Selection selection;
+};
+
 using Msg = std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint,
-                         Tick, RegisterElevation, RefinementFinished, SetPreferences>;
+                         Tick, RegisterElevation, RefinementFinished, SetPreferences, PickResolved>;
 
 struct Effects {
     std::optional<Refine> refine;
@@ -150,7 +172,8 @@ struct Effects {
     // frame yet (the first expose, or after its buffers were recreated) renders instead.
     bool present_only = false;
     // A plain click was not followed by a second click in time: pick the country or place under
-    // `pick_at` (view coordinates). The model is unchanged; nothing is rendered for it.
+    // `pick_at` (view coordinates) and report it as PickResolved. This effect does not itself
+    // change the model; nothing is rendered for it.
     bool pick = false;
     ScreenPoint pick_at{};
 };
@@ -184,8 +207,9 @@ ToolbarState toolbar_state(const Model& model);
 
 enum class CursorIntent : std::uint8_t { Arrow, OpenHand, ClosedHand, PointingHand };
 // What a click at the pointer would act on, reported by the front end from the picking data. Both
-// flags are cheap to know: `selection` is whether a country is focused (a click on the sea then
-// clears it, so the whole globe is clickable); `object` is whether a place is under the pointer.
+// flags are cheap to know: `selection` is whether a country is focused (see focused_country; a
+// click on the sea then clears it, so the whole globe is clickable); `object` is whether a place is
+// under the pointer.
 struct CursorTarget {
     bool selection = false;
     bool object = false;

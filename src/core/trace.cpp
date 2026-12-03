@@ -4,6 +4,7 @@
 #include "globe/elevation.hpp"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,10 +14,10 @@ namespace globe {
 
 namespace {
 
-// Exhaustiveness guard: format_message below has one branch per Msg alternative (11 today).
+// Exhaustiveness guard: format_message below has one branch per Msg alternative (12 today).
 // Adding an alternative to Msg fails this assert until a formatter branch (or an explicit
 // "not representable" branch) exists, parse_message learns the verb, and this count is updated.
-constexpr std::size_t kFormattedAlternatives = 11;
+constexpr std::size_t kFormattedAlternatives = 12;
 static_assert(std::variant_size_v<Msg> == kFormattedAlternatives,
               "Msg changed: add a format_message branch and a parse_message verb, then update "
               "kFormattedAlternatives");
@@ -247,6 +248,15 @@ std::optional<Msg> parse_message(std::string_view line) {
             parse_int(tok[2], 1, kMaxViewportDimension, h)) {
             return Msg{Resize{w, h}};
         }
+    } else if (verb == "picked" && n == 2 && std::strcmp(tok[1], "none") == 0) {
+        return Msg{PickResolved{}};
+    } else if (verb == "picked" && n == 3) {
+        const bool country = std::strcmp(tok[1], "country") == 0;
+        if ((country || std::strcmp(tok[1], "place") == 0) && parse_u64(tok[2], t) &&
+            t <= UINT32_MAX) {
+            return Msg{PickResolved{{country ? Selection::Kind::Country : Selection::Kind::Place,
+                                     static_cast<std::uint32_t>(t)}}};
+        }
     } else if (verb == "expose" && n == 1) {
         return Msg{Repaint{}};
     }
@@ -307,6 +317,21 @@ std::size_t format_message(const Msg& msg, char* buf, std::size_t capacity) {
         w.integer(resize->height);
     } else if (std::holds_alternative<Repaint>(msg)) {
         w.text("expose");
+    } else if (const auto* pick = std::get_if<PickResolved>(&msg)) {
+        // Nothing carries no index: it formats (and parses back) as index 0.
+        switch (pick->selection.kind) {
+        case Selection::Kind::Nothing:
+            w.text("picked none");
+            break;
+        case Selection::Kind::Country:
+            w.text("picked country ");
+            w.u64(pick->selection.index);
+            break;
+        case Selection::Kind::Place:
+            w.text("picked place ");
+            w.u64(pick->selection.index);
+            break;
+        }
     } else {
         return 0; // SetPreferences has no trace verb: not representable, never another verb
     }

@@ -122,23 +122,29 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
     card_.line_count = 4;
     card_ready_ = true;
 }
-bool Overlays::click(const Camera& camera, ScreenPoint at) {
+Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
+                                      const Selection& current) {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
-        return false;
+        return {};
     const auto v = unproject_to_sphere(camera, at);
     const auto world = camera.right * v.x + camera.up * v.y + camera.forward * v.z;
     if (measuring_) {
         measure_click(from_unit_vector(world));
-        return true;
+        return {true, std::nullopt};
     }
     if (country_scene_ == nullptr || countries_ == nullptr)
-        return false;
+        return {};
     const auto city = place_scene_ != nullptr ? place_scene_->pick(camera, at) : std::nullopt;
     const auto id = country_scene_->pick(from_unit_vector(world));
-    const auto before = focused_;
-    focused_ = city ? std::nullopt : id; // a place card, or the sea, clears the focus
+    const auto before = focused_country(current);
+    // A place card, or the sea, clears the country focus.
+    Selection picked;
+    if (city)
+        picked = {Selection::Kind::Place, *city};
+    else if (id)
+        picked = {Selection::Kind::Country, *id};
     if (city && places_ != nullptr) {
         card_ = place_card(*places_, *city);
         card_ready_ = true;
@@ -149,7 +155,7 @@ bool Overlays::click(const Camera& camera, ScreenPoint at) {
         card_ = nothing_selected_card(); // the click cleared a selection
         card_ready_ = true;
     }
-    return focused_ != before;
+    return {false, picked};
 }
 bool Overlays::clickable_at(const Camera& camera, ScreenPoint at) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
@@ -174,8 +180,8 @@ std::optional<InfoCard> Overlays::take_card() {
     return card_;
 }
 Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
-                               std::int64_t unix_seconds, bool quick) {
-    const auto focus = focused_;
+                               std::int64_t unix_seconds, bool quick, const Selection& selection) {
+    const auto focus = focused_country(selection);
     const auto a = measure_a_;
     const auto b = measure_b_;
     if (!night_ && !focus.has_value() && !a.has_value())

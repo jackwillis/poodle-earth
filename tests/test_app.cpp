@@ -912,6 +912,11 @@ void test_trace_text_round_trip() {
         Resize{640, 480},
         Repaint{},
         Tick{12345},
+        PickResolved{},
+        PickResolved{{Selection::Kind::Country, 0}},
+        PickResolved{{Selection::Kind::Country, 4294967295U}},
+        PickResolved{{Selection::Kind::Place, 7}},
+        PickResolved{{Selection::Kind::Place, 4294967295U}},
     };
     for (const Msg& msg : msgs) {
         char buf[200];
@@ -925,6 +930,10 @@ void test_trace_text_round_trip() {
         if (const auto* d = std::get_if<PointerDown>(&msg)) { // exact double round trip
             const auto* e = back ? std::get_if<PointerDown>(&*back) : nullptr;
             CHECK(e != nullptr && e->x == d->x && e->y == d->y && e->time_ms == d->time_ms);
+        }
+        if (const auto* p = std::get_if<PickResolved>(&msg)) { // ids only, exact
+            const auto* q = back ? std::get_if<PickResolved>(&*back) : nullptr;
+            CHECK(q != nullptr && q->selection == p->selection);
         }
     }
     char tiny[4];
@@ -968,6 +977,110 @@ void test_trace_line_limits() {
     CHECK(!parse_message("key 1 left 3 4 5 6"));
     // SetPreferences has no trace form: reported as unrepresentable, never printed as another verb.
     CHECK(format_message(SetPreferences{}, buf, sizeof buf) == 0);
+    // PickResolved: exact text, and the widest form fits with its NUL.
+    const auto text = [&](const Msg& m) {
+        const std::size_t len = format_message(m, buf, sizeof buf);
+        return std::string(buf, len);
+    };
+    CHECK(text(PickResolved{}) == "picked none");
+    CHECK(text(PickResolved{{Selection::Kind::Country, 12}}) == "picked country 12");
+    CHECK(text(PickResolved{{Selection::Kind::Place, 4294967295U}}) == "picked place 4294967295");
+    CHECK(format_message(PickResolved{}, exact, 12) == 11); // "picked none" plus NUL, exactly
+    CHECK(format_message(PickResolved{}, exact, 11) == 0);
+}
+
+// PickResolved replaces the selection and nothing else: no camera, stage, generation, drag, click
+// or refinement state moves, and no effect is requested.
+void test_pick_resolved_update() {
+    auto m = fresh();
+    update(m, Tick{0});
+    update(m, Tick{200});
+    CHECK(m.selection == Selection{} && m.selection.kind == Selection::Kind::Nothing);
+    const Model before = m;
+    for (const Selection sel :
+         {Selection{Selection::Kind::Country, 3}, Selection{Selection::Kind::Place, 41},
+          Selection{}, Selection{Selection::Kind::Country, 3}}) {
+        const Effects fx = update(m, PickResolved{sel});
+        CHECK(m.selection == sel);
+        CHECK(!fx.refine && !fx.redraw && !fx.quit && !fx.present_only && !fx.pick &&
+              fx.wake_after_ms == 0);
+        CHECK(m.generation == before.generation && m.stage == before.stage);
+        CHECK(same_camera(m.camera, before.camera) &&
+              m.layers.graticule == before.layers.graticule);
+        CHECK(m.refine_active == before.refine_active && m.refine_level == before.refine_level);
+        CHECK(m.stage_since_ms == before.stage_since_ms && m.dragging == before.dragging &&
+              m.pick_pending == before.pick_pending && m.last_input_ms == before.last_input_ms);
+    }
+    // A waiting pick is not cancelled by a resolved one (it is not input), and resizing or moving
+    // the globe leaves the selection alone (it is an identity, not a screen position).
+    update(m, PointerDown{1000, 80.0, 60.0});
+    update(m, PointerUp{1010});
+    CHECK(m.pick_pending);
+    update(m, PickResolved{{Selection::Kind::Place, 2}});
+    CHECK(m.pick_pending);
+    update(m, Wheel{1100, 2});
+    update(m, Resize{300, 200});
+    const Selection place2{Selection::Kind::Place, 2};
+    CHECK(m.selection == place2);
+}
+
+// The cursor target is true for a selection only when a COUNTRY is focused; a place is not one.
+void test_selection_cursor_semantics() {
+    auto m = fresh();
+    const ScreenPoint on_globe{m.camera.center_x, m.camera.center_y};
+    const auto target_for = [](const Selection& sel) {
+        return CursorTarget{focused_country(sel).has_value(), false};
+    };
+    CHECK(!focused_country(Selection{}).has_value());
+    CHECK(focused_country(Selection{Selection::Kind::Country, 0}) == 0u);
+    CHECK(focused_country(Selection{Selection::Kind::Country, 9}) == 9u);
+    CHECK(!focused_country(Selection{Selection::Kind::Place, 9}).has_value());
+    CHECK(cursor_for(m, on_globe, target_for(Selection{})) == CursorIntent::OpenHand);
+    CHECK(cursor_for(m, on_globe, target_for({Selection::Kind::Place, 5})) ==
+          CursorIntent::OpenHand);
+    CHECK(cursor_for(m, on_globe, target_for({Selection::Kind::Country, 5})) ==
+          CursorIntent::PointingHand);
+    CHECK(cursor_for(m, {0, 0}, target_for({Selection::Kind::Country, 5})) == CursorIntent::Arrow);
+}
+
+// pick -> PickResolved -> trace text -> parse -> replay reaches the same Model.
+void test_pick_replay_round_trip() {
+    std::vector<Msg> live;
+    auto m = fresh();
+    const auto send = [&](const Msg& msg) {
+        live.push_back(msg);
+        return update(m, msg);
+    };
+    send(Tick{0});
+    send(Tick{200});
+    send(PointerDown{1000, 80.0, 60.0});
+    send(PointerUp{1010});
+    const Effects fx = send(Tick{1010 + kPickDelayMs});
+    CHECK(fx.pick && fx.pick_at.x == 80.0);
+    send(PickResolved{{Selection::Kind::Country, 17}}); // what the front end resolved
+    send(Wheel{2000, 1});
+    send(PickResolved{{Selection::Kind::Place, 3}});
+    send(PickResolved{});
+    send(PickResolved{{Selection::Kind::Country, 17}});
+    Model replayed = fresh();
+    std::size_t lines = 0;
+    for (const Msg& msg : live) {
+        char buf[200];
+        const std::size_t n = format_message(msg, buf, sizeof buf);
+        CHECK(n > 0);
+        const auto back = parse_message(std::string_view(buf, n));
+        CHECK(back.has_value());
+        if (back) {
+            update(replayed, *back);
+            ++lines;
+        }
+    }
+    CHECK(lines == live.size());
+    const Selection country17{Selection::Kind::Country, 17};
+    CHECK(replayed.selection == m.selection && replayed.selection == country17);
+    CHECK(m.selection == country17);
+    CHECK(same_camera(replayed.camera, m.camera) && replayed.generation == m.generation &&
+          replayed.stage == m.stage);
 }
 
 void test_trace_parse_rejects_malformed() {
@@ -1017,6 +1130,22 @@ void test_trace_parse_rejects_malformed() {
         "down 1x 2 3",
         "wheel 1x 2",
         "wheel 1 +",
+        "picked",
+        "picked 5",
+        "picked none 5",
+        "picked None",
+        "picked country",
+        "picked country none",
+        "picked country 1 2",
+        "picked place",
+        "picked place -1",
+        "picked place +1",
+        "picked place 1.5",
+        "picked place 1x",
+        "picked place 4294967296",
+        "picked country 99999999999999999999",
+        "picked region 1",
+        "picked 12 country 1",
     };
     for (const char* line : bad) {
         if (parse_message(line).has_value()) {
@@ -1210,6 +1339,9 @@ int main(int argc, char** argv) {
     test_trace_text_round_trip();
     test_trace_line_limits();
     test_trace_parse_rejects_malformed();
+    test_pick_resolved_update();
+    test_selection_cursor_semantics();
+    test_pick_replay_round_trip();
     test_replay(root);
     return TEST_MAIN_RESULT();
 }
