@@ -6,6 +6,10 @@ Used by CTest in place of xvfb-run, whose behaviour differs by distribution: som
 pick display numbers by looking for lock files (concurrent tests then share one server) and
 always sleep before starting the command. Here Xvfb chooses a free display itself and
 reports it once it accepts connections (-displayfd), so nothing is guessed or slept.
+
+The server also runs with -noreset. By default it resets when its last client disconnects
+and drops connections still being set up, so a short-lived helper client that connects
+before the application under test can make the application fail to open the display.
 """
 import argparse
 import os
@@ -74,7 +78,7 @@ def run(screen, log_path, command, directory):
             ready, report = os.pipe()
             try:
                 server = subprocess.Popen(
-                    ["Xvfb", "-displayfd", str(report), "-screen", "0", screen,
+                    ["Xvfb", "-displayfd", str(report), "-screen", "0", screen, "-noreset",
                      "-nolisten", "tcp", "-auth", str(authority)],
                     pass_fds=(report,), stdout=log, stderr=subprocess.STDOUT)
                 os.close(report)

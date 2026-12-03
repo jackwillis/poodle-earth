@@ -41,6 +41,27 @@ class Launcher(unittest.TestCase):
         process.communicate(timeout=60)
         self.assertEqual(process.returncode, 7)
 
+    def test_server_does_not_reset_between_clients(self):
+        # A reset forgets every atom a client created. It also drops connections still being
+        # set up, which made a test application fail to start behind a short-lived helper.
+        code = """if True:
+            import ctypes, sys
+            x = ctypes.CDLL('libX11.so.6')
+            x.XOpenDisplay.restype = ctypes.c_void_p
+            x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+            x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+            x.XInternAtom.restype = ctypes.c_ulong
+            first = x.XOpenDisplay(None)
+            made = x.XInternAtom(first, b'GLOBE_RESET_PROBE', 0)
+            x.XCloseDisplay(first)  # the only client
+            second = x.XOpenDisplay(None)
+            found = x.XInternAtom(second, b'GLOBE_RESET_PROBE', 1)  # only if it exists
+            sys.exit(0 if made and found == made else 3)
+        """
+        process = launch(code)
+        _, errors = process.communicate(timeout=60)
+        self.assertEqual(process.returncode, 0, errors)
+
     def test_concurrent_runs_get_their_own_servers(self):
         # Every command holds its server until all of them have reported, so no number can be
         # reused after an earlier run ends.
