@@ -11,6 +11,14 @@ import shutil
 from pathlib import Path
 
 
+def eligible_run(run, repository):
+    """Only completed Checks pushes on this repository's main may supply public evidence."""
+    return (run.get('head_branch') == 'main' and run.get('event') == 'push'
+            and run.get('status') == 'completed' and run.get('conclusion') == 'success'
+            and run.get('head_repository', {}).get('full_name') == repository
+            and run.get('path') == '.github/workflows/checks.yml')
+
+
 def metric(summary, name):
     covered, total = summary[name + '_covered'], summary[name + '_total']
     if type(covered) is not int or type(total) is not int or not 0 <= covered <= total or total == 0:

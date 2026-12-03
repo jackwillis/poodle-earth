@@ -12,6 +12,18 @@ spec.loader.exec_module(module)
 
 
 class CoveragePages(unittest.TestCase):
+    def test_only_successful_main_push_can_publish(self):
+        repo = 'jackwillis/poodle-earth'
+        run = {'head_branch': 'main', 'event': 'push', 'status': 'completed',
+               'conclusion': 'success', 'head_repository': {'full_name': repo},
+               'path': '.github/workflows/checks.yml'}
+        self.assertTrue(module.eligible_run(run, repo))
+        for key, value in [('event', 'pull_request'), ('event', 'workflow_dispatch'),
+                           ('head_branch', 'feature'), ('status', 'in_progress'),
+                           ('conclusion', 'failure'), ('path', '.github/workflows/other.yml'),
+                           ('head_repository', {'full_name': 'fork/poodle-earth'})]:
+            self.assertFalse(module.eligible_run(dict(run, **{key: value}), repo))
+
     def test_unavailable_is_not_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / 'published'
