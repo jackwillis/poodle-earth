@@ -14,7 +14,8 @@ namespace globe {
 // whose source lies outside `src` gets `outside` if it is beyond `disc_radius` of the center and
 // `hole` if it is inside the disc (the preview has nothing to show there). Returns the number of
 // hole pixels, or kInvalidZoom for a size mismatch or a non-finite or non-positive argument.
-// `columns` is caller-owned scratch (resized once per size, so steady state does not allocate).
+// `columns` is caller-owned scratch, resized to the width: it allocates only when the width exceeds
+// its capacity (the first call, or a wider frame), so steady state does not allocate.
 constexpr std::size_t kInvalidZoom = static_cast<std::size_t>(-1);
 std::size_t scale_frame(const Framebuffer& src, Framebuffer& dst, double cx, double cy,
                         double factor, Rgb565 outside, Rgb565 hole, double disc_radius,
@@ -61,6 +62,8 @@ class ZoomPreview {
     TerrainStyle style_ = TerrainStyle::Map;
     TerrainStyle pending_style_ = TerrainStyle::Map;
     bool pending_set_ = false;
+    // Scratch for scale_frame: grows to the widest frame previewed (the first preview at a width,
+    // or a wider one), then is reused; never shrunk, so steady-state previews do not allocate.
     std::vector<int> columns_;
 };
 } // namespace globe

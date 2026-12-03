@@ -205,7 +205,8 @@ Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
         draw_measure_point(out, camera, *a, kMeasureColor);
     if (focus.has_value() && countries_ != nullptr) {
         if (!quick)
-            fill_country_dither(out, camera, *countries_, *focus, kCountryHighlight);
+            fill_country_dither(out, camera, *countries_, *focus, kCountryHighlight,
+                                highlight_scratch_);
         draw_country_outline(out, camera, *countries_, *focus, kCountryHighlight);
     }
     return &out;

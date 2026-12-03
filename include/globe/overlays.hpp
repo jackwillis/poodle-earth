@@ -6,6 +6,7 @@
 #pragma once
 #include "globe/countries.hpp"
 #include "globe/framebuffer.hpp"
+#include "globe/highlight.hpp"
 #include "globe/places.hpp"
 #include "globe/projection.hpp"
 #include <cstdint>
@@ -73,6 +74,7 @@ class Overlays {
     std::optional<std::uint32_t> focused_;
     std::optional<LatLon> measure_a_, measure_b_;
     std::optional<Framebuffer> copy_;
+    HighlightScratch highlight_scratch_; // grows to the largest focused country, then is reused
     Vec3 sun_{1, 0, 0};
     std::int64_t sun_time_ = 0;
     char text_[4][64] = {};

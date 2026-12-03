@@ -40,6 +40,9 @@ class ShownFrame {
     bool bar() const { return bar_; }
 
   private:
+    // The stashed rows: resized in begin() to width x rows, so it allocates only the first time a
+    // frame needs more pixels than any before it (first bar, scale or compass at a size, or a
+    // wider window). A same-size or smaller frame reuses the capacity; it is never shrunk.
     std::vector<Rgb565> stash_;
     Rgb565* rows_ = nullptr; // where the stashed rows go back
     bool quick_ = false;
