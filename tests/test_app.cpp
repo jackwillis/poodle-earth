@@ -1157,6 +1157,14 @@ void test_trace_parse_rejects_malformed() {
     CHECK(!parse_message(std::string_view("down 1 2\0 3", 11)).has_value()); // embedded NUL
     // Tabs, extra spaces and CR are tolerated.
     CHECK(parse_message("  down\t1   2 3\r").has_value());
+
+    // The largest portable timestamp survives as a value; one above it must fail closed.
+    const auto max_time = parse_message("tick 9007199254740992");
+    const auto* tick = max_time ? std::get_if<Tick>(&*max_time) : nullptr;
+    CHECK(tick && tick->time_ms == 9007199254740992ULL);
+    CHECK(!parse_message("tick 9007199254740993"));
+    // A valid first dimension must not hide an oversized second one.
+    CHECK(!parse_message("resize 160 5000"));
 }
 
 std::uint64_t fnv1a(const Framebuffer& fb) {
@@ -1312,9 +1320,31 @@ void test_resolution_protocol() {
     CHECK(!model.refine_active);
 }
 
+void test_register_elevation_leaves_active_job_alone_on_rejection() {
+    auto model = fresh();
+    update(model, RegisterElevation{0, 360, 180});
+    const auto started = start_refinement(model);
+    CHECK(started.refine && started.refine->level == 0);
+    const auto generation = model.generation;
+    const auto camera = model.camera;
+    for (const auto pack : {RegisterElevation{0, 360, 180}, RegisterElevation{0, 0, 0},
+                            RegisterElevation{0, 361, 180}, RegisterElevation{0, 8192, 4096},
+                            RegisterElevation{kElevationLevels, 360, 180}}) {
+        const auto effects = update(model, pack);
+        CHECK(!effects.redraw && !effects.refine && effects.wake_after_ms == 0);
+        CHECK(model.generation == generation && model.refine_active &&
+              model.stage == QualityStage::Refine);
+        CHECK(model.elevations[0].width == 360 && model.elevations[0].height == 180);
+        CHECK(same_camera(model.camera, camera));
+    }
+    update(model, RefinementFinished{generation, 0});
+    CHECK(model.has_settled && !model.refine_active && same_camera(model.settled_camera, camera));
+}
+
 int main(int argc, char** argv) {
     const std::string root = argc > 1 ? argv[1] : ".";
     test_resolution_protocol();
+    test_register_elevation_leaves_active_job_alone_on_rejection();
     test_refinement_focus();
     test_initial_model();
     test_drag();
