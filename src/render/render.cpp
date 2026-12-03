@@ -401,8 +401,9 @@ RefinementJob::RefinementJob(const Camera& camera, const Scene& scene, const Pal
 }
 
 double RefinementJob::progress() const {
-    if (!active_)
+    if (end_ == JobEnd::Finished)
         return 1.0;
+    // Running or aborted: how far it got (an aborted job keeps the state it stopped in).
     if (terrain_ == nullptr)
         return std::clamp(static_cast<double>(band_first_) / camera_.height, 0.0, 1.0);
     const auto fraction = [](std::size_t done, std::size_t total) {
@@ -451,6 +452,8 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
     if (!active_ || generation != generation_ ||
         (terrain_ != nullptr && terrain_->token() != terrain_token_) ||
         fb.width() != camera_.width || fb.height() != camera_.height) {
+        if (active_)
+            end_ = JobEnd::Aborted;
         active_ = false;
         return result;
     }
@@ -747,6 +750,8 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                 phase_ = Phase::Clear;
                 active_ = band_first_ < fb.height();
             }
+            if (!active_)
+                end_ = JobEnd::Finished;
         }
     }
     fb.clip_rows(saved_first, saved_end);
