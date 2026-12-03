@@ -275,7 +275,7 @@ class Application {
             if (foreground_)
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
-                !runner_.active() && !titled_ && !presentation_.pending(model_.generation) &&
+                !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
                 !dirty_)
                 show_timing();
             Point pointer;
@@ -538,7 +538,7 @@ class Application {
             return false;
         const PixelFormat format{16, 0x7c00, 0x03e0, 0x001f, true};
         const auto stride = static_cast<std::uint16_t>((**pix).rowBytes) & 0x3fffU;
-        const bool settled = frame_settled(model_, runner_.active());
+        const bool settled = frame_settled(model_, runner_.unfinished());
         scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
         shown_.set_scale_label(scale_label_.bitmap());
         shown_.set_scale_units(model_.prefs.units);
@@ -621,7 +621,7 @@ class Application {
         const bool countries = country_names_ && !country_labels_.empty();
         const bool cities = city_names_ && places_ && !place_labels_.empty();
         if ((!countries && !cities) || presentation_held(model_) ||
-            !frame_settled(model_, runner_.active()))
+            !frame_settled(model_, runner_.unfinished()))
             return;
         const short family = country_name_font();
         if (!family)
@@ -724,7 +724,7 @@ class Application {
         // one the full.
         bool converted = true;
         if (convert) { // else the rows were converted by capture(); only submit them
-            const bool settled = frame_settled(model_, runner_.active());
+            const bool settled = frame_settled(model_, runner_.unfinished());
             scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
             shown_.set_scale_label(scale_label_.bitmap());
             shown_.set_scale_units(model_.prefs.units);

@@ -832,7 +832,7 @@ class App {
         const std::uint64_t t = monotonic_ns();
         XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb_->width()),
                   static_cast<unsigned>(fb_->height()));
-        if (!presentation_held(model_) && frame_settled(model_, runner_.active()))
+        if (!presentation_held(model_) && frame_settled(model_, runner_.unfinished()))
             draw_country_names();
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
@@ -852,7 +852,7 @@ class App {
         std::uint64_t t = monotonic_ns();
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
-        const bool settled = frame_settled(model_, runner_.active());
+        const bool settled = frame_settled(model_, runner_.unfinished());
         const bool show_labels =
             settled && !presentation_held(model_) && (country_names_ || city_names_) && label_gc_;
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
@@ -896,7 +896,7 @@ class App {
     // renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
-               !overlays_.measuring() && frame_settled(model_, runner_.active()) &&
+               !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
                !presentation_held(model_);
     }
     void update_hover() {

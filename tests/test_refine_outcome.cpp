@@ -8,6 +8,7 @@
 #include "globe/app.hpp"
 #include "globe/refine_runner.hpp"
 #include "globe/render.hpp"
+#include "globe/shown_frame.hpp"
 #include "globe/terrain.hpp"
 #include <cstdio>
 #include <optional>
@@ -89,24 +90,29 @@ void test_take_outcome(const Scene& scene) {
         return;
     Model m = initial_model(64, 48);
     RefineRunner runner(scene);
-    CHECK(!runner.take_outcome()); // no job
+    CHECK(!runner.take_outcome() && !runner.unfinished()); // no job
     m.generation = 41;
     m.refine_level = 2;
     runner.start(m, &*fb, nullptr);
     runner.step(*fb, m, 1);
-    CHECK(runner.active() && !runner.take_outcome()); // still running
-    m.generation = 42;                                // the model moved on; the job did not
+    CHECK(runner.active() && !runner.take_outcome() && runner.unfinished()); // still running
+    const double reached = runner.job()->progress();
+    CHECK(reached < 1.0);
+    m.generation = 42; // the model moved on; the job did not
     m.refine_level = 3;
     runner.step(*fb, m); // the generation mismatch aborts the job
     const auto aborted = runner.take_outcome();
     CHECK(aborted && !aborted->finished() && aborted->end == JobEnd::Aborted);
     CHECK(aborted && aborted->generation == 41 && aborted->level == 2);
+    // #314: an aborted job stays unfinished and keeps the progress it reached.
+    CHECK(runner.unfinished() && runner.job()->progress() == reached);
     CHECK(!runner.take_outcome()); // reported once
     runner.start(m, &*fb, nullptr);
     while (runner.active())
         runner.step(*fb, m, 4096);
     const auto done = runner.take_outcome();
     CHECK(done && done->finished() && done->generation == 42 && done->level == 3);
+    CHECK(!runner.unfinished() && runner.job()->progress() == 1.0);
     CHECK(!runner.take_outcome());
     runner.cancel(&*fb, m.camera); // cancelling a finished job reports nothing new
     CHECK(!runner.take_outcome());
@@ -194,6 +200,8 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         const auto d = drive(m, runner, *fb, *wrong, packs);
         CHECK(d.finished == 2 && d.aborted == 0);
         CHECK(!m.refine_active && m.has_settled && same_view(m.settled_camera, m.camera));
+        CHECK(!runner.unfinished() && frame_settled(m, runner.unfinished()));
+        CHECK(bar_progress(m, runner.job()) == -1.0);
     }
 
     // An abort at the coarse level, by each cause, does not advance the level, start a successor
@@ -206,6 +214,10 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         CHECK(d.finished == 0 && d.aborted == 1);
         CHECK(m.refine_active && m.refine_level == 0 && !m.has_settled);
         CHECK(!runner.active() && !runner.take_outcome()); // nothing restarted it
+        // #314: the bar shows where the coarse level stopped, not the level as complete.
+        const double bar = bar_progress(m, runner.job());
+        CHECK(bar >= 0.0 && bar < 0.5);
+        CHECK(runner.unfinished() && !frame_settled(m, runner.unfinished()));
         update(m, Wheel{5000, 1});
         settle_and_start(m, runner, *fb, packs, 5000);
         const auto again = drive(m, runner, *fb, *wrong, packs);
@@ -229,6 +241,13 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         CHECK(d.aborted == 1);
         CHECK(m.refine_active && m.refine_level == 1);
         CHECK(m.has_settled && same_view(m.settled_camera, settled));
+        // #314: at the final level an inactive job used to read as settled; an aborted one does
+        // not, and the bar stays up at the level's progress.
+        CHECK(m.stage == QualityStage::Refine && m.refine_level == m.refine_target);
+        CHECK(frame_settled(m, runner.active())); // the old reading
+        CHECK(!frame_settled(m, runner.unfinished()));
+        const double bar = bar_progress(m, runner.job());
+        CHECK(bar >= 0.0 && bar < 1.0);
     }
 
     // Stale outcomes: one from a job whose generation the model has left, and a duplicate of an

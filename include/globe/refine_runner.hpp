@@ -38,6 +38,9 @@ class RefineRunner {
     // `now` is the model's camera after the input.
     void cancel(const Framebuffer* fb, const Camera& now);
     bool active() const { return job_.has_value() && job_->active(); }
+    // True while the job runs or after it gave up: its frame is unfinished and must not count as
+    // settled (#314). Pass this, not active(), to frame_settled().
+    bool unfinished() const { return job_.has_value() && job_->end() != JobEnd::Finished; }
     const RefinementJob* job() const { return job_.has_value() ? &*job_ : nullptr; }
     // Once per job, after it stops: how it ended. Empty while it runs, with no job, or once taken.
     // Send RefinementFinished only for a finished() outcome, built from the outcome itself.

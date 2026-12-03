@@ -166,7 +166,7 @@ class RefinementJob {
     void set_snapshot(Framebuffer* snapshot) { snapshot_ = snapshot; }
     bool snapshot_taken() const { return snapshot_taken_; }
     // How far along this job is, 0..1: monotonic, rough (set-up, line layer, the ring passes, the
-    // limb pass), meant for a progress bar.
+    // limb pass), meant for a progress bar. 1 only once Finished; an aborted job keeps its value.
     double progress() const;
     // Gives up a running job; a job that already finished stays Finished.
     void cancel() {

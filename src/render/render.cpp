@@ -401,8 +401,9 @@ RefinementJob::RefinementJob(const Camera& camera, const Scene& scene, const Pal
 }
 
 double RefinementJob::progress() const {
-    if (!active_)
+    if (end_ == JobEnd::Finished)
         return 1.0;
+    // Running or aborted: how far it got (an aborted job keeps the state it stopped in).
     if (terrain_ == nullptr)
         return std::clamp(static_cast<double>(band_first_) / camera_.height, 0.0, 1.0);
     const auto fraction = [](std::size_t done, std::size_t total) {
