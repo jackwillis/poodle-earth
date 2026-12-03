@@ -20,9 +20,27 @@ Xvfb enables the private-display UI tests. On a host checkout, run:
 ```sh
 cmake -S . -B build -G Ninja
 cmake --build build
-ctest --test-dir build --output-on-failure
+ctest --test-dir build --output-on-failure -j4
 tools/check-policy.sh
 ```
+
+Tests may run in parallel (`-j`). Each graphical test starts its own Xvfb server
+through `tests/xvfb_run.py`. Tests that depend on elapsed time are marked
+`RUN_SERIAL`, so CTest runs them alone; give a new test of that kind the same
+property in `CMakeLists.txt`. A test that writes files needs its own temporary or
+output path.
+
+Useful subsets and diagnostics:
+
+```sh
+ctest --test-dir build -LE display           # no X server needed
+ctest --test-dir build -R '^terrain'         # all groups of the terrain program
+ctest --test-dir build -L wallclock          # the tests that run alone
+ctest --test-dir build -j4 --schedule-random # shuffled order of test programs
+```
+
+CTest prints each test's time. With CTest 4.1 or newer, add
+`--schedule-random-seed N` to repeat a shuffled order.
 
 The build and all 68 registered tests passed on Fedora 44 with GCC 16.2.1
 for this docs pass (the ten X11 tests needed a rerun with private-display

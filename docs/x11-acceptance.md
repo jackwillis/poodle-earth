@@ -39,7 +39,7 @@ xvfb-run -a -e build/x11-mutations-xvfb.log -s '-screen 0 1000x700x24' \
 
 Python uses a 20-second monotonic deadline per observation, 3-second helper
 subprocess timeouts and bounded graceful quit/terminate/kill/reap. CTest has an
-outer 90-second timeout. xvfb-run owns the private display and its teardown.
+outer 90-second timeout. `tests/xvfb_run.py` owns the private display and its teardown.
 An assertion failure exits 1; setup, driver, early app exit and teardown failures
 exit 2. Missing-window discovery is retried within the observation deadline; never
 discovering a window is a setup failure, as is losing it after discovery. The

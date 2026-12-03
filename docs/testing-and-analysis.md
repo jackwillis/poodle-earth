@@ -20,7 +20,7 @@ Use a separate GCC build from sanitizers:
 ```sh
 cmake -S . -B build-coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGLOBE_COVERAGE=ON
 cmake --build build-coverage
-ctest --test-dir build-coverage --output-on-failure
+ctest --test-dir build-coverage --output-on-failure -j4
 mkdir -p coverage-report
 gcovr --root . --filter 'src/(core|data|render)/' \
   --json-summary coverage-report/summary.json \

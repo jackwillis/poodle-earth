@@ -71,7 +71,7 @@ jobs:
       - name: Build
         run: cmake --build build
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure -j4
       - name: Prove graphical acceptance detects real application regressions
         run: |
           xvfb-run -a -e build/x11-mutations-xvfb.log -s "-screen 0 1000x700x24" \
@@ -114,7 +114,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends cmake ninja-build clang python3 libx11-dev xvfb xauth
       - run: cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++
       - run: cmake --build build
-      - run: ctest --test-dir build --output-on-failure
+      - run: ctest --test-dir build --output-on-failure -j4
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -158,7 +158,7 @@ jobs:
             -DCMAKE_CXX_COMPILER=g++ -DGLOBE_COVERAGE=ON
           /usr/bin/time -a -o coverage-report/timing.txt -f 'build: %e seconds' cmake --build build
           /usr/bin/time -a -o coverage-report/timing.txt -f 'CTest: %e seconds' \
-            ctest --test-dir build --output-on-failure
+            ctest --test-dir build --output-on-failure -j4
           /usr/bin/time -a -o coverage-report/timing.txt -f 'report: %e seconds' \
             gcovr --root . --filter 'src/(core|data|render)/' \
             --txt coverage-report/lines.txt --txt-metric line \
