@@ -11,6 +11,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 using namespace globe;
@@ -649,7 +650,16 @@ Bytes read_file(const char* path) {
 // Real 1 degree elevation and land classes, random views (all hemispheres, rolls, sizes, radii,
 // foci); a job with skip_ocean off is the reference. A job refining over an existing bitmap never
 // skips.
-void test_ocean_skip() {
+// The views come from one random sequence, so that CTest can run them in separate processes: the
+// real-data trials are split into `blocks` equal blocks, and the coarse grids continue the same
+// sequence. Every trial draws its numbers whether or not it renders, which keeps the views the
+// same however they are divided.
+constexpr int kRealTrials = 600;
+struct OceanSkipPart {
+    int real_first, real_end; // trials of the real-data sequence to render
+    bool coarse;              // coarse grids and the never-skip cases
+};
+void test_ocean_skip(OceanSkipPart part) {
     auto bytes = read_file("data/elevation-1deg.gelv");
     auto raw = read_file("data/landclasses-1deg.ggrd");
     auto grid = Elevation::parse(bytes.data(), bytes.size());
@@ -669,13 +679,19 @@ void test_ocean_skip() {
         state = state * 1664525U + 1013904223U;
         return lo + (hi - lo) * ((state >> 8) / 16777216.0);
     };
-    const auto compare = [&](TerrainScene& terrain, int trials, bool expect_skips) {
+    const auto compare = [&](TerrainScene& terrain, int trials, int first, int end,
+                             bool expect_skips) {
         std::uint64_t skipped_slices = 0, all_slices = 0;
         for (int trial = 0; trial < trials; ++trial) {
             const int w = trial % 2 ? 160 : 100, h = trial % 2 ? 120 : 81;
             const double lat = trial % 11 == 0 ? (trial % 2 ? 89.9 : -89.9) : rnd(-90, 90);
             const auto camera = *make_camera(
                 {{lat, rnd(-180, 180)}, rnd(0, 360), rnd(15, trial % 5 == 0 ? 700 : 120), w, h});
+            ScreenPoint foci[2];
+            for (ScreenPoint& focus : foci)
+                focus = {rnd(-20, w + 20), rnd(-20, h + 20)};
+            if (trial < first || trial >= end)
+                continue;
             auto fb_a = Framebuffer::create(w, h), fb_b = Framebuffer::create(w, h);
             CHECK(fb_a && fb_b);
             if (!fb_a || !fb_b)
@@ -684,7 +700,7 @@ void test_ocean_skip() {
             for (const bool skip : {false, true}) {
                 RenderQuality q{1.5, true, 0, TerrainStyle::Map};
                 q.skip_ocean = skip;
-                q.focus = {rnd(-20, w + 20), rnd(-20, h + 20)};
+                q.focus = foci[skip];
                 auto& fb = skip ? *fb_b : *fb_a;
                 fb.clear(0x4321);
                 RefinementJob job(camera, *scene, kDefaultPalette, Layers{}, q, 1, &terrain);
@@ -702,7 +718,10 @@ void test_ocean_skip() {
         }
         CHECK(!expect_skips || skipped_slices * 5 > all_slices); // it really skips
     };
-    compare(*terrain, 600, true);
+    // In each block that renders, on its own: at least a fifth of the slices are skipped.
+    compare(*terrain, kRealTrials, part.real_first, part.real_end, part.real_first < part.real_end);
+    if (!part.coarse)
+        return;
     // Coarse grids with large, contrasting cells: clipped cells span a visible part of the limb.
     for (const auto& dims : {std::pair{24U, 12U}, std::pair{36U, 18U}, std::pair{60U, 30U}}) {
         auto coarse_bytes = sized_grid(dims.first, dims.second);
@@ -711,7 +730,7 @@ void test_ocean_skip() {
         auto coarse = coarse_grid ? TerrainScene::create(*coarse_grid) : std::nullopt;
         CHECK(coarse);
         if (coarse)
-            compare(*coarse, 300, false);
+            compare(*coarse, 300, 0, 300, false);
     }
     // Refining over an existing bitmap draws every cell, skip flag or not.
     {
@@ -750,16 +769,41 @@ void test_ocean_skip() {
         CHECK(slices[0] == slices[1] && slices[0] > 0);
     }
 }
-} // namespace
-int main() {
+void test_cases() {
     test_world_vectors();
     test_resolution_replacement();
     test_orders();
     test_pass_lists();
     test_scan_fallback();
-    test_ocean_skip();
     test_landclass_looks();
     test_terrain();
     test_appearance();
+}
+} // namespace
+// With no group argument everything runs. CTest instead runs the groups as separate tests:
+//   cases                   everything except the ocean-skip comparisons
+//   ocean-coarse            ocean-skip comparisons on coarse grids
+//   ocean-real BLOCK BLOCKS one block of the ocean-skip comparisons on the real data
+int main(int argc, char** argv) {
+    const char* group = argc > 2 ? argv[2] : "";
+    if (!*group) {
+        test_cases();
+        test_ocean_skip({0, kRealTrials, true});
+    } else if (argc == 3 && std::strcmp(group, "cases") == 0) {
+        test_cases();
+    } else if (argc == 3 && std::strcmp(group, "ocean-coarse") == 0) {
+        test_ocean_skip({0, 0, true});
+    } else if (argc == 5 && std::strcmp(group, "ocean-real") == 0) {
+        const int block = std::atoi(argv[3]), blocks = std::atoi(argv[4]);
+        if (blocks < 1 || block < 0 || block >= blocks || kRealTrials % blocks != 0) {
+            std::printf("bad ocean-real block %s of %s\n", argv[3], argv[4]);
+            return 2;
+        }
+        const int size = kRealTrials / blocks;
+        test_ocean_skip({block * size, (block + 1) * size, false});
+    } else {
+        std::printf("unknown test group %s\n", group);
+        return 2;
+    }
     return TEST_MAIN_RESULT();
 }

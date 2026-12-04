@@ -229,13 +229,29 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation terrain toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout font_roles hover_name steady_alloc)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout font_roles hover_name steady_alloc)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
     set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  # The terrain program's ocean-skip comparisons take most of its time, so CTest runs its groups
+  # separately (`ctest -R '^terrain'` runs them all; the program with no group runs them all too).
+  add_executable(test_terrain tests/test_terrain.cpp)
+  target_link_libraries(test_terrain PRIVATE globe_core)
+  target_compile_options(test_terrain PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME terrain COMMAND test_terrain ${CMAKE_SOURCE_DIR} cases)
+  add_test(NAME terrain_ocean_coarse COMMAND test_terrain ${CMAKE_SOURCE_DIR} ocean-coarse)
+  set(terrain_tests terrain terrain_ocean_coarse)
+  set(ocean_blocks 4)
+  math(EXPR last_ocean_block "${ocean_blocks} - 1")
+  foreach(block RANGE ${last_ocean_block})
+    add_test(NAME terrain_ocean_real_${block}
+             COMMAND test_terrain ${CMAKE_SOURCE_DIR} ocean-real ${block} ${ocean_blocks})
+    list(APPEND terrain_tests terrain_ocean_real_${block})
+  endforeach()
+  set_tests_properties(${terrain_tests} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_executable(test_version tests/test_version.cpp)
   target_include_directories(test_version PRIVATE include)
   target_compile_options(test_version PRIVATE -Wall -Wextra -Wpedantic)
@@ -262,14 +278,19 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME x11_help COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
              $<TARGET_FILE:poodle-earth-x11> --help)
     set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
-    find_program(XVFB_RUN xvfb-run)
-    if(XVFB_RUN)
+    # tests/xvfb_run.py gives every graphical test its own server, so they can run in parallel.
+    find_program(XVFB Xvfb)
+    find_program(XAUTH xauth)
+    if(XVFB AND XAUTH)
+      set(XVFB_COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/xvfb_run.py)
+      add_test(NAME xvfb_run COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_xvfb_run.py)
+      set_tests_properties(xvfb_run PROPERTIES TIMEOUT 90 LABELS display)
       add_executable(x11_acceptance_adapter tests/x11_acceptance_adapter.cpp)
       target_include_directories(x11_acceptance_adapter PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(x11_acceptance_adapter PRIVATE ${X11_LIBRARIES})
       add_test(NAME x11_acceptance
-        COMMAND ${XVFB_RUN} -a -e ${CMAKE_BINARY_DIR}/x11-acceptance-xvfb.log
-                -s "-screen 0 1000x700x24"
+        COMMAND ${XVFB_COMMAND} --log ${CMAKE_BINARY_DIR}/x11-acceptance-xvfb.log
+                --screen 1000x700x24 --
                 ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance.py
                 $<TARGET_FILE:poodle-earth-x11> $<TARGET_FILE:x11_acceptance_adapter>
                 ${CMAKE_BINARY_DIR}/x11-acceptance)
@@ -279,7 +300,7 @@ if(GLOBE_BUILD_TESTS)
       # resize, so the buffer-recreation path runs too.
       foreach(depth 24 16)
         add_test(NAME x11_smoke_${depth}
-                 COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x${depth}" $<TARGET_FILE:poodle-earth-x11>
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:poodle-earth-x11>
                          --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                          --exit-when-done --stats)
         set_tests_properties(x11_smoke_${depth} PROPERTIES PASS_REGULAR_EXPRESSION
@@ -288,7 +309,7 @@ if(GLOBE_BUILD_TESTS)
       endforeach()
       foreach(depth 24 16)
         add_test(NAME x11_pixels_${depth}
-                 COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x${depth}"
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
                          ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_pixels.py ${depth}
                          $<TARGET_FILE:poodle-earth-x11> --size 161x121
                          --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
@@ -306,7 +327,7 @@ if(GLOBE_BUILD_TESTS)
       target_compile_options(test_x11_approved_repaint PRIVATE -Wall -Wextra -Wpedantic)
       foreach(depth 24 16)
         add_test(NAME x11_approved_repaint_${depth}
-                 COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x${depth}" $<TARGET_FILE:test_x11_approved_repaint>)
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint>)
         set_tests_properties(x11_approved_repaint_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       # Failure injection is confined to this test executable, using linker wrapping.
@@ -323,29 +344,29 @@ if(GLOBE_BUILD_TESTS)
           globe_clock_posix ${X11_LIBRARIES})
         target_link_options(test_x11_resize PRIVATE "LINKER:--wrap=XCreateImage,--wrap=malloc")
         target_compile_options(test_x11_resize PRIVATE -Wall -Wextra -Wpedantic)
-        add_test(NAME x11_resize COMMAND ${XVFB_RUN} -a -s "-screen 0 1024x768x24"
+        add_test(NAME x11_resize COMMAND ${XVFB_COMMAND} --screen 1024x768x24 --
           $<TARGET_FILE:test_x11_resize>)
         set_tests_properties(x11_resize PROPERTIES TIMEOUT 30)
       endif()
       add_executable(test_x11_toolbar tests/test_x11_toolbar.cpp)
       target_include_directories(test_x11_toolbar PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(test_x11_toolbar PRIVATE globe_core ${X11_LIBRARIES})
-      add_test(NAME x11_toolbar COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_toolbar COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_toolbar> $<TARGET_FILE:poodle-earth-x11>)
       set_tests_properties(x11_toolbar PROPERTIES TIMEOUT 20)
-      add_test(NAME x11_repaint COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_repaint COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_toolbar> $<TARGET_FILE:poodle-earth-x11> repaint)
       set_tests_properties(x11_repaint PROPERTIES TIMEOUT 20)
       add_executable(test_x11_country_names tests/test_x11_country_names.cpp)
       target_include_directories(test_x11_country_names PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(test_x11_country_names PRIVATE globe_core ${X11_LIBRARIES})
-      add_test(NAME x11_country_names COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_country_names COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_country_names> $<TARGET_FILE:poodle-earth-x11>)
       set_tests_properties(x11_country_names PROPERTIES TIMEOUT 20)
       add_executable(test_x11_label_fonts tests/test_x11_label_fonts.cpp)
       target_include_directories(test_x11_label_fonts PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
       target_link_libraries(test_x11_label_fonts PRIVATE globe_core ${X11_LIBRARIES})
-      add_test(NAME x11_label_fonts COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_label_fonts COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_label_fonts> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_label_fonts PROPERTIES TIMEOUT 60)
       add_executable(test_x11_role_fonts tests/test_x11_role_fonts.cpp
@@ -353,12 +374,12 @@ if(GLOBE_BUILD_TESTS)
         src/platform/x11/role_fonts.cpp)
       target_include_directories(test_x11_role_fonts PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
       target_link_libraries(test_x11_role_fonts PRIVATE globe_core ${X11_LIBRARIES})
-      add_test(NAME x11_role_fonts COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24" $<TARGET_FILE:test_x11_role_fonts>)
+      add_test(NAME x11_role_fonts COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_role_fonts>)
       set_tests_properties(x11_role_fonts PROPERTIES TIMEOUT 60)
       add_executable(test_x11_hover_name tests/test_x11_hover_name.cpp)
       target_include_directories(test_x11_hover_name PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(test_x11_hover_name PRIVATE globe_core ${X11_LIBRARIES})
-      add_test(NAME x11_hover_name COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_hover_name COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_hover_name> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_hover_name PROPERTIES TIMEOUT 60)
       add_executable(test_x11_hover_state tests/test_x11_hover_state.cpp
@@ -370,27 +391,27 @@ if(GLOBE_BUILD_TESTS)
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
       target_compile_options(test_x11_hover_state PRIVATE -Wall -Wextra -Wpedantic)
-      add_test(NAME x11_hover_state COMMAND ${XVFB_RUN} -a -s "-screen 0 1024x768x24"
+      add_test(NAME x11_hover_state COMMAND ${XVFB_COMMAND} --screen 1024x768x24 --
         $<TARGET_FILE:test_x11_hover_state>)
       set_tests_properties(x11_hover_state PROPERTIES TIMEOUT 30)
       # A click and window exposes resend pixels; they never render or restart refinement.
       add_test(NAME x11_click
-               COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_click.py
                        $<TARGET_FILE:poodle-earth-x11>
                        --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/click_expose.txt
                        --exit-when-done --verify-pixels --stats)
       set_tests_properties(x11_click PROPERTIES TIMEOUT 60)
-      add_test(NAME x11_zoom COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_zoom COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
         ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_zoom.py $<TARGET_FILE:poodle-earth-x11>
         ${CMAKE_SOURCE_DIR}/tests/data)
       set_tests_properties(x11_zoom PROPERTIES TIMEOUT 120)
-      add_test(NAME x11_progressive COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+      add_test(NAME x11_progressive COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
         ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>)
       set_tests_properties(x11_progressive PROPERTIES TIMEOUT 120)
       # Nothing may be drawn while the window sits idle.
       add_test(NAME x11_idle
-               COMMAND ${XVFB_RUN} -a -s "-screen 0 800x600x24"
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_wakes.py
                        $<TARGET_FILE:poodle-earth-x11>
                        --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
@@ -403,6 +424,26 @@ if(GLOBE_BUILD_TESTS)
              $<TARGET_FILE:globe-bench> --refine --repeat 2 ${CMAKE_SOURCE_DIR}/tests/data/bench_drag.txt)
     add_test(NAME bench_smoke COMMAND globe-bench --repeat 1 --size 320x240
              ${CMAKE_SOURCE_DIR}/tests/data/bench_drag.txt)
+  endif()
+
+  # Tests whose result depends on elapsed wall-clock time (fixed waits, dwell timing, process
+  # start-up deadlines, turn-time or idle-CPU bounds). CTest runs them with nothing else.
+  set(wallclock_tests x11_acceptance_harness)
+  if(XVFB_COMMAND)
+    list(APPEND wallclock_tests x11_toolbar x11_repaint x11_country_names x11_hover_name x11_idle
+         x11_progressive)
+  endif()
+  if(TEST x11_acceptance_harness)
+    set_tests_properties(${wallclock_tests} PROPERTIES RUN_SERIAL TRUE LABELS wallclock)
+  endif()
+  # `ctest -L display` selects the tests that start an X server.
+  if(XVFB_COMMAND)
+    get_property(all_tests DIRECTORY PROPERTY TESTS)
+    foreach(name ${all_tests})
+      if(name MATCHES "^x11_" AND NOT name MATCHES "^x11_(version|help|acceptance_harness)$")
+        set_property(TEST ${name} APPEND PROPERTY LABELS display)
+      endif()
+    endforeach()
   endif()
 endif()
 

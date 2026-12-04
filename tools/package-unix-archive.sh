@@ -87,8 +87,8 @@ cmp "$chk/prefix/bin/poodle-earth" "$work/build/poodle-earth"
 commit_date=$(TZ=UTC git show -s --date=format-local:%Y-%m-%d --format=%cd "$revision")
 [ "$("$chk/prefix/bin/poodle-earth" --version)" = "poodle-earth $version (build $revision, $commit_date UTC)" ]
 cmp "$chk/prefix/share/doc/poodle-earth/LICENSE" LICENSE
-if [ "${GLOBE_SMOKE:-1}" = 1 ] && command -v xvfb-run >/dev/null 2>&1; then
-  xvfb-run -a -s "-screen 0 800x600x24" "$chk/prefix/bin/poodle-earth" --size 160x120 \
+if [ "${GLOBE_SMOKE:-1}" = 1 ] && command -v Xvfb >/dev/null 2>&1 && command -v xauth >/dev/null 2>&1; then
+  python3 tests/xvfb_run.py --screen 800x600x24 -- "$chk/prefix/bin/poodle-earth" --size 160x120 \
     --script tests/data/trace1.txt --exit-when-done --verify-pixels --stats > "$chk/stats.json"
   python3 - "$chk/stats.json" <<'PY_STATS'
 import json
