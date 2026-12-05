@@ -24,6 +24,8 @@ Built for older computers first, Poodle Earth has a portable C++20 core and nati
 
 The current published release is **v0.1.4**. Its [release page](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) contains downloads, source archives and checksums.
 
+**A Testable Earth** adds hover names for unlabeled city dots, clearer information-card typography and more resilient resizing to the Unix/X11 edition. Independent graphical checks now exercise the Linux application alongside the existing C++ tests and trace replay. [Read what's new](docs/release-notes-0.1.4.md).
+
 | Platform | Download and installation |
 | --- | --- |
 | **Classic Mac OS, PowerPC** | StuffIt archive or hybrid CD image. Expand the `.sit` with StuffIt Expander, or mount the ISO and copy the application and accompanying files with Finder. The owner reports that v0.1.4 looks good on Mac OS 9. |
@@ -62,7 +64,7 @@ The shared core follows an Elm-inspired **Model / Msg / update / Effects** loop.
 | **Clang static analyzer** | Explores possible execution paths in host sources, beyond the paths tests execute. Separate diagnostic trial. | [Analysis logs](https://github.com/jackwillis/poodle-earth/actions/workflows/analysis.yml) |
 | **CodeQL** | Searches the compiled C++ host application for security-relevant patterns. Separate diagnostic. | [Code scanning](https://github.com/jackwillis/poodle-earth/security/code-scanning) · [Workflow](https://github.com/jackwillis/poodle-earth/actions/workflows/codeql.yml) |
 | **Bounded fuzzing** | Mutates trace-parser input under ASan/UBSan, checking crashes and stable canonical formatting for 30 seconds per run. | Analysis logs, corpus and failure artifacts |
-| **Line and branch coverage** | Measures exercised code in `src/core`, `src/data` and `src/render` using GCC/gcov. No percentage threshold. | [Annotated report and tested revision](https://jackwillis.github.io/poodle-earth/coverage/) |
+| **Line and branch coverage** | Measures exercised code in `src/core`, `src/data` and `src/render` using GCC/gcov. No percentage threshold. | [Browse coverage by file](https://jackwillis.github.io/poodle-earth/coverage/report/index.html) · [Tested revision and scope](https://jackwillis.github.io/poodle-earth/coverage/) |
 | **Cross-builds and packaging** | Check target compilation and package construction, including Retro68. | [All workflows](https://github.com/jackwillis/poodle-earth/actions) |
 
 The coverage badges describe the latest available successful **main** report, which may lag the current commit. Analysis and fuzzing are diagnostics, not additional release gates. Their introduction and initial run status are tracked in [#325](https://github.com/jackwillis/poodle-earth/issues/325); a missing result is not a pass. [Run the checks locally](docs/testing-and-analysis.md).
@@ -79,6 +81,7 @@ See the [complete credits and license notices](data/DATA-CREDITS.txt), [source p
 
 ## Where next?
 
+- **v0.1.5 — One Disc, Many Systems:** planning a shared hybrid disc for the Classic Mac, Linux and NetBSD packages, with platform-specific acceptance. [Follow the release planning](https://github.com/jackwillis/poodle-earth/milestone/10).
 - **v0.2 — The Atlas on the Map:** clearer labels, discovery and geographic navigation.
 - **Later:** richer offline geography, regional editions and additional platforms where practical and tested.
 
