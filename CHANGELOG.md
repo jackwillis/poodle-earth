@@ -5,6 +5,8 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+## 0.1.4 — 2026-12-05
+
 - A real Linux/X11 window is now checked in CI: the border command must change
   independently sampled map features, with captured evidence and deliberate
   regression controls. Existing C++ tests and low-level trace replay remain.
@@ -18,6 +20,9 @@ remain under **Unreleased** until the release is published.
 
 - X11 keeps the current globe and rendering work usable when resize buffer
   allocation fails, and accepts a later resize when memory is available.
+
+[Release v0.1.4](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) ·
+[Release notes](docs/release-notes-0.1.4.md)
 
 ## 0.1.2 — 2026-11-21
 
