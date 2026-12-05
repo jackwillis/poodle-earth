@@ -1,48 +1,36 @@
 # Poodle Earth v0.1.4 — A Testable Earth
 
-**Unpublished candidate.** Integration and exact revision, artifact checksums,
-verification and owner acceptance are tracked in [#232](https://github.com/jackwillis/poodle-earth/issues/232).
-The latest published release remains [v0.1.3](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.3).
+Published December 5, 2026. Download the files and `SHA256SUMS` from the [GitHub release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4).
 
-## Changes
+Built from commit `563d5d8a87536bce95e69cbbb8490a4cc26d2809`. Verification records are in [#232](https://github.com/jackwillis/poodle-earth/issues/232).
 
-Poodle Earth now checks a real Linux/X11 application window in CI to verify that
-a keyboard command changes the displayed map correctly. The external scenario
-samples visible borders against an independent oracle and retains captures,
-expected/observed results and logs. Deliberately disabling the border command or
-uploading a blank globe must fail the scenario. Existing portable C++ tests and
-low-level message trace replay remain separate regression foundations.
+## What's new
 
-The supporting X11 changes preserve the current globe when resize allocation
-fails, apply font roles to controls and cards, and show hover names for city dots
-whose labels are not drawn. Selection now lives in the application model and
-trace replay. Refinement distinguishes completion from abort, and country
-highlights retain reusable scratch storage. Blank trace views are rejected safely.
-GCC host coverage is optional instrumentation; its automatic CI diagnostic is
-non-blocking and has no percentage threshold.
+- CI now opens a real Linux/X11 application window and checks that the border keyboard command changes the displayed map correctly. The check samples the window against an independently specified expectation and keeps captures and logs. It fails if the border command is disabled or a blank globe is uploaded. The portable C++ tests and message trace replay remain.
+- X11: a failed buffer allocation during resize keeps the current globe usable, and a later resize can succeed.
+- X11: information cards and controls use the shared font roles, and city dots without a drawn label show a hover name.
+- Selection is recorded in the application model and replayed. An aborted refinement cannot publish a completed frame. Country highlights reuse scratch storage. Empty trace views are rejected before copying.
+- For development: tests run in parallel with private X servers, and CI adds diagnostic coverage and analysis reports.
 
-## Qualification and limits
+## Downloads
 
-Linux/Xvfb checks delivered native events through application presentation. They
-do not qualify physical keyboard routing, focus, a window manager or Classic Mac
-presentation. X11 hover names and role-font chrome are X11 features; this patch
-makes no cross-frontend parity claim.
+| Platform | File | Installation |
+| --- | --- | --- |
+| PowerPC Classic Mac OS | `PoodleEarth-0.1.4-563d5d8.sit` or `-hfs.iso` | Expand with StuffIt Expander, or mount the CD image and copy the files with Finder. |
+| Linux x86-64 | `poodle-earth-0.1.4-563d5d8-linux-x86_64.tar.gz` | Extract and follow `INSTALL.txt`. Requires X11 and glibc 2.34 or newer. |
+| NetBSD 11.1 amd64 | `poodle-earth-0.1.4-NetBSD-11.1-amd64-linux-assembled.tgz` | `pkg_add`, then run `poodle-earth` under X11. |
+| NetBSD 11.1 macppc | `poodle-earth-0.1.4-NetBSD-11.1-macppc-linux-assembled.tgz` | `pkg_add`, then run `poodle-earth` under X11. |
 
-Classic compilation and packaging, emulator/guest execution and genuine hardware
-acceptance are distinct. Current candidate results and remaining checks belong
-in #232 and the [release checklist](release-checklist.md); historical acceptance of
-v0.1.3 does not qualify this candidate. A same-generation refinement abort was
-exercised by injection in host tests. No natural production trigger for that
-specific abort is known.
+`SHA256SUMS` covers the other eight files. `RELEASE.json` describes the Classic files.
 
-The navigation experiment in #312 remains disposable research. No navigation UI,
-history, identity/data migration, PoodleScripts or tours are added. Shipping traces
-retain the six-token and 200-byte limits.
+There are two source archives. `PoodleEarth-0.1.4-563d5d8-source.tar.gz` goes with the Classic downloads (on the CD: `Source.tar.gz` in Finder, `SOURCE.TGZ` in the ISO view). `poodle-earth-0.1.4-563d5d8-source.tar.gz` goes with the Linux archive. They hold the same files under different top-level directory names.
 
-## Artifacts and source
+## Verification and limits
 
-Use the candidate record in #232 to identify each exact archive, corresponding
-source revision and SHA-256. Classic StuffIt and hybrid-CD installation follow the
-bundled ReadMe. Linux and NetBSD packages require their own candidate qualification;
-previous-release downloads are not candidate artifacts. No tag, publication or
-new platform-support claim follows from this preparation.
+- **Classic Mac OS:** the owner reports that this candidate looks good on OS 9. The report does not give the machine or OS 9 point version, separate results for the CD route, or item-by-item checklist results.
+- **Linux x86-64:** the downloaded binary passed the graphical acceptance check and trace smoke test under Xvfb. This covers delivered X events through to application presentation, not physical keyboard routing, focus, a window manager or a physical desktop.
+- **NetBSD 11.1 amd64:** a CI guest installed, tested and removed the package. The workflow could not verify the guest disk image hash.
+- **NetBSD 11.1 macppc:** cross-built and inspected only. This package has not been installed or run.
+- X11 hover names and font roles are X11 features; this release does not claim feature parity between platforms.
+- The Classic application has no `vers` resource, so Finder's Get Info does not show the version. The About box does.
+- Known bugs stay tracked in [issues](https://github.com/jackwillis/poodle-earth/issues), including [#274](https://github.com/jackwillis/poodle-earth/issues/274) (malformed trace fixtures) and [#277](https://github.com/jackwillis/poodle-earth/issues/277) (smoke tests and application exit status).

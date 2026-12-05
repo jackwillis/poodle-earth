@@ -4,7 +4,7 @@
 
 Turn the Earth, explore countries and cities, and switch between a biome-colored map and shaded relief. Poodle Earth draws its globe in software and keeps its compact atlas on your computer. No account, network connection or GPU is required to explore it.
 
-[**Download v0.1.3**](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.3) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
+[**Download v0.1.4**](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
 
 ![Poodle Earth showing the Map look and information sidebar on a Classic Mac desktop](site/images/os9-hero-map.png)
 
@@ -22,15 +22,15 @@ Built for older computers first, Poodle Earth has a portable C++20 core and nati
 
 ## Download and run
 
-The current published release is **v0.1.3**. Its [release page](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.3) contains downloads, source archives and checksums.
+The current published release is **v0.1.4**. Its [release page](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) contains downloads, source archives and checksums.
 
 | Platform | Download and installation |
 | --- | --- |
-| **Classic Mac OS, PowerPC** | StuffIt archive or hybrid CD image. Expand the `.sit` with StuffIt Expander, or mount the ISO and copy the application and accompanying files with Finder. Tested on a Power Mac G4 running Mac OS 9. |
+| **Classic Mac OS, PowerPC** | StuffIt archive or hybrid CD image. Expand the `.sit` with StuffIt Expander, or mount the ISO and copy the application and accompanying files with Finder. The owner reports that v0.1.4 looks good on Mac OS 9. |
 | **Linux x86-64, X11** | Portable archive; requires glibc 2.34 or newer. Follow the included `INSTALL.txt`. |
-| **NetBSD 11.1, X11** | Separate amd64 and macppc packages; install the matching `.tgz` with `pkg_add`. |
+| **NetBSD 11.1, X11** | Separate amd64 and macppc packages; install the matching `.tgz` with `pkg_add`. The v0.1.4 macppc package has not been installed or run. |
 
-Classic copies need to preserve resource forks and Finder information. The application has a **24 MB preferred / 12 MB minimum** memory setting and is PowerPC-only. Earlier development builds were smoke-tested in emulation back to System 7.1.2; that does not certify the current release on every earlier system. See the [user guide](docs/user-guide.md) and [v0.1.3 release notes](docs/release-notes-0.1.3.md).
+Classic copies need to preserve resource forks and Finder information. The application has a **24 MB preferred / 12 MB minimum** memory setting and is PowerPC-only. Earlier development builds were smoke-tested in emulation back to System 7.1.2; that does not certify the current release on every earlier system. See the [user guide](docs/user-guide.md) and [v0.1.4 release notes](docs/release-notes-0.1.4.md).
 
 ## Build and contribute
 
@@ -79,7 +79,6 @@ See the [complete credits and license notices](data/DATA-CREDITS.txt), [source p
 
 ## Where next?
 
-- **v0.1.4 — A Testable Earth:** graphical acceptance testing for the Linux/X11 application.
 - **v0.2 — The Atlas on the Map:** clearer labels, discovery and geographic navigation.
 - **Later:** richer offline geography, regional editions and additional platforms where practical and tested.
 
