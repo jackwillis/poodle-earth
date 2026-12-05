@@ -17,12 +17,22 @@ remain under **Unreleased** until the release is published.
   storage. Empty trace views are rejected before copying.
 - Optional GCC host line/branch coverage reports support investigation without
   adding a percentage threshold or release gate.
-
 - X11 keeps the current globe and rendering work usable when resize buffer
   allocation fails, and accepts a later resize when memory is available.
 
 [Release v0.1.4](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) ·
 [Release notes](docs/release-notes-0.1.4.md)
+
+## 0.1.3 — 2026-11-27
+
+- City names appear on the settled globe, with more names at closer zoom. Country
+  labels move to avoid city dots.
+- Added Linux x86-64 and NetBSD 11.1 amd64 and macppc X11 downloads.
+- The Classic hybrid CD carries the same source archive in its HFS and ISO 9660
+  views.
+
+[Release v0.1.3](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.3) ·
+[Release notes](docs/release-notes-0.1.3.md)
 
 ## 0.1.2 — 2026-11-21
 
