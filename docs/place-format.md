@@ -13,14 +13,14 @@ Coordinates are within +/-180 / +/-90 degrees. Names partition the text table co
 each is 1..95 printable ASCII bytes, without a terminator. Labels are transliterated for classic
 fonts. Decoder validation is bounded, zero-copy and allocation-free.
 
-The bundled pack is v2 and contains 304 world cities (9,641 bytes; tiers 0 to 3 hold 27, 43, 43 and 191; the cap is 4,096 places). Selection rule:
+The bundled pack is v2 and contains 304 world cities (9,636 bytes; tiers 0 to 3 hold 27, 43, 44 and 190; the cap is 4,096 places). Selection rule:
 Wikidata instances of city or big city with coordinates, an English label and a largest population
 statement of at least 1,000,000, at most 30 per country (by population, ties by lower Q number) so that
 China's 252 qualifying prefecture-level cities do not supply half the pack. Population itself is not stored
 in the pack, only its tier, and neither is a ranking: definitions differ between city proper, prefecture and urban area.
 The retained response (`data/wikidata-cities-large-20261102.json`) and exact query
 (`tools/places-builder/cities-large.sparql`) are pinned; the builder checks the response hash, skips
-the inspected Q3139 (Alpes-Maritimes, a department) and transliterates labels to ASCII, failing on any
+the inspected Q3139 (Alpes-Maritimes, a department) and Q56037 (East Berlin, dissolved 1990), merges the reviewed additions in the retained include response (`data/wikidata-cities-include-20261206.json`, query `tools/places-builder/cities-include.sparql`: Q64 Berlin) under the same floor and cap, and transliterates labels to ASCII, failing on any
 character it cannot map. The earlier 19-city starter is kept as a test fixture
 (`tests/data/cities-starter19.gplc`). Multiple coordinates for one Q number are resolved
 deterministically by tuple order. See data/SOURCES.md for license, retrieval and hashes.
