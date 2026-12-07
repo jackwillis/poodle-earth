@@ -31,6 +31,11 @@ def ascii_name(name):
     return kept.encode('ascii').strip()
 # The inspected response included this French department; it is not a city.
 EXCLUDED={3139}
+# Reviewed display names: Q number -> (English label in the pinned response, name shown). Only the
+# shown text changes; the item, coordinates, population and tier stay those of the same record.
+# Q116170766 is the city of Madrid ("capital and largest city of Spain", located in the municipality
+# Q2807); its English label carries a disambiguating "city".
+DISPLAY_NAMES={116170766:('Madrid city','Madrid')}
 def encode(records,version=1):
     """Version 2 records are (qid, name, lon, lat, tier); version 1 records have no tier."""
     if version not in (1,2):raise ValueError('version')
@@ -79,6 +84,9 @@ def select_large(bindings):
     taken={};chosen=[]
     for negative,qid,name,lon,lat,country in sorted(rows.values()):
         if -negative<MIN_POPULATION or taken.get(country,0)>=PER_COUNTRY:continue
+        if qid in DISPLAY_NAMES:
+            if name!=DISPLAY_NAMES[qid][0]:raise ValueError('display name source label %r'%name)
+            name=DISPLAY_NAMES[qid][1]
         taken[country]=taken.get(country,0)+1;chosen.append((qid,name,lon,lat,tier_of(-negative)))
     return chosen
 if __name__=='__main__':
