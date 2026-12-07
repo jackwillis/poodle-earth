@@ -6,12 +6,17 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import struct
 import unicodedata
 import zlib
 SOURCE_SHA='cbd362a13849bbd00b78d43c29937a383e79796524f87d754f2b8e179cc3c9da'
 LARGE_SHA='88958f1d3f969c3d2423f299e2c460b397ff1af7dd3c61273d0a3098d569b98f'
+# Reviewed additions (query: cities-include.sparql), retained next to the large snapshot and merged
+# into it before selection; they pass the same population floor and per-country cap.
+INCLUDE_NAME='wikidata-cities-include-20261206.json'
+INCLUDE_SHA='b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663'
 # Selection rule for the large snapshot (query: cities-large.sparql, population >= 1,000,000 there).
 MIN_POPULATION=1000000
 PER_COUNTRY=30
@@ -29,8 +34,10 @@ def ascii_name(name):
     kept=''.join(c for c in folded if unicodedata.category(c)[0]!='M')
     if not kept.isascii():raise ValueError('untransliterated character in %r'%name)
     return kept.encode('ascii').strip()
-# The inspected response included this French department; it is not a city.
-EXCLUDED={3139}
+# Q3139: the inspected starter response included this French department; it is not a city.
+# Q56037: East Berlin, dissolved in 1990, with a 1989 population; Q64 Berlin from the include
+# response replaces it (a different entity, not a relabelling).
+EXCLUDED={3139,56037}
 def encode(records,version=1):
     """Version 2 records are (qid, name, lon, lat, tier); version 1 records have no tier."""
     if version not in (1,2):raise ValueError('version')
@@ -61,10 +68,15 @@ def source(path):
         if qid not in records or record<records[qid]:records[qid]=record
     return list(records.values())
 def large_source(path):
-    """Cities with population >= MIN_POPULATION, at most PER_COUNTRY per country by population."""
+    """Cities with population >= MIN_POPULATION, at most PER_COUNTRY per country by population, from
+    the large snapshot plus the reviewed include response retained beside it."""
     raw=open(path,'rb').read()
     if hashlib.sha256(raw).hexdigest()!=LARGE_SHA:raise ValueError('source hash')
-    return select_large(json.loads(raw)['results']['bindings'])
+    extra=open(os.path.join(os.path.dirname(path),INCLUDE_NAME),'rb').read()
+    if hashlib.sha256(extra).hexdigest()!=INCLUDE_SHA:raise ValueError('include hash')
+    bindings=json.loads(raw)['results']['bindings'];added=json.loads(extra)['results']['bindings']
+    if {b['item']['value'] for b in bindings}&{b['item']['value'] for b in added}:raise ValueError('include repeats a large item')
+    return select_large(bindings+added)
 def select_large(bindings):
     rows={}
     for row in bindings:

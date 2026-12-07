@@ -15,10 +15,37 @@ assert m.encode(records)==(ROOT/'tests/data/cities-starter19.gplc').read_bytes()
 large=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert 300<=len(large)<=500 and len(large)<=4096, len(large)
 assert m.encode(large,2)==(ROOT/'data/cities.gplc').read_bytes()
-assert [sum(r[4]==t for r in large) for t in range(4)]==[27,43,43,191]
+assert [sum(r[4]==t for r in large) for t in range(4)]==[27,43,44,190]
 assert len({r[0] for r in large})==len(large)
 names={r[1] for r in large}
 assert {'Shanghai','London','Cairo','Sao Paulo'} & {m.ascii_name(n).decode() for n in names}
+# Berlin (Q64) comes from the pinned include response and replaces East Berlin (Q56037), which the
+# large response returns; the rest of the selection is what the large response alone gives.
+import json
+lr=json.loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
+inc=json.loads((ROOT/'data'/m.INCLUDE_NAME).read_bytes())['results']['bindings']
+assert [b['item']['value'].rsplit('/',1)[1] for b in inc]==['Q64']
+assert any(b['item']['value'].endswith('/Q56037') for b in lr) and 56037 in m.EXCLUDED
+assert [r[1:] for r in large if r[0]==64]==[('Berlin',13.383333333,52.516666666,2)]
+assert not [r for r in large if r[0]==56037]
+assert [r for r in large if r[0]!=64]==m.select_large(lr)
+import hashlib,shutil,tempfile
+with tempfile.TemporaryDirectory() as d:
+    shutil.copy(ROOT/'data/wikidata-cities-large-20261102.json',d)
+    target=Path(d)/'wikidata-cities-large-20261102.json'
+    # A changed include response fails its hash.
+    (Path(d)/m.INCLUDE_NAME).write_bytes((ROOT/'data'/m.INCLUDE_NAME).read_bytes()+b' ')
+    try:m.large_source(target)
+    except ValueError as e:assert 'include hash' in str(e)
+    else:raise AssertionError('changed include response accepted')
+    # An include response that repeats an item of the large response is refused, even when pinned.
+    repeat=json.dumps({'results':{'bindings':lr[:1]}}).encode()
+    (Path(d)/m.INCLUDE_NAME).write_bytes(repeat)
+    pinned=m.INCLUDE_SHA;m.INCLUDE_SHA=hashlib.sha256(repeat).hexdigest()
+    try:m.large_source(target)
+    except ValueError as e:assert 'repeats' in str(e)
+    else:raise AssertionError('repeated item accepted')
+    finally:m.INCLUDE_SHA=pinned
 # No country contributes more than the cap: China would otherwise supply about half the pack.
 raw=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
 china=[b for b in raw if b['country']['value'].endswith('/Q148') and float(b['pop']['value'])>=m.MIN_POPULATION]

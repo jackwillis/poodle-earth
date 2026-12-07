@@ -5,6 +5,8 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- Berlin replaces the historical East Berlin record in the city pack.
+
 ## 0.1.4 — 2026-12-05
 
 - A real Linux/X11 window is now checked in CI: the border command must change
