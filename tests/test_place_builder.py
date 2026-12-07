@@ -19,6 +19,21 @@ assert [sum(r[4]==t for r in large) for t in range(4)]==[27,43,43,191]
 assert len({r[0] for r in large})==len(large)
 names={r[1] for r in large}
 assert {'Shanghai','London','Cairo','Sao Paulo'} & {m.ascii_name(n).decode() for n in names}
+# A display-name override changes the shown text of its own record and nothing else.
+bindings=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
+label={int(b['item']['value'].rsplit('/Q',1)[1]):b['itemLabel']['value'] for b in bindings}
+assert m.DISPLAY_NAMES=={116170766:('Madrid city','Madrid')}
+assert all(label[q]==source for q,(source,_) in m.DISPLAY_NAMES.items())
+overrides=m.DISPLAY_NAMES;m.DISPLAY_NAMES={}
+plain=m.select_large(bindings);m.DISPLAY_NAMES=overrides
+assert [r for r in large if r[0] not in overrides]==[r for r in plain if r[0] not in overrides]
+assert [r[1:] for r in large if r[0]==116170766]==[('Madrid',-3.68760088,40.40841191,2)]
+assert [r[1:] for r in plain if r[0]==116170766]==[('Madrid city',-3.68760088,40.40841191,2)]
+m.DISPLAY_NAMES={116170766:('Madrid',' Madrid')}
+try:m.select_large(bindings)
+except ValueError:pass
+else:raise AssertionError('override applied to a record whose source label differs')
+m.DISPLAY_NAMES=overrides
 # No country contributes more than the cap: China would otherwise supply about half the pack.
 raw=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
 china=[b for b in raw if b['country']['value'].endswith('/Q148') and float(b['pop']['value'])>=m.MIN_POPULATION]
