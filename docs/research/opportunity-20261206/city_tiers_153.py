@@ -100,23 +100,46 @@ for label, value in [('latest dated best-rank', best_latest),
     moves = collections.Counter((shipped[q], tier(value(q))) for q in shipped if value(q))
     print('%s: %d tiers change; transitions %s' % (label, sum(v for (a, b), v in moves.items() if a != b), sorted(moves.items())))
 
+# The exact algorithm in city-tiers-interim-153.md section 2.
+def country_key(q):
+    """The per-country cap's key: the snapshot's country, or the item itself when it has none."""
+    row = next(r for r in snap if qid_of(r) == q)
+    return row['country']['value'] if 'country' in row else row['item']['value']
+key = {q: country_key(q) for q in shipped}
 rank = {}
-for c in set(country[q] for q in shipped):
-    for i, q in enumerate(sorted((q for q in shipped if country[q] == c), key=lambda q: (-snap_pop[q], q))):
-        rank[q] = i + 1
-caps = {'A: tier 0 needs country rank <= 2': lambda k: 0 if k <= 2 else 1,
-        'B: rank <= 2 tier 0, <= 6 tier 1': lambda k: 0 if k <= 2 else 1 if k <= 6 else 2,
-        'C: rank <= 2 tier 0, <= 6 tier 1, <= 12 tier 2': lambda k: 0 if k <= 2 else 1 if k <= 6 else 2 if k <= 12 else 3}
+for c in set(key.values()):
+    for i, q in enumerate(sorted((q for q in shipped if key[q] == c), key=lambda q: (-snap_pop[q], q))):
+        rank[q] = i + 1                                # ties: lower Q number ranks first, as in the cap
+def rank_floor(k, bounds):                             # bounds (2, 6, 12): rank 1-2 -> 0, 3-6 -> 1, ...
+    return next((t for t, b in enumerate(bounds) if k <= b), len(bounds))
+def capped(q, bounds=(2, 6, 12)):
+    return max(shipped[q], rank_floor(rank[q], bounds))   # a floor: a city is never named earlier
+def promoted(q, bounds=(2, 6)):
+    return 0 if rank[q] == 1 and snap_pop[q] >= 5e6 else capped(q, bounds)
+variants = {'A: floor for tier 0 only (2,)': lambda q: capped(q, (2,)),
+            'B: demotion-only cap, floors (2, 6) [recommended]': lambda q: capped(q, (2, 6)),
+            'B+P: B plus promotion of each country\'s largest city >= 5M': promoted,
+            'C: floors (2, 6, 12)': capped}
 print()
-for label, cap in caps.items():
-    t = {q: max(shipped[q], cap(rank[q])) for q in shipped}
+for label, rule in variants.items():
+    t = {q: rule(q) for q in shipped}
     changed = [q for q in t if t[q] != shipped[q]]
     print('%s | tiers %s | changed %d %s | China per tier %s | tier 0: %s' % (
         label, [sum(v == k for v in t.values()) for k in range(4)], len(changed),
         dict(collections.Counter(country[q] for q in changed)),
         [sum(1 for q in t if t[q] == k and country[q] == 'Q148') for k in range(4)],
         ', '.join(sorted(name[q] for q in t if t[q] == 0))))
-    if label.startswith('C'):
-        promo = [q for q in t if t[q] != 0 and rank[q] == 1 and snap_pop[q] >= 5e6]
-        print('optional: each country\'s largest city >= 5M promoted to tier 0 under C: %d: %s' % (
-            len(promo), ', '.join(sorted(name[q] for q in promo))))
+
+def area_km2(q):
+    for s in sorted(E['Q%d' % q]['claims'].get('P2046', []), key=lambda s: s['rank'] != 'preferred'):
+        v = s['mainsnak'].get('datavalue', {}).get('value')
+        if v and v['unit'].endswith('/Q712226'):
+            return float(v['amount'])
+print('\nexamples: name | Q | country rank | snapshot population | area km2 | people per km2 | tier now | B (2,6) | B+P | C (2,6,12)')
+for n in ['Shanghai', 'Beijing', 'Chengdu', 'Shenzhen', 'Tianjin', "Xi'an", 'Hangzhou', 'Baoding', 'Qingdao',
+          'Harbin', 'Wenzhou', 'Quanzhou', 'Tokyo', 'Lagos', 'Istanbul', 'Seoul', 'New York City', 'London',
+          'Mexico City', 'Bogot\u00e1', 'Sydney', 'Melbourne', 'Kabul']:
+    q = next(q for q in shipped if name[q] == n)
+    a = area_km2(q)
+    print(' | '.join([n, 'Q%d' % q, str(rank[q]), '%.0f' % snap_pop[q], '%.0f' % a if a else '-',
+                      '%.0f' % (snap_pop[q] / a) if a else '-', str(shipped[q]), str(capped(q, (2, 6))), str(promoted(q, (2, 6))), str(capped(q))]))

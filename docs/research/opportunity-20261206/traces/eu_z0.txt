@@ -1,0 +1,5 @@
+expose
+key 100 left
+key 500 down
+key 900 down
+key 1300 down
