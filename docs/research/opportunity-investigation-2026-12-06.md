@@ -66,7 +66,7 @@ Units:
 
 **Census of the 304 shipped cities (measured).**
 - About 22 cities above 1M that a reader would expect are missing.
-- Two duplicate pairs: Tokyo (Q1490 at tier 0 and Q7473516 at tier 1) and Cali (Q51103 and Q23696223, 0.1–0.3 km apart).
+- Two duplicate pairs: Tokyo (Q1490 at tier 0 and Q7473516 at tier 1) and Cali (Q51103 and Q23696223). *Corrected later on 2026-12-06:* the pairs are about 7.5 km (Tokyo) and 0.4 km (Cali) apart, and each second item is a separate Wikidata item nested inside the first (P131), not the same item; see #334.
 - One historical entity: "East Berlin" (Q56037, country Q16957, the German Democratic Republic).
 - Odd source labels: "Madrid city" (Q116170766), "Shobra Elkhema" and others.
 
@@ -74,7 +74,7 @@ Units:
 - Tier 0 is a population of 10,000,000 or more (`TIER_FLOORS`, `build_places.py:20`). The query takes `MAX(P1082)` across mixed population definitions.
 - 17 of the 27 tier-0 cities are in China. Baoding (11.5M, a prefecture figure), Shijiazhuang and Dongguan are among them.
 - New York City (8.8M), London (8.8M), Cairo (9.8M), Mexico City (9.2M) and Seoul (9.7M) are all tier 1.
-- The reviewer read in `tests/test_x11_hover_name.cpp:146` that the initial camera shows only tier 0. Coordinator verification stopped at the test assertion and does not cover a screenshot.
+- The reviewer read in `tests/test_x11_hover_name.cpp:146` that the initial camera shows only tier 0. Coordinator verification stopped at the test assertion and does not cover a screenshot. *Corrected later on 2026-12-06:* a screenshot shows the home view (20°N 0°E) names only São Paulo, Moscow and Istanbul; the Chinese tier-0 cities are on the far side. The tier distribution appears when the globe is turned or zoomed, not in the initial view; see [the #153 proposal](city-tiers-interim-153.md) §1.
 - This population rule belongs to #153 (P1, v0.4, "Calibrate population rules").
 
 **Owner constraints (read).** #91, #151, #152, #153 and #53 each carry a scope guard: no production pack change and no silent source-QID fixups until a separately authorized slice. A change to the pack therefore needs an explicit owner decision, even for exclusions.
@@ -180,7 +180,7 @@ Headroom is 561,974 bytes (47%). Growth has been about 9 KB per release.
 - F1a stays first under any reasonable inputs because its effort is near zero. Its impact is small, so being first does not make it urgent.
 - F2 falls to the bottom unless the owner exempts geometry-derived relations from row review. Even then it belongs inside #137.
 - F3 rises only if a planned feature would embed more than about 400 KB, or if the owner rules the floppy edition will never return.
-- The tier-0 finding has the largest plausible user-visible impact, because it shapes the first view of the globe. Its effort is unknown and it sits inside #153's scope, so it cannot be ranked against slices that are already sized.
+- The tier-0 finding has the largest plausible user-visible impact, because it shapes the whole-globe and regional views of Asia (*corrected:* not the initial view, which faces the Atlantic). Its effort is unknown and it sits inside #153's scope, so it cannot be ranked against slices that are already sized.
 
 ## 6. Verdicts
 
@@ -226,3 +226,9 @@ gh release download v0.1.4 -p '*.sit' -D <dir> && unar -forks visible <dir>/*.si
 - Any change to the production builder or pack in the repository.
 - A downloaded public border reference for F2. The reference used was reviewer knowledge.
 - A Retro68 build for F3. Payloads were measured from published artifacts.
+
+## 9. Outcome after owner review (2026-12-06)
+
+- **Duplicates:** the owner authorized the two-item exclusion separately from population and identity questions. Tracked as #334, implemented in PR #335 (302 cities). The regression test covers this duplicate selection only. A general same-name-within-distance rule is not a data contract, and #152 forbids merging on name or distance alone.
+- **Population tiers, East Berlin and Madrid:** the bounded proposal is in [city-tiers-interim-153.md](city-tiers-interim-153.md). It separates a display-name correction ("Madrid city", same entity) from substituting a different entity (East Berlin → Berlin).
+- **Borders line and floppy gate:** deferred by the owner. The other items in §7 are recorded findings, not work in progress.
