@@ -29,8 +29,12 @@ def ascii_name(name):
     kept=''.join(c for c in folded if unicodedata.category(c)[0]!='M')
     if not kept.isascii():raise ValueError('untransliterated character in %r'%name)
     return kept.encode('ascii').strip()
-# The inspected response included this French department; it is not a city.
-EXCLUDED={3139}
+# Q3139: the inspected starter response included this French department; it is not a city.
+# Q7473516 and Q23696223: the large snapshot returns each of these alongside the item for the same
+# settlement, under the same English label and country, so the pack drew one city twice. Wikidata
+# records each as located in (P131) the item that is kept: Q7473516 is the Tokyo special wards
+# inside Tokyo (Q1490), and Q23696223 is a settlement item inside Cali (Q51103).
+EXCLUDED={3139,7473516,23696223}
 def encode(records,version=1):
     """Version 2 records are (qid, name, lon, lat, tier); version 1 records have no tier."""
     if version not in (1,2):raise ValueError('version')

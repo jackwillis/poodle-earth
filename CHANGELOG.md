@@ -5,6 +5,9 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- Tokyo and Cali each appear once: the city pack no longer includes a second
+  Wikidata item for each of them (302 cities).
+
 ## 0.1.4 — 2026-12-05
 
 - A real Linux/X11 window is now checked in CI: the border command must change
