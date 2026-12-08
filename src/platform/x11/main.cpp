@@ -309,6 +309,11 @@ class App {
                     "  \"release_to_names_ms\": %.3f,\n",
                     label_placements_, labels_drawn_, labels_erased_, label_erase_passes_,
                     release_to_names_ms_);
+        std::printf("  \"drag_label_placements\": %zu,\n"
+                    "  \"drag_label_placement_ms\": %.4f,\n"
+                    "  \"drag_label_draws\": %zu,\n  \"drag_label_draw_ms\": %.4f,\n",
+                    drag_label_placements_, drag_label_placement_ms_, drag_label_draws_,
+                    drag_label_draw_ms_);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
         std::printf("  \"tooltips_shown\": %zu,\n  \"tooltips_suppressed\": %zu,\n"
@@ -444,11 +449,16 @@ class App {
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
+        const bool pointer_up = std::holds_alternative<PointerUp>(msg);
+        const bool dragging_with_country_names =
+            country_labels_during_drag(model_) && country_names_;
+        const bool release_drag_labels = pointer_up && dragging_with_country_names;
         if (std::holds_alternative<PointerUp>(msg) && model_.dragging && model_.drag_active) {
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
         Effects fx = update(model_, msg);
+        fx.redraw |= release_drag_labels;
         if (focused_country(model_.selection) != focus)
             reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (model_.generation != old_generation) {
@@ -646,8 +656,24 @@ class App {
         const unsigned long mask = format_.red_mask | format_.green_mask | format_.blue_mask;
         const int bytes = format_.bits_per_pixel / 8;
         bool ok = true;
+        std::size_t label_count = 0;
+        if (labels_shown_)
+            label_count = placement_.countries + placement_.large_cities + placement_.small_cities;
+        std::array<bool, kMaxViewportDimension> label_row{};
         for (int y = 0; y < fb.height() && ok; ++y) {
+            std::fill_n(label_row.begin(), fb.width(), false);
+            for (std::size_t i = 0; i < label_count; ++i) {
+                const LabelBox& box = placed_labels_[i].box;
+                if (box.top <= y && y < box.bottom) {
+                    const int first = std::max(0, box.left);
+                    const int end = std::min(fb.width(), box.right);
+                    if (first < end)
+                        std::fill(label_row.begin() + first, label_row.begin() + end, true);
+                }
+            }
             for (int x = 0; x < fb.width(); ++x) {
+                if (label_row[static_cast<std::size_t>(x)])
+                    continue; // native-font glyphs are an intentional X11-only overlay
                 const std::uint8_t* p = expected.data() + static_cast<std::size_t>(y) * stride +
                                         static_cast<std::size_t>(x) * bytes;
                 unsigned long want = 0;
@@ -748,7 +774,16 @@ class App {
     }
 
     LabelPlacementKey label_key() const {
-        return label_placement_key(model_, country_names_, city_names_, label_fonts_rev_);
+        const bool countries = country_labels_enabled();
+        const bool cities = city_labels_enabled();
+        return label_placement_key(model_, countries, cities, label_fonts_rev_);
+    }
+    bool country_labels_enabled() const {
+        return country_names_ && !country_labels_.empty() &&
+               (labels_ready(model_) || country_labels_during_drag(model_));
+    }
+    bool city_labels_enabled() const {
+        return city_names_ && !place_labels_.empty() && labels_ready(model_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
     // already has this key (#256). Returns true when it placed. Placement never reads terrain, so
@@ -757,6 +792,8 @@ class App {
         const auto key = label_key();
         if (placement_.valid_for(key))
             return false;
+        const bool dragging = country_labels_during_drag(model_);
+        const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
         placement_.clear();
         drawn_cities_.clear();
         const auto measure = [](void* context, std::string_view text,
@@ -772,7 +809,7 @@ class App {
         // earlier ones and the stack stays small.
         const std::span<PlacedLabel> taken(placed_labels_);
         std::size_t taken_count = 0;
-        if (country_names_ && !country_labels_.empty()) {
+        if (country_labels_enabled()) {
             // Country names are bold and duck the city dots.
             XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
             if (place_scene_)
@@ -781,7 +818,7 @@ class App {
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
             placement_.countries = taken_count;
         }
-        if (city_names_ && places_ && !place_labels_.empty()) {
+        if (city_labels_enabled() && places_) {
             // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
             // it; each pass keeps clear of the labels already placed.
             for (const bool large : {true, false}) {
@@ -802,12 +839,18 @@ class App {
         }
         placement_.key = key;
         ++label_placements_;
+        if (dragging) {
+            ++drag_label_placements_;
+            drag_label_placement_ms_ += ms_since(place_start);
+        }
         return true;
     }
 
     // Draws the cached labels whose boxes meet rows [first_row, end_row), or all of them with
     // `all`, straight on the window: countries, then large cities, then the rest.
     void draw_map_labels(int first_row, int end_row, bool all) {
+        const bool dragging = country_labels_during_drag(model_);
+        const std::uint64_t draw_start = dragging ? monotonic_ns() : 0;
         const int screen = DefaultScreen(dpy_);
         std::size_t drawn = 0;
         const auto draw = [&](GC gc, std::span<const PlacedLabel> labels,
@@ -843,6 +886,10 @@ class App {
         draw(label_small_gc_ ? label_small_gc_ : label_gc_,
              placed.subspan(small_at, placement_.small_cities), place_labels_);
         labels_drawn_ += drawn;
+        if (dragging) {
+            ++drag_label_draws_;
+            drag_label_draw_ms_ += ms_since(draw_start);
+        }
         if (drawn != 0 && names_after_release_) {
             names_after_release_ = false;
             release_to_names_ms_ = ms_since(release_ns_);
@@ -860,7 +907,7 @@ class App {
         label_erase_passes_ += covered != 0 ? 1 : 0;
     }
     bool labels_wanted() const {
-        return labels_ready(model_) && (country_names_ || city_names_) && label_gc_;
+        return (country_labels_enabled() || city_labels_enabled()) && label_gc_;
     }
 
     // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
@@ -921,7 +968,8 @@ class App {
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
         const bool settled = frame_settled(model_, runner_.unfinished());
-        // Labels go on from the first Refine frame, over terrain that may still be refining.
+        // Country labels also follow held drags; the full set goes on from the first Refine frame
+        // after release, over terrain that may still be refining.
         const bool show_labels = labels_wanted();
         const bool placed = show_labels && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
@@ -1412,6 +1460,8 @@ class App {
     // window, copies that covered at least one, and release-to-names time of the last drag.
     std::size_t label_placements_ = 0, labels_drawn_ = 0, labels_erased_ = 0;
     std::size_t label_erase_passes_ = 0;
+    std::size_t drag_label_placements_ = 0, drag_label_draws_ = 0;
+    double drag_label_placement_ms_ = 0.0, drag_label_draw_ms_ = 0.0;
     std::uint64_t release_ns_ = 0;
     bool names_after_release_ = false;
     double release_to_names_ms_ = -1.0;

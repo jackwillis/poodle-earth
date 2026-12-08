@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     XMapRaised(d, tools);
     XFlush(d);
     usleep(2000000);
-    auto toggle = [&] {
+    auto toggle = [&](int delay_us = 150000) {
         XEvent e{};
         e.xbutton.type = ButtonPress;
         e.xbutton.display = d;
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
         e.xbutton.y = kToolbarHeight + 10;
         XSendEvent(d, tools, False, ButtonPressMask, &e);
         XFlush(d);
-        usleep(150000);
+        usleep(delay_us);
     };
     const auto on = pixels(d, globe);
     toggle();
@@ -126,26 +126,31 @@ int main(int argc, char** argv) {
     XSendEvent(d, globe, False, ButtonPressMask, &press);
     XFlush(d);
     usleep(40000);
-    XEvent move{};
-    move.xmotion.type = MotionNotify;
-    move.xmotion.display = d;
-    move.xmotion.window = globe;
-    move.xmotion.state = Button1Mask;
-    move.xmotion.x = 210;
-    move.xmotion.y = 130;
-    XSendEvent(d, globe, False, PointerMotionMask, &move);
-    XFlush(d);
-    usleep(300000);
-    const auto moving = pixels(d, globe);
-    toggle();
-    CHECK(pixels(d, globe) == moving);
-    toggle();
-    CHECK(pixels(d, globe) == moving);
+    auto drag_to = [&](int x, int y) {
+        XEvent move{};
+        move.xmotion.type = MotionNotify;
+        move.xmotion.display = d;
+        move.xmotion.window = globe;
+        move.xmotion.state = Button1Mask;
+        move.xmotion.x = x;
+        move.xmotion.y = y;
+        XSendEvent(d, globe, False, PointerMotionMask, &move);
+        XFlush(d);
+        usleep(50000);
+    };
+    drag_to(180, 124);
+    drag_to(195, 127);
+    drag_to(210, 130);
+    usleep(100000); // still below the drag-pause refinement threshold
+    const auto moving_with_country_names = pixels(d, globe);
     press.xbutton.type = ButtonRelease;
     press.xbutton.x = 210;
     press.xbutton.y = 130;
     XSendEvent(d, globe, False, ButtonReleaseMask, &press);
     XFlush(d);
+    usleep(50000);
+    // Release keeps the camera fixed but clears the drag-only country-name overlay.
+    CHECK(pixels(d, globe) != moving_with_country_names);
     usleep(2000000);
     // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
     // pixels; take it away so only the labels toggle.

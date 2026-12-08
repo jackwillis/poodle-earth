@@ -21,6 +21,9 @@ bool frame_settled(const Model& model, bool job_active);
 // still-coarse terrain (owner decision, #256, 2026-12-07). Labels only: overlays, hover and the
 // progress bar keep frame_settled.
 bool labels_ready(const Model& model);
+// Country names may follow the camera while the pointer holds an active drag. City names wait
+// until the released view reaches refinement, as before.
+bool country_labels_during_drag(const Model& model);
 // Progress-bar fraction 0..1 while a refinement runs (between two levels too), or -1 for no bar.
 // `job` may be null.
 double bar_progress(const Model& model, const RefinementJob* job);

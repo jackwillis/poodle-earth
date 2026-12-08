@@ -15,7 +15,8 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
 such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
-packed XImage when a frame is valid and redraws native labels when `labels_ready` allows them.
+packed XImage when a frame is valid and redraws native labels when `labels_ready` or
+`country_labels_during_drag` allows them.
 Classic update events use their own presentation path.
 
 ### Compositing order
@@ -43,6 +44,10 @@ the progress bar wait for `frame_settled`. Each front end places labels once per
 `LabelPlacementKey` (generation, viewport size, which name sets are on, a font revision) and
 redraws from that placement on every other conversion, upload or resend
 (`include/globe/label_cache.hpp`, #256).
+
+During a held drag, country names follow each new camera view on the moving frame; city names stay
+hidden until the released view reaches `labels_ready`. Releasing a drag requests a redraw so the
+country-only moving-frame overlay is removed or upgraded to the full label set immediately.
 
 A click below drag slop can request a pick without changing the camera, stage or generation.
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
