@@ -112,8 +112,12 @@ bounds; use the acceptance and limitations record above for v0.1.2 status.
 **View → City Names** (Classic) and the X11 tools window's second toggle draw city names beside
 their dots on settled frames, after the country names. Country names are bold and city names plain,
 both in the same family (X11 uses the bold Helvetica XLFD when the server has it). Country names
-also duck the city dots: a centred label that would cover a dot moves up, down, right or left by
-half its size plus four pixels, and is omitted if nowhere is clear. Cities are placed by
+also duck the city dots: a centred label that would cover a dot tries one step up, down, right or
+left, in that order, and is omitted if no step fits clear of dots and other labels. A step is half
+the label's size plus four pixels, at most 12 pixels (`kMaxLabelShift`, owner choice on #38,
+2026-12-07). Before the cap, a wide name could step about 40 pixels and land over the sea or a
+neighbouring country. The cap limits how far a name strays from its anchor; it does not keep the
+name inside its country. Cities are placed by
 the same placer in a second call that treats the country labels as already taken, so a city never
 covers a country name. A city label sits four pixels right of its dot and keeps two pixels from
 every other label.

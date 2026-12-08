@@ -7,6 +7,10 @@ remain under **Unreleased** until the release is published.
 
 - Tokyo and Cali each appear once: the city pack no longer includes a second
   Wikidata item for each of them (302 cities).
+- A country name that steps aside to clear a city dot now moves at most
+  12 pixels from its anchor, and is left out if no such step is clear.
+  Previously a wide name could move about 40 pixels, over the sea or a
+  neighbouring country.
 
 ## 0.1.4 — 2026-12-05
 
