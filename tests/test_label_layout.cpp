@@ -164,6 +164,31 @@ int main() {
     CHECK(duck[0].box == (LabelBox{54, 40, 74, 64}));
     CHECK(shift(duck[0].box, 64, 64) <= kMaxLabelShift);
 
+    // Each step must also clear labels placed earlier in the same call. "aaaa" (priority 1) is
+    // placed first at 54..74 x 48..56. "bbbb" covers the dot; its step up (52..60) is inside the
+    // disc and clear of the dot but overlaps "aaaa", so it takes the step down (68..76).
+    std::array<LabelCandidate, 2> stacked{area(64, 52, "aaaa"), area(64, 64, "bbbb")};
+    stacked[0].priority = 1;
+    const std::array<PlacedLabel, 1> mid_dot{PlacedLabel{0, 0, 0, {62, 61, 66, 65}}};
+    CHECK(place_labels(camera, stacked, measure, &calls, duck, mid_dot) == 2);
+    CHECK(duck[0].box == (LabelBox{54, 48, 74, 56}));
+    CHECK(duck[1].box == (LabelBox{54, 68, 74, 76}));
+    // Each step must stay inside the globe disc. Near the upper-left limb, "cccc" (24..44 x 20..28)
+    // covers a dot; its step up (24..44 x 12..20) is inside the view and clear of the dot, but its
+    // far corner is outside the disc, so it takes the step down.
+    const std::array<LabelCandidate, 1> near_limb{area(34, 24, "cccc")};
+    const std::array<PlacedLabel, 1> limb_dot{PlacedLabel{0, 0, 0, {32, 21, 36, 25}}};
+    CHECK(place_labels(camera, near_limb, measure, &calls, duck, limb_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{24, 28, 44, 36}));
+    // Each step must stay inside the view. "dddd" (74..94 x 60..68) has its vertical steps blocked;
+    // its step right (86..106) is inside the disc and clear of the dot but past the view's right
+    // edge at 100, and its step left still covers the dot, so it is omitted.
+    const std::array<LabelCandidate, 1> near_edge{area(84, 64, "dddd")};
+    const std::array<PlacedLabel, 3> edge_dot{PlacedLabel{0, 0, 0, {76, 61, 80, 65}},
+                                              PlacedLabel{0, 0, 0, {70, 50, 98, 59}},
+                                              PlacedLabel{0, 0, 0, {70, 69, 98, 80}}};
+    CHECK(place_labels(camera, near_edge, measure, &calls, duck, edge_dot) == 0);
+
     // Wrapping: a name wider than max_width breaks at spaces, at most three lines; centred labels
     // centre each line, labels beside a dot align left; a long single word stays whole.
     const auto wrapping = [&](int x, int y, std::string_view text, LabelRole role, LabelSide side,
