@@ -550,6 +550,8 @@ class Application {
         const bool ok = convert_pixels(
             shown, format, reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)), stride);
         shown_.end();
+        if (ok) // the names go into the snapshot, so its row slices carry them
+            draw_names_into_world(0, fb_->height());
         UnlockPixels(pix); // no locked handles survive a yield
         copy_ms_ += now_ms() - start;
         return ok;
@@ -594,6 +596,11 @@ class Application {
         number(last_city_count_);
         put(", placed ");
         number(label_placements_);
+        put("/");
+        number(max_place_us_);
+        put("us, draw ");
+        number(names_us_);
+        put("us");
         if (unknown_count_ != 0) {
             put(", ev ");
             number(last_unknown_);
@@ -675,32 +682,38 @@ class Application {
         return true;
     }
     // Country names, then city names beside their dots in the same font, from the first Refine
-    // frame after release. Cities never cover a country label; both obey the placer's caps. Called
-    // after every CopyBits of rows [first, end): places once per view (#256), then draws the cached
-    // labels those rows covered, or all of them when none are on the window yet.
-    void draw_country_names(int first, int end) {
+    // frame after release. Cities never cover a country label; both obey the placer's caps.
+    // Drawn into the GWorld, clipped to rows [first, end) that were just converted into it, so
+    // every CopyBits slice and update event carries them and no copy erases them from the window
+    // (#256: drawing on the window flickered during refinement on the G4). Places once per view.
+    // The GWorld's pixels must be locked.
+    void draw_names_into_world(int first, int end) {
         const bool countries = country_names_ && !country_labels_.empty();
         const bool cities = city_names_ && places_ && !place_labels_.empty();
-        const short family = country_name_font();
-        if ((!countries && !cities) || !labels_ready(model_) || !family) {
-            labels_on_window_ = false; // the copy may have covered some; draw all next time
+        if ((!countries && !cities) || !labels_ready(model_) || first >= end)
             return;
-        }
-        const auto old_font = window_->txFont;
-        const auto old_size = window_->txSize;
-        const auto old_face = window_->txFace;
-        const auto old_mode = window_->txMode;
-        RGBColor old_color;
-        GetForeColor(&old_color);
+        const short family = country_name_font();
+        if (!family)
+            return;
+        const auto t0 = monotonic_ns();
+        CGrafPtr old_port = nullptr;
+        GDHandle old_device = nullptr;
+        GetGWorld(&old_port, &old_device);
+        SetGWorld(world_, nullptr);
+        const Rect rows{static_cast<short>(first), 0, static_cast<short>(end),
+                        static_cast<short>(fb_->width())};
+        ClipRect(&rows);
         TextFont(family);
         TextMode(srcOr);
-        const bool placed = place_map_labels(family, countries, cities);
-        const bool all = placed || !labels_on_window_;
+        const auto place_t0 = monotonic_ns();
+        if (place_map_labels(family, countries, cities))
+            max_place_us_ =
+                std::max<std::uint64_t>(max_place_us_, (monotonic_ns() - place_t0) / 1000);
         RGBColor white{0xffff, 0xffff, 0xffff}, black{0, 0, 0};
         const auto draw = [&](std::span<const PlacedLabel> labels,
                               std::span<const LabelCandidate> source) {
             for (const auto& label : labels) {
-                if (!all && !label_meets_rows(label.box, first, end))
+                if (!label_meets_rows(label.box, first, end))
                     continue;
                 std::array<LabelRun, kMaxLabelLines> runs;
                 const auto n = label_runs(label, source[label.candidate].text, runs);
@@ -727,12 +740,10 @@ class Application {
         draw(placed_labels.subspan(large_at, placement_.large_cities), place_labels_);
         TextSize(9);
         draw(placed_labels.subspan(small_at, placement_.small_cities), place_labels_);
-        labels_on_window_ = true;
-        RGBForeColor(&old_color);
-        TextMode(old_mode);
-        TextFace(old_face);
-        TextSize(old_size);
-        TextFont(old_font);
+        const Rect all{0, 0, static_cast<short>(fb_->height()), static_cast<short>(fb_->width())};
+        ClipRect(&all);
+        SetGWorld(old_port, old_device);
+        names_us_ += (monotonic_ns() - t0) / 1000;
     }
     bool copy(int first, int end, bool convert = true) {
         if (!world_ || !fb_)
@@ -768,6 +779,8 @@ class Application {
                                            reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)),
                                            stride, first, end);
             shown_.end();
+            if (converted)
+                draw_names_into_world(first, end);
         }
         if (converted) {
             SetPortWindowPort(window_);
@@ -775,8 +788,6 @@ class Application {
                       static_cast<short>(fb_->width())};
             CopyBits(reinterpret_cast<BitMap*>(*pix), &window_->portBits, &rect, &rect, srcCopy,
                      nullptr);
-            // Labels sit on the window, not in the GWorld: put back the ones these rows covered.
-            draw_country_names(first, end);
             if (convert)
                 dirty_ = false;
         }
@@ -801,6 +812,7 @@ class Application {
             copy_ms_ = 0;
             present_bands_ = 0;
             max_turn_ms_ = max_step_ms_ = 0;
+            max_place_us_ = names_us_ = 0;
             dirty_ = false;
             titled_ = false;
         }
@@ -1036,7 +1048,9 @@ class Application {
     // The labels placed for the current view (#256): counts into placed_labels_ and their key.
     LabelPlacement placement_;
     std::size_t label_placements_ = 0;
-    bool labels_on_window_ = false; // the cached labels were drawn after the last copy
+    // Timing title: slowest placement and total name drawing (placement included) since the last
+    // refinement began, in microseconds.
+    std::uint64_t max_place_us_ = 0, names_us_ = 0;
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     Overlays overlays_;
