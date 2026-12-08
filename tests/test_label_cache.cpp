@@ -114,6 +114,62 @@ int main() {
         CHECK(!placement.valid_for(key) && placement.countries == 0);
     }
 
+    // shown_label_sets (drag-names experiment): country names on every frame, moving or held;
+    // city names only once labels_ready. A set the user turned off never shows.
+    {
+        Model m = initial_model(400, 300);
+        CHECK(m.stage != QualityStage::Refine);
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, false}));
+        CHECK((shown_label_sets(m, false, true) == LabelSets{false, false}));
+        CHECK(!shown_label_sets(m, false, true).any());
+        std::uint64_t t = 0;
+        m = two_level_model(t);
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, true}));
+        CHECK((shown_label_sets(m, false, true) == LabelSets{false, true}));
+        CHECK((shown_label_sets(m, true, false) == LabelSets{true, false}));
+
+        // A drag: countries alone while held, then (released) through Moving and Settle.
+        (void)update(m, PointerDown{t, 200, 150});
+        (void)update(m, PointerMove{t + 10, 230, 150});
+        CHECK(m.stage == QualityStage::Moving && presentation_held(m));
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, false}));
+        (void)update(m, PointerUp{t + 20});
+        t += 20 + kSettleDelayMs;
+        (void)update(m, Tick{t});
+        CHECK(m.stage == QualityStage::Settle);
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, false}));
+        settle(m, t);
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, true}));
+
+        // A held drag that has paused into Refine still shows countries alone.
+        (void)update(m, PointerDown{t, 200, 150});
+        (void)update(m, PointerMove{t + 10, 240, 150});
+        t += 10 + kDragPauseMs;
+        (void)update(m, Tick{t});
+        t += kRefineDelayMs;
+        (void)update(m, Tick{t});
+        CHECK(m.stage == QualityStage::Refine && presentation_held(m));
+        CHECK((shown_label_sets(m, true, true) == LabelSets{true, false}));
+
+        // Keyed by the shown sets, the moving placement is not reused once cities join on
+        // release, even though the release changes no generation.
+        const auto held = shown_label_sets(m, true, true);
+        const auto moving_key = label_placement_key(m, held.countries, held.cities, 1);
+        const auto generation = m.generation;
+        (void)update(m, PointerUp{t + 1});
+        CHECK(m.generation == generation);
+        const auto released = shown_label_sets(m, true, true);
+        LabelPlacement placement;
+        placement.key = moving_key;
+        CHECK(!placement.valid_for(label_placement_key(m, released.countries, released.cities, 1)));
+        // With city names off the two placements are the same, and the moving one is reused.
+        const auto off_moving = LabelSets{true, false};
+        placement.key = label_placement_key(m, off_moving.countries, off_moving.cities, 1);
+        const auto off_released = shown_label_sets(m, true, false);
+        CHECK(placement.valid_for(
+            label_placement_key(m, off_released.countries, off_released.cities, 1)));
+    }
+
     // Which labels a copy of some rows covers: half-open on both sides.
     {
         const LabelBox box{10, 20, 50, 32};

@@ -21,6 +21,16 @@ bool frame_settled(const Model& model, bool job_active);
 // still-coarse terrain (owner decision, #256, 2026-12-07). Labels only: overlays, hover and the
 // progress bar keep frame_settled.
 bool labels_ready(const Model& model);
+// The name sets a frame may show (#256, drag-names experiment, owner request 2026-12-08).
+struct LabelSets {
+    bool countries = false, cities = false;
+    constexpr bool any() const { return countries || cities; }
+    bool operator==(const LabelSets&) const = default;
+};
+// From the sets the user has on: every one once labels_ready; on frames that move (drag, zoom,
+// settle) or while a drag holds presentation, country names alone, which are few and big enough
+// to follow the globe without a crowd of city names flipping in and out on every frame.
+LabelSets shown_label_sets(const Model& model, bool countries, bool cities);
 // Progress-bar fraction 0..1 while a refinement runs (between two levels too), or -1 for no bar.
 // `job` may be null.
 double bar_progress(const Model& model, const RefinementJob* job);
