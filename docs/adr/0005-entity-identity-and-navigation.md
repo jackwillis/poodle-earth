@@ -32,7 +32,7 @@ An immutable edition snapshot publishes a reviewed subset of relationships with 
 
 ## Draft navigation semantics
 
-Today selection is outside `Model`: `Effects::pick` is handled by the front ends, `Overlays::focused_` holds country focus, and cards contain borrowed string views. The slice explicitly proposes migrating semantic selection and bounded history into Model, while leaving native card presentation outside it. This extends the existing message architecture rather than assuming it already exists; it does not imply removing all platform card code.
+Since #308, the result of a plain click enters `Model` as `Selection` (a kind plus today's pack row index, not an `EntityRef`) through the `PickResolved` message. `Effects::pick` is still resolved by the front ends against their picking data, `Overlays` no longer holds country focus, and cards still contain borrowed string views. The slice proposes migrating bounded history into Model and replacing the row index with a durable reference, while leaving native card presentation outside it. This extends the existing message architecture rather than assuming it already exists; it does not imply removing all platform card code.
 
 Picking emits `SelectEntity(ref)`; update changes the selected identity and requests bounded summary resolution without moving the camera or adding history. Navigation follows an effect round trip even for a synchronous embedded resolver:
 
