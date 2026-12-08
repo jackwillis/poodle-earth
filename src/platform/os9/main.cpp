@@ -588,6 +588,17 @@ class Application {
         title.put("us, draw ");
         title.number(names_us_);
         title.put("us");
+        if (drag_label_frames_ != 0) {
+            title.put(", drag ");
+            title.number(drag_label_frames_);
+            title.put("/");
+            title.number(drag_label_placements_);
+            title.put("/");
+            title.number(drag_label_placement_us_);
+            title.put("+");
+            title.number(drag_label_draw_us_);
+            title.put("us");
+        }
         if (unknown_count_ != 0) {
             title.put(", ev ");
             title.number(last_unknown_);
@@ -667,16 +678,18 @@ class Application {
         ++label_placements_;
         return true;
     }
-    // Country names, then city names beside their dots in the same font, from the first Refine
-    // frame after release. Cities never cover a country label; both obey the placer's caps.
+    // Country names follow active drags; after release, country names and city names beside their
+    // dots appear from the first Refine frame. Cities never cover a country label; both obey caps.
     // Drawn into the GWorld, clipped to rows [first, end) that were just converted into it, so
     // every CopyBits slice and update event carries them and no copy erases them from the window
     // (#256: drawing on the window flickered during refinement on the G4). Places once per view.
     // The GWorld's pixels must be locked.
     void draw_names_into_world(int first, int end) {
-        const bool countries = country_names_ && !country_labels_.empty();
-        const bool cities = city_names_ && places_ && !place_labels_.empty();
-        if ((!countries && !cities) || !labels_ready(model_) || first >= end)
+        const bool drag = country_labels_during_drag(model_);
+        const bool ready = labels_ready(model_);
+        const bool countries = country_names_ && !country_labels_.empty() && (ready || drag);
+        const bool cities = city_names_ && places_ && !place_labels_.empty() && ready;
+        if ((!countries && !cities) || first >= end)
             return;
         const short family = country_name_font();
         if (!family)
@@ -692,9 +705,15 @@ class Application {
         TextFont(family);
         TextMode(srcOr);
         const auto place_t0 = monotonic_ns();
-        if (place_map_labels(family, countries, cities))
+        if (place_map_labels(family, countries, cities)) {
             max_place_us_ =
                 std::max<std::uint64_t>(max_place_us_, (monotonic_ns() - place_t0) / 1000);
+            if (drag) {
+                ++drag_label_placements_;
+                drag_label_placement_us_ += (monotonic_ns() - place_t0) / 1000;
+            }
+        }
+        const auto draw_t0 = monotonic_ns();
         RGBColor white{0xffff, 0xffff, 0xffff}, black{0, 0, 0};
         const auto draw = [&](std::span<const PlacedLabel> labels,
                               std::span<const LabelCandidate> source) {
@@ -730,6 +749,10 @@ class Application {
         ClipRect(&all);
         SetGWorld(old_port, old_device);
         names_us_ += (monotonic_ns() - t0) / 1000;
+        if (drag) {
+            ++drag_label_frames_;
+            drag_label_draw_us_ += (monotonic_ns() - draw_t0) / 1000;
+        }
     }
     bool copy(int first, int end, bool convert = true) {
         if (!world_ || !fb_)
@@ -781,10 +804,17 @@ class Application {
         return converted;
     }
     bool apply(const Msg& msg) {
+        if (std::holds_alternative<PointerDown>(msg)) {
+            drag_label_frames_ = drag_label_placements_ = 0;
+            drag_label_placement_us_ = drag_label_draw_us_ = 0;
+        }
+        const bool release_drag_labels = std::holds_alternative<PointerUp>(msg) &&
+                                         country_labels_during_drag(model_) && country_names_;
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
+        fx.redraw |= release_drag_labels;
         if (focused_country(model_.selection) != focus)
             reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
@@ -1058,6 +1088,8 @@ class Application {
     bool foreground_ = true;
     ClassicMemoryRefusalNotice resize_notice_;
     std::uint64_t max_turn_ms_ = 0, max_step_ms_ = 0;
+    std::size_t drag_label_frames_ = 0, drag_label_placements_ = 0;
+    std::uint64_t drag_label_placement_us_ = 0, drag_label_draw_us_ = 0;
     bool redraw_ = true;
     CursorIntent cursor_ = CursorIntent::Arrow;
     CursorTarget hover_;

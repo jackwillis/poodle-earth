@@ -14,6 +14,9 @@ remain under **Unreleased** until the release is published.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
+- Country names now follow the moving globe during an active drag; city names
+  return when refinement starts after release. X11 stats and Classic timing builds
+  report drag-label work.
 
 ## 0.1.4 — 2026-12-05
 
