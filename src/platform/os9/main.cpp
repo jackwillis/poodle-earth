@@ -233,9 +233,11 @@ class Application {
                 apply(Tick{before});
             }
             if (foreground_ && redraw_) {
+                const auto move_t0 = monotonic_ns();
                 runner_.render_moving(*fb_, model_, &*terrain_);
                 copy(0, fb_->height());
                 redraw_ = false;
+                note_moving_frame((monotonic_ns() - move_t0) / 1000);
             }
             // Give presentation a bounded share before geometry can consume the whole turn.
             if (foreground_ && !presentation_held(model_) && now_ms() - turn_start < kWorkSliceMs)
@@ -587,7 +589,13 @@ class Application {
         title.number(max_place_us_);
         title.put("us, draw ");
         title.number(names_us_);
-        title.put("us");
+        title.put("us, move ");
+        title.number(move_frames_);
+        title.put("x");
+        title.number(move_max_us_ / 1000);
+        title.put("/");
+        title.number(move_frames_ != 0 ? move_total_us_ / move_frames_ / 1000 : 0);
+        title.put("ms");
         if (unknown_count_ != 0) {
             title.put(", ev ");
             title.number(last_unknown_);
@@ -596,6 +604,15 @@ class Application {
         }
         SetWTitle(window_, title.str255());
 #endif
+        move_frames_ = 0; // the next title reports the moving frames that led up to it
+        move_max_us_ = move_total_us_ = 0;
+    }
+    // A moving frame (render, convert, names, CopyBits) took `us` microseconds; for the timing
+    // title.
+    void note_moving_frame(std::uint64_t us) {
+        ++move_frames_;
+        move_total_us_ += us;
+        move_max_us_ = std::max(move_max_us_, us);
     }
     // Resolve on use so menu availability and drawing share the installed-font policy.
     static short country_name_font() {
@@ -667,16 +684,18 @@ class Application {
         ++label_placements_;
         return true;
     }
-    // Country names, then city names beside their dots in the same font, from the first Refine
-    // frame after release. Cities never cover a country label; both obey the placer's caps.
+    // Country names on every frame, moving ones too; city names beside their dots in the same
+    // font from the first Refine frame after release (shown_label_sets, #256). Cities never cover
+    // a country label; both obey the placer's caps.
     // Drawn into the GWorld, clipped to rows [first, end) that were just converted into it, so
     // every CopyBits slice and update event carries them and no copy erases them from the window
     // (#256: drawing on the window flickered during refinement on the G4). Places once per view.
     // The GWorld's pixels must be locked.
     void draw_names_into_world(int first, int end) {
-        const bool countries = country_names_ && !country_labels_.empty();
-        const bool cities = city_names_ && places_ && !place_labels_.empty();
-        if ((!countries && !cities) || !labels_ready(model_) || first >= end)
+        const auto sets = shown_label_sets(model_, country_names_ && !country_labels_.empty(),
+                                           city_names_ && places_ && !place_labels_.empty());
+        const bool countries = sets.countries, cities = sets.cities;
+        if (!sets.any() || first >= end)
             return;
         const short family = country_name_font();
         if (!family)
@@ -1037,6 +1056,7 @@ class Application {
     // Timing title: slowest placement and total name drawing (placement included) since the last
     // refinement began, in microseconds.
     std::uint64_t max_place_us_ = 0, names_us_ = 0;
+    std::uint64_t move_frames_ = 0, move_max_us_ = 0, move_total_us_ = 0;
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     Overlays overlays_;

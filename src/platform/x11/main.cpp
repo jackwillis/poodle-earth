@@ -747,8 +747,11 @@ class App {
         upload(0, fb.height());
     }
 
+    // The name sets this frame may show: country names alone on moving frames (#256).
+    LabelSets label_sets() const { return shown_label_sets(model_, country_names_, city_names_); }
     LabelPlacementKey label_key() const {
-        return label_placement_key(model_, country_names_, city_names_, label_fonts_rev_);
+        const auto sets = label_sets();
+        return label_placement_key(model_, sets.countries, sets.cities, label_fonts_rev_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
     // already has this key (#256). Returns true when it placed. Placement never reads terrain, so
@@ -772,7 +775,7 @@ class App {
         // earlier ones and the stack stays small.
         const std::span<PlacedLabel> taken(placed_labels_);
         std::size_t taken_count = 0;
-        if (country_names_ && !country_labels_.empty()) {
+        if (key.countries && !country_labels_.empty()) {
             // Country names are bold and duck the city dots.
             XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
             if (place_scene_)
@@ -781,7 +784,7 @@ class App {
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
             placement_.countries = taken_count;
         }
-        if (city_names_ && places_ && !place_labels_.empty()) {
+        if (key.cities && places_ && !place_labels_.empty()) {
             // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
             // it; each pass keeps clear of the labels already placed.
             for (const bool large : {true, false}) {
@@ -843,7 +846,8 @@ class App {
         draw(label_small_gc_ ? label_small_gc_ : label_gc_,
              placed.subspan(small_at, placement_.small_cities), place_labels_);
         labels_drawn_ += drawn;
-        if (drawn != 0 && names_after_release_) {
+        // Moving frames show country names too: the clock stops at the first full set.
+        if (drawn != 0 && names_after_release_ && labels_ready(model_)) {
             names_after_release_ = false;
             release_to_names_ms_ = ms_since(release_ns_);
         }
@@ -859,9 +863,7 @@ class App {
         labels_erased_ += covered;
         label_erase_passes_ += covered != 0 ? 1 : 0;
     }
-    bool labels_wanted() const {
-        return labels_ready(model_) && (country_names_ || city_names_) && label_gc_;
-    }
+    bool labels_wanted() const { return label_sets().any() && label_gc_; }
 
     // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
     // only if the family that gave the plain face has them; otherwise the labels use the plain
@@ -921,7 +923,8 @@ class App {
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
         const bool settled = frame_settled(model_, runner_.unfinished());
-        // Labels go on from the first Refine frame, over terrain that may still be refining.
+        // Country names go on every frame, moving ones too; city names from the first Refine
+        // frame, over terrain that may still be refining (shown_label_sets).
         const bool show_labels = labels_wanted();
         const bool placed = show_labels && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
