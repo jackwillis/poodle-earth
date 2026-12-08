@@ -11,6 +11,9 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
+- Country and city names appear as soon as refinement starts after a drag,
+  rather than when it finishes; the terrain under them may still be coarse.
+  Names are placed once per view and redrawn from that placement.
 
 ## 0.1.4 — 2026-12-05
 
