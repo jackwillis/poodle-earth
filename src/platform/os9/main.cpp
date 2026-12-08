@@ -564,20 +564,24 @@ class Application {
             settled_ms_ = now_ms() - refine_t0_;
         titled_ = true;
 #ifdef GLOBE_TIMING_TITLE
-        unsigned char title[128];
+        // A Pascal string: the length byte, then at most 255 characters. Both helpers stop at the
+        // end; a longer title is cut short, never written past the array (a 128-character title
+        // overran the old 128-byte buffer and crashed on the G4, #256).
+        constexpr unsigned kMaxTitle = 255;
+        unsigned char title[kMaxTitle + 1];
         unsigned n = 0;
         const auto put = [&](const char* text) {
-            while (*text && n < 127)
+            while (*text && n < kMaxTitle)
                 title[++n] = static_cast<unsigned char>(*text++);
         };
         const auto number = [&](std::uint64_t v) {
-            char digits[12];
+            char digits[20];
             int d = 0;
             do {
                 digits[d++] = static_cast<char>('0' + v % 10);
                 v /= 10;
-            } while (v && d < 11);
-            while (d)
+            } while (v && d < 20);
+            while (d && n < kMaxTitle)
                 title[++n] = static_cast<unsigned char>(digits[--d]);
         };
         put("Poodle Earth ");
