@@ -15,12 +15,22 @@ assert m.encode(records)==(ROOT/'tests/data/cities-starter19.gplc').read_bytes()
 large=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert 300<=len(large)<=500 and len(large)<=4096, len(large)
 assert m.encode(large,2)==(ROOT/'data/cities.gplc').read_bytes()
-assert [sum(r[4]==t for r in large) for t in range(4)]==[27,43,43,191]
+assert [sum(r[4]==t for r in large) for t in range(4)]==[27,42,43,190]
 assert len({r[0] for r in large})==len(large)
 names={r[1] for r in large}
 assert {'Shanghai','London','Cairo','Sao Paulo'} & {m.ascii_name(n).decode() for n in names}
-# No country contributes more than the cap: China would otherwise supply about half the pack.
 raw=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
+# The snapshot returns a second item for Tokyo and for Cali (see EXCLUDED). Without the exclusion
+# both items of each pair are selected and the pack draws the city twice; with it, only the item
+# for the settlement remains. Other same-name places are not affected by this check.
+pairs={1490:7473516,51103:23696223}
+assert {7473516,23696223}<=m.EXCLUDED
+kept=m.EXCLUDED;m.EXCLUDED=kept-set(pairs.values())
+unfiltered={r[0] for r in m.select_large(raw)};m.EXCLUDED=kept
+assert set(pairs)|set(pairs.values())<=unfiltered
+chosen={r[0] for r in large}
+assert set(pairs)<=chosen and not set(pairs.values())&chosen
+# No country contributes more than the cap: China would otherwise supply about half the pack.
 china=[b for b in raw if b['country']['value'].endswith('/Q148') and float(b['pop']['value'])>=m.MIN_POPULATION]
 assert len(china)>m.PER_COUNTRY
 chosen={r[0] for r in large}
