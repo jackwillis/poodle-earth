@@ -14,6 +14,7 @@
 #include "globe/embedded_elevation.hpp"
 #include "globe/embedded_landclasses.hpp"
 #include "globe/embedded_places.hpp"
+#include "globe/label_cache.hpp"
 #include "globe/looks.hpp"
 #include "globe/menus.hpp"
 #include "globe/overlays.hpp"
@@ -591,6 +592,8 @@ class Application {
         number(last_label_count_);
         put(", cities ");
         number(last_city_count_);
+        put(", placed ");
+        number(label_placements_);
         if (unknown_count_ != 0) {
             put(", ev ");
             number(last_unknown_);
@@ -613,32 +616,16 @@ class Application {
         return !country_labels_.empty() && country_name_font() != 0;
     }
     bool city_names_available() const { return !place_labels_.empty() && country_name_font() != 0; }
-    // Country names, then city names beside their dots in the same font, on a settled frame. Cities
-    // never cover a country label; both obey the placer's caps.
-    void draw_country_names() {
-        last_label_count_ = 0;
-        last_city_count_ = 0;
-        const bool countries = country_names_ && !country_labels_.empty();
-        const bool cities = city_names_ && places_ && !place_labels_.empty();
-        if ((!countries && !cities) || presentation_held(model_) ||
-            !frame_settled(model_, runner_.unfinished()))
-            return;
-        const short family = country_name_font();
-        if (!family)
-            return;
-        const auto old_font = window_->txFont;
-        const auto old_size = window_->txSize;
-        const auto old_face = window_->txFace;
-        const auto old_mode = window_->txMode;
-        RGBColor old_color;
-        GetForeColor(&old_color);
-        TextFont(family);
-        TextSize(10);
-        TextMode(srcOr);
-        // Countries in bold, cities in the plain face; each pass measures with its own face.
-        TextFace(bold);
+    // Places the labels for the current view into placed_labels_ unless the cached placement has
+    // this key; returns true when it placed. The port's font must be `family`, srcOr; this sets
+    // the face and size for each pass. The font family number stands for the font roles.
+    bool place_map_labels(short family, bool countries, bool cities) {
+        const auto key =
+            label_placement_key(model_, countries, cities, static_cast<std::uint16_t>(family));
+        if (placement_.valid_for(key))
+            return false;
+        placement_.clear();
         FontInfo info;
-        GetFontInfo(&info);
         const auto measure = [](void* context, std::string_view text,
                                 LabelRole) -> std::optional<LabelMetrics> {
             const auto& metrics = *static_cast<const FontInfo*>(context);
@@ -647,10 +634,74 @@ class Application {
                 TextWidth(const_cast<char*>(text.data()), 0, static_cast<short>(text.size())) + 1,
                 metrics.ascent + 1, metrics.descent + 1};
         };
+        // One heap array holds every label placed for this view (countries, large cities, the
+        // rest), so later passes keep clear of earlier ones and the stack stays small.
+        const std::span<PlacedLabel> taken(placed_labels_);
+        std::size_t taken_count = 0;
+        if (countries) {
+            // Country names, bold 10, duck the city dots.
+            TextFace(bold);
+            TextSize(10);
+            GetFontInfo(&info);
+            if (place_scene_)
+                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+            taken_count = place_labels(model_.camera, country_labels_, measure, &info,
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+            placement_.countries = taken_count;
+        }
+        if (cities) {
+            // Large cities at 10 points, then the rest at 9; each pass keeps clear of the labels
+            // already placed.
+            TextFace(normal);
+            for (const bool large : {true, false}) {
+                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
+                                    large ? 0 : kLastLargeCityTier + 1,
+                                    large ? kLastLargeCityTier : kLastPlaceTier);
+                TextSize(large ? 10 : 9);
+                GetFontInfo(&info);
+                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
+                const auto city_count = place_labels(model_.camera, city_candidates_, measure,
+                                                     &info, out, taken.first(taken_count));
+                // city_candidates_ is refilled by the next pass: index the full list instead.
+                rebase_placed_labels(city_candidates_, out.first(city_count));
+                (large ? placement_.large_cities : placement_.small_cities) = city_count;
+                taken_count += city_count;
+            }
+        }
+        placement_.key = key;
+        last_label_count_ = placement_.countries;
+        last_city_count_ = placement_.large_cities + placement_.small_cities;
+        ++label_placements_;
+        return true;
+    }
+    // Country names, then city names beside their dots in the same font, from the first Refine
+    // frame after release. Cities never cover a country label; both obey the placer's caps. Called
+    // after every CopyBits of rows [first, end): places once per view (#256), then draws the cached
+    // labels those rows covered, or all of them when none are on the window yet.
+    void draw_country_names(int first, int end) {
+        const bool countries = country_names_ && !country_labels_.empty();
+        const bool cities = city_names_ && places_ && !place_labels_.empty();
+        const short family = country_name_font();
+        if ((!countries && !cities) || !labels_ready(model_) || !family) {
+            labels_on_window_ = false; // the copy may have covered some; draw all next time
+            return;
+        }
+        const auto old_font = window_->txFont;
+        const auto old_size = window_->txSize;
+        const auto old_face = window_->txFace;
+        const auto old_mode = window_->txMode;
+        RGBColor old_color;
+        GetForeColor(&old_color);
+        TextFont(family);
+        TextMode(srcOr);
+        const bool placed = place_map_labels(family, countries, cities);
+        const bool all = placed || !labels_on_window_;
         RGBColor white{0xffff, 0xffff, 0xffff}, black{0, 0, 0};
         const auto draw = [&](std::span<const PlacedLabel> labels,
                               std::span<const LabelCandidate> source) {
             for (const auto& label : labels) {
+                if (!all && !label_meets_rows(label.box, first, end))
+                    continue;
                 std::array<LabelRun, kMaxLabelLines> runs;
                 const auto n = label_runs(label, source[label.candidate].text, runs);
                 for (std::size_t i = 0; i < n; ++i) {
@@ -665,38 +716,18 @@ class Application {
                 }
             }
         };
-        // One heap array holds every label placed this frame (countries, large cities, the rest),
-        // so later passes keep clear of earlier ones and the stack stays small.
-        const std::span<PlacedLabel> taken(placed_labels_);
-        std::size_t taken_count = 0;
-        if (countries) {
-            // Country names duck the city dots.
-            if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
-            const auto out = taken.subspan(0, kMaxPlacedLabels);
-            taken_count =
-                place_labels(model_.camera, country_labels_, measure, &info, out, dot_boxes_);
-            last_label_count_ = taken_count;
-            draw(out.first(taken_count), country_labels_);
-        }
-        if (cities) {
-            // Large cities at 10 points, then the rest at 9; each pass keeps clear of the labels
-            // already drawn.
-            TextFace(normal);
-            for (const bool large : {true, false}) {
-                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
-                                    large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier);
-                TextSize(large ? 10 : 9);
-                GetFontInfo(&info);
-                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
-                const auto city_count = place_labels(model_.camera, city_candidates_, measure,
-                                                     &info, out, taken.first(taken_count));
-                last_city_count_ += city_count;
-                draw(out.first(city_count), city_candidates_);
-                taken_count += city_count;
-            }
-        }
+        // Countries in bold 10, large cities in plain 10, the rest in plain 9.
+        const std::span<const PlacedLabel> placed_labels(placed_labels_);
+        const auto large_at = placement_.countries;
+        const auto small_at = large_at + placement_.large_cities;
+        TextFace(bold);
+        TextSize(10);
+        draw(placed_labels.first(placement_.countries), country_labels_);
+        TextFace(normal);
+        draw(placed_labels.subspan(large_at, placement_.large_cities), place_labels_);
+        TextSize(9);
+        draw(placed_labels.subspan(small_at, placement_.small_cities), place_labels_);
+        labels_on_window_ = true;
         RGBForeColor(&old_color);
         TextMode(old_mode);
         TextFace(old_face);
@@ -744,8 +775,8 @@ class Application {
                       static_cast<short>(fb_->width())};
             CopyBits(reinterpret_cast<BitMap*>(*pix), &window_->portBits, &rect, &rect, srcCopy,
                      nullptr);
-            if (end == fb_->height())
-                draw_country_names();
+            // Labels sit on the window, not in the GWorld: put back the ones these rows covered.
+            draw_country_names(first, end);
             if (convert)
                 dirty_ = false;
         }
@@ -1002,6 +1033,10 @@ class Application {
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
     std::size_t last_label_count_ = 0;
     std::size_t last_city_count_ = 0;
+    // The labels placed for the current view (#256): counts into placed_labels_ and their key.
+    LabelPlacement placement_;
+    std::size_t label_placements_ = 0;
+    bool labels_on_window_ = false; // the cached labels were drawn after the last copy
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     Overlays overlays_;

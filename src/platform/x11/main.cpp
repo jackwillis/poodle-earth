@@ -54,6 +54,7 @@
 #include "globe/embedded_places.hpp"
 #include "globe/font_roles.hpp"
 #include "globe/hover_name.hpp"
+#include "globe/label_cache.hpp"
 #include "globe/looks.hpp"
 #include "globe/overlays.hpp"
 #include "globe/places.hpp"
@@ -303,6 +304,11 @@ class App {
         std::printf("  \"label_font\": \"%.*s\",\n  \"label_bold\": %s,\n  \"label_small\": %s,\n",
                     static_cast<int>(label_family_.size()), label_family_.data(),
                     label_bold_font_ ? "true" : "false", label_small_font_ ? "true" : "false");
+        std::printf("  \"label_placements\": %zu,\n  \"labels_drawn\": %zu,\n"
+                    "  \"labels_erased\": %zu,\n  \"label_erase_passes\": %zu,\n"
+                    "  \"release_to_names_ms\": %.3f,\n",
+                    label_placements_, labels_drawn_, labels_erased_, label_erase_passes_,
+                    release_to_names_ms_);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
         std::printf("  \"tooltips_shown\": %zu,\n  \"tooltips_suppressed\": %zu,\n"
@@ -438,6 +444,10 @@ class App {
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
+        if (std::holds_alternative<PointerUp>(msg) && model_.dragging && model_.drag_active) {
+            release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
+            names_after_release_ = true;
+        }
         Effects fx = update(model_, msg);
         if (focused_country(model_.selection) != focus)
             reshow(); // the highlight follows the Model's selection, also from a replayed pick
@@ -737,10 +747,18 @@ class App {
         upload(0, fb.height());
     }
 
-    void draw_country_names() {
+    LabelPlacementKey label_key() const {
+        return label_placement_key(model_, country_names_, city_names_, label_fonts_rev_);
+    }
+    // Places the map labels for the current view into placed_labels_, unless the cached placement
+    // already has this key (#256). Returns true when it placed. Placement never reads terrain, so
+    // refinement steps, Expose and tooltip clears reuse the cached labels.
+    bool place_map_labels() {
+        const auto key = label_key();
+        if (placement_.valid_for(key))
+            return false;
+        placement_.clear();
         drawn_cities_.clear();
-        if (!labels_shown_)
-            return;
         const auto measure = [](void* context, std::string_view text,
                                 LabelRole) -> std::optional<LabelMetrics> {
             int direction, ascent, descent;
@@ -750,10 +768,54 @@ class App {
             return LabelMetrics{bounds.lbearing, bounds.rbearing + 1, bounds.ascent,
                                 bounds.descent + 1};
         };
+        // One heap array holds every label placed for this view, so later passes keep clear of
+        // earlier ones and the stack stays small.
+        const std::span<PlacedLabel> taken(placed_labels_);
+        std::size_t taken_count = 0;
+        if (country_names_ && !country_labels_.empty()) {
+            // Country names are bold and duck the city dots.
+            XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
+            if (place_scene_)
+                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+            taken_count = place_labels(model_.camera, country_labels_, measure, font,
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+            placement_.countries = taken_count;
+        }
+        if (city_names_ && places_ && !place_labels_.empty()) {
+            // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
+            // it; each pass keeps clear of the labels already placed.
+            for (const bool large : {true, false}) {
+                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
+                                    large ? 0 : kLastLargeCityTier + 1,
+                                    large ? kLastLargeCityTier : kLastPlaceTier);
+                XFontStruct* const font =
+                    !large && label_small_font_ ? label_small_font_ : label_font_;
+                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
+                const auto city_count = place_labels(model_.camera, city_candidates_, measure, font,
+                                                     out, taken.first(taken_count));
+                note_drawn_cities(city_candidates_, out.first(city_count), drawn_cities_);
+                // city_candidates_ is refilled by the next pass: index the full list instead.
+                rebase_placed_labels(city_candidates_, out.first(city_count));
+                (large ? placement_.large_cities : placement_.small_cities) = city_count;
+                taken_count += city_count;
+            }
+        }
+        placement_.key = key;
+        ++label_placements_;
+        return true;
+    }
+
+    // Draws the cached labels whose boxes meet rows [first_row, end_row), or all of them with
+    // `all`, straight on the window: countries, then large cities, then the rest.
+    void draw_map_labels(int first_row, int end_row, bool all) {
         const int screen = DefaultScreen(dpy_);
+        std::size_t drawn = 0;
         const auto draw = [&](GC gc, std::span<const PlacedLabel> labels,
                               std::span<const LabelCandidate> source) {
             for (const auto& label : labels) {
+                if (!all && !label_meets_rows(label.box, first_row, end_row))
+                    continue;
+                ++drawn;
                 std::array<LabelRun, kMaxLabelLines> runs;
                 const auto n = label_runs(label, source[label.candidate].text, runs);
                 for (std::size_t i = 0; i < n; ++i) {
@@ -772,39 +834,33 @@ class App {
                 }
             }
         };
-        // One heap array holds every label placed this frame, so later passes keep clear of
-        // earlier ones and the stack stays small.
-        const std::span<PlacedLabel> taken(placed_labels_);
-        std::size_t taken_count = 0;
-        if (country_names_ && !country_labels_.empty()) {
-            // Country names are bold and duck the city dots.
-            XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
-            if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
-            const auto out = taken.subspan(0, kMaxPlacedLabels);
-            taken_count =
-                place_labels(model_.camera, country_labels_, measure, font, out, dot_boxes_);
-            draw(label_bold_gc_ ? label_bold_gc_ : label_gc_, out.first(taken_count),
-                 country_labels_);
+        const std::span<const PlacedLabel> placed(placed_labels_);
+        const auto large_at = placement_.countries;
+        const auto small_at = large_at + placement_.large_cities;
+        draw(label_bold_gc_ ? label_bold_gc_ : label_gc_, placed.first(placement_.countries),
+             country_labels_);
+        draw(label_gc_, placed.subspan(large_at, placement_.large_cities), place_labels_);
+        draw(label_small_gc_ ? label_small_gc_ : label_gc_,
+             placed.subspan(small_at, placement_.small_cities), place_labels_);
+        labels_drawn_ += drawn;
+        if (drawn != 0 && names_after_release_) {
+            names_after_release_ = false;
+            release_to_names_ms_ = ms_since(release_ns_);
         }
-        if (city_names_ && places_ && !place_labels_.empty()) {
-            // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
-            // it; each pass keeps clear of the labels already drawn.
-            for (const bool large : {true, false}) {
-                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
-                                    large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier);
-                XFontStruct* const font =
-                    !large && label_small_font_ ? label_small_font_ : label_font_;
-                const GC gc = !large && label_small_gc_ ? label_small_gc_ : label_gc_;
-                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
-                const auto city_count = place_labels(model_.camera, city_candidates_, measure, font,
-                                                     out, taken.first(taken_count));
-                draw(gc, out.first(city_count), city_candidates_);
-                note_drawn_cities(city_candidates_, out.first(city_count), drawn_cities_);
-                taken_count += city_count;
-            }
-        }
+    }
+    // Counts the labels on the window that a pixel copy of rows [first_row, end_row) covers.
+    void count_label_erasures(int first_row, int end_row) {
+        if (!labels_shown_ || !placement_.key)
+            return;
+        const auto total = placement_.countries + placement_.large_cities + placement_.small_cities;
+        std::size_t covered = 0;
+        for (std::size_t i = 0; i < total; ++i)
+            covered += label_meets_rows(placed_labels_[i].box, first_row, end_row) ? 1 : 0;
+        labels_erased_ += covered;
+        label_erase_passes_ += covered != 0 ? 1 : 0;
+    }
+    bool labels_wanted() const {
+        return labels_ready(model_) && (country_names_ || city_names_) && label_gc_;
     }
 
     // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
@@ -828,6 +884,7 @@ class App {
             values.font = label_small_font_->fid;
             label_small_gc_ = XCreateGC(dpy_, win_, GCFont, &values);
         }
+        ++label_fonts_rev_; // new faces measure differently: place again
     }
 
     // Shows the already packed image again, without rendering or converting.
@@ -835,10 +892,15 @@ class App {
         if (!fb_ || image_ == nullptr)
             return;
         const std::uint64_t t = monotonic_ns();
+        count_label_erasures(0, fb_->height());
         XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb_->width()),
                   static_cast<unsigned>(fb_->height()));
-        if (!presentation_held(model_) && frame_settled(model_, runner_.unfinished()))
-            draw_country_names();
+        // The whole window was replaced: every cached label goes back on, none is placed again.
+        labels_shown_ = labels_wanted();
+        if (labels_shown_) {
+            place_map_labels();
+            draw_map_labels(0, fb_->height(), true);
+        }
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
@@ -858,22 +920,29 @@ class App {
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
         const bool settled = frame_settled(model_, runner_.unfinished());
-        const bool show_labels =
-            settled && !presentation_held(model_) && (country_names_ || city_names_) && label_gc_;
+        // Labels go on from the first Refine frame, over terrain that may still be refining.
+        const bool show_labels = labels_wanted();
+        const bool placed = show_labels && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
         tip_visible_ = false;
         hover_.invalidate();
-        if (show_labels || labels_shown_ || tip_over_rows) {
+        // Labels leaving, labels replaced by a new placement, or a tooltip: wipe the whole window.
+        // Otherwise only the given rows go up, and only the labels they cover are drawn again.
+        const bool whole = (labels_shown_ && (!show_labels || placed)) || tip_over_rows;
+        if (whole) {
             first_row = 0;
             end_row = fb.height();
         }
-        labels_shown_ = show_labels;
+        const bool draw_all = whole || !labels_shown_; // no labels on the window yet
         const double progress = bar_progress(model_, runner_.job());
         if (progress >= 0.0 || bar_shown_) { // a bar to draw, or one to wipe: cover its rows
             first_row = std::min(first_row, fb.height() - kProgressBarRows);
             end_row = fb.height();
         }
+        count_label_erasures(first_row, end_row); // before a new placement replaces the old one
+        if (placed)
+            place_map_labels();
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
@@ -887,7 +956,9 @@ class App {
         t = monotonic_ns();
         XPutImage(dpy_, win_, gc_, image_, 0, first_row, 0, first_row,
                   static_cast<unsigned>(fb.width()), static_cast<unsigned>(end_row - first_row));
-        draw_country_names();
+        labels_shown_ = show_labels;
+        if (show_labels)
+            draw_map_labels(first_row, end_row, draw_all);
         XSync(dpy_, False);
         t_.present_ms.push_back(ms_since(t));
         if (opt_.verify_pixels) {
@@ -919,7 +990,10 @@ class App {
         }
         if (hover_.ready(now)) {
             hover_.take();
-            const auto city = hover_city(overlays_, model_.camera, hover_.at(), drawn_cities_);
+            const auto city =
+                hover_city(overlays_, model_.camera, hover_.at(),
+                           labels_shown_ ? std::span<const std::uint32_t>(drawn_cities_)
+                                         : std::span<const std::uint32_t>());
             if (city)
                 show_tip(*city);
             else if (overlays_.place_at(model_.camera, hover_.at()))
@@ -1329,8 +1403,19 @@ class App {
     GC gc_ = nullptr, label_gc_ = nullptr;
     XFontStruct* label_font_ = nullptr;
     std::string_view label_family_; // the family chosen for the map labels; empty if none loaded
-    bool labels_shown_ = false;
-    // Hover names. `drawn_cities_` are the pack records whose names the last repaint drew.
+    bool labels_shown_ = false;     // the cached labels are on the window
+    // The labels placed for the current view (#256): counts into placed_labels_ and their key.
+    LabelPlacement placement_;
+    std::uint32_t label_fonts_rev_ = 0;
+    // Label work, for --stats: placements, labels drawn, labels a pixel copy covered while on the
+    // window, copies that covered at least one, and release-to-names time of the last drag.
+    std::size_t label_placements_ = 0, labels_drawn_ = 0, labels_erased_ = 0;
+    std::size_t label_erase_passes_ = 0;
+    std::uint64_t release_ns_ = 0;
+    bool names_after_release_ = false;
+    double release_to_names_ms_ = -1.0;
+    // Hover names. `drawn_cities_` are the pack records whose names the cached placement holds;
+    // they are on the window while labels_shown_.
     HoverDwell hover_;
     std::vector<std::uint32_t> drawn_cities_;
     bool has_focus_ = true, button_down_ = false;

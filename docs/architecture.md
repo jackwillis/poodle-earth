@@ -15,8 +15,31 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
 such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
-packed XImage when a frame is valid and redraws native labels when the view is settled and
-presentation is free to advance. Classic update events use their own presentation path.
+packed XImage when a frame is valid and redraws native labels when `labels_ready` allows them.
+Classic update events use their own presentation path.
+
+### Compositing order
+
+Both front ends build what is on screen in this fixed order. A future layer declares which step
+it belongs to and what invalidates it; there is no general layer framework.
+
+1. The terrain framebuffer, written by `RefineRunner` and the moving-frame renderer.
+2. `ShownFrame` raster overlays on a copy, or on stashed rows of the frame (night, measure,
+   country highlight, scale, compass, progress bar). Clearing one needs no re-render.
+3. Conversion and the native pixel copy: `XPutImage` of the uploaded rows on X11, `CopyBits` of
+   a GWorld row slice on Classic.
+4. Native-font labels, drawn straight on the window: country names, then large cities, then the
+   other cities. They are not in any pixel buffer, so every pixel copy over their rows erases
+   them, and the front end draws again the labels whose boxes meet the copied rows
+   (`label_meets_rows`).
+5. The X11 hover tooltip, also on the window.
+
+Labels appear from the first Refine frame after release (`labels_ready`: `stage == Refine` and
+presentation not held by a drag), over terrain that may still be refining. Overlays, hover and
+the progress bar wait for `frame_settled`. Each front end places labels once per
+`LabelPlacementKey` (generation, viewport size, which name sets are on, a font revision) and
+redraws from that placement on every other upload, resend, update event or row slice
+(`include/globe/label_cache.hpp`, #256).
 
 A click below drag slop can request a pick without changing the camera, stage or generation.
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
