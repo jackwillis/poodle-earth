@@ -891,15 +891,16 @@ class App {
     void resend() {
         if (!fb_ || image_ == nullptr)
             return;
+        const Framebuffer& fb = *fb_;
         const std::uint64_t t = monotonic_ns();
-        count_label_erasures(0, fb_->height());
-        XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb_->width()),
-                  static_cast<unsigned>(fb_->height()));
+        count_label_erasures(0, fb.height());
+        XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
+                  static_cast<unsigned>(fb.height()));
         // The whole window was replaced: every cached label goes back on, none is placed again.
         labels_shown_ = labels_wanted();
         if (labels_shown_) {
             place_map_labels();
-            draw_map_labels(0, fb_->height(), true);
+            draw_map_labels(0, fb.height(), true);
         }
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
