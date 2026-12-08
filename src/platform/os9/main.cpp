@@ -24,6 +24,7 @@
 #include "globe/terrain.hpp"
 #include "globe/zoom.hpp"
 #include "menu_bar.hpp"
+#include "pascal_title.hpp"
 #include "pixel_format.hpp"
 #include "prefs_window.hpp"
 #include "scale_label.hpp"
@@ -564,55 +565,36 @@ class Application {
             settled_ms_ = now_ms() - refine_t0_;
         titled_ = true;
 #ifdef GLOBE_TIMING_TITLE
-        // A Pascal string: the length byte, then at most 255 characters. Both helpers stop at the
-        // end; a longer title is cut short, never written past the array (a 128-character title
-        // overran the old 128-byte buffer and crashed on the G4, #256).
-        constexpr unsigned kMaxTitle = 255;
-        unsigned char title[kMaxTitle + 1];
-        unsigned n = 0;
-        const auto put = [&](const char* text) {
-            while (*text && n < kMaxTitle)
-                title[++n] = static_cast<unsigned char>(*text++);
-        };
-        const auto number = [&](std::uint64_t v) {
-            char digits[20];
-            int d = 0;
-            do {
-                digits[d++] = static_cast<char>('0' + v % 10);
-                v /= 10;
-            } while (v && d < 20);
-            while (d && n < kMaxTitle)
-                title[++n] = static_cast<unsigned char>(digits[--d]);
-        };
-        put("Poodle Earth ");
-        number(present_bands_);
-        put(" bands, ");
-        number(settled_ms_);
-        put(" ms, copy ");
-        number(copy_ms_);
-        put(" ms, turn ");
-        number(max_turn_ms_);
-        put(" ms, step ");
-        number(max_step_ms_);
-        put(" ms, names ");
-        number(last_label_count_);
-        put(", cities ");
-        number(last_city_count_);
-        put(", placed ");
-        number(label_placements_);
-        put("/");
-        number(max_place_us_);
-        put("us, draw ");
-        number(names_us_);
-        put("us");
+        // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
+        PascalTitle title;
+        title.put("Poodle Earth ");
+        title.number(present_bands_);
+        title.put(" bands, ");
+        title.number(settled_ms_);
+        title.put(" ms, copy ");
+        title.number(copy_ms_);
+        title.put(" ms, turn ");
+        title.number(max_turn_ms_);
+        title.put(" ms, step ");
+        title.number(max_step_ms_);
+        title.put(" ms, names ");
+        title.number(last_label_count_);
+        title.put(", cities ");
+        title.number(last_city_count_);
+        title.put(", placed ");
+        title.number(label_placements_);
+        title.put("/");
+        title.number(max_place_us_);
+        title.put("us, draw ");
+        title.number(names_us_);
+        title.put("us");
         if (unknown_count_ != 0) {
-            put(", ev ");
-            number(last_unknown_);
-            put("x");
-            number(unknown_count_);
+            title.put(", ev ");
+            title.number(last_unknown_);
+            title.put("x");
+            title.number(unknown_count_);
         }
-        title[0] = static_cast<unsigned char>(n);
-        SetWTitle(window_, title);
+        SetWTitle(window_, title.str255());
 #endif
     }
     // Resolve on use so menu availability and drawing share the installed-font policy.
