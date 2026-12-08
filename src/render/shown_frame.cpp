@@ -10,6 +10,9 @@ bool frame_settled(const Model& model, bool job_active) {
     return model.stage == QualityStage::Refine &&
            (!model.refine_active || model.refine_level == model.refine_target) && !job_active;
 }
+bool labels_ready(const Model& model) {
+    return model.stage == QualityStage::Refine && !presentation_held(model);
+}
 double bar_progress(const Model& model, const RefinementJob* job) {
     if (!model.refine_active)
         return -1.0;
