@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     XMapRaised(d, tools);
     XFlush(d);
     usleep(2000000);
-    auto toggle = [&] {
+    auto toggle = [&](int delay_us = 150000) {
         XEvent e{};
         e.xbutton.type = ButtonPress;
         e.xbutton.display = d;
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
         e.xbutton.y = kToolbarHeight + 10;
         XSendEvent(d, tools, False, ButtonPressMask, &e);
         XFlush(d);
-        usleep(150000);
+        usleep(delay_us);
     };
     const auto on = pixels(d, globe);
     toggle();
@@ -143,10 +143,10 @@ int main(int argc, char** argv) {
     drag_to(210, 130);
     usleep(100000); // still below the drag-pause refinement threshold
     const auto moving_with_country_names = pixels(d, globe);
-    toggle();
+    toggle(50000);
     const auto moving_without_country_names = pixels(d, globe);
     CHECK(moving_without_country_names != moving_with_country_names);
-    toggle();
+    toggle(50000);
     CHECK(pixels(d, globe) == moving_with_country_names);
     press.xbutton.type = ButtonRelease;
     press.xbutton.x = 210;
