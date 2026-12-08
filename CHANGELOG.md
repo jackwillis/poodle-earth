@@ -14,6 +14,9 @@ remain under **Unreleased** until the release is published.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
+- Experiment: country names stay on the globe while it is dragged or zoomed,
+  placed again for every moving frame. City names still wait for refinement to
+  start after release.
 
 ## 0.1.4 — 2026-12-05
 

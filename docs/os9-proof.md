@@ -131,3 +131,8 @@ Release builds keep the window title "Globe". The settle/copy/turn/step readout 
 now needs a measurement build: `GLOBE_TIMING_TITLE=ON tools/build-os9.sh` (or
 `cmake -S os9 -DGLOBE_TIMING_TITLE=ON`). Name such artifacts distinctly so they are not mistaken
 for a release.
+
+Since the drag-names experiment (#256, 2026-12-08) the title ends with `move NxA/Bms`: N moving
+frames since the previous title, the slowest (A) and the mean (B) of each one's render, conversion,
+country names and `CopyBits`. The same drag with View > Country Names off shows what the names on
+moving frames cost. Not yet run on OS 9.
