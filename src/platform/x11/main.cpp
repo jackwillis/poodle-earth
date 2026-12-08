@@ -449,9 +449,10 @@ class App {
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
-        const bool release_drag_labels =
-            std::holds_alternative<PointerUp>(msg) && country_labels_during_drag(model_) &&
-            country_names_;
+        const bool pointer_up = std::holds_alternative<PointerUp>(msg);
+        const bool dragging_with_country_names =
+            country_labels_during_drag(model_) && country_names_;
+        const bool release_drag_labels = pointer_up && dragging_with_country_names;
         if (std::holds_alternative<PointerUp>(msg) && model_.dragging && model_.drag_active) {
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
@@ -773,8 +774,9 @@ class App {
     }
 
     LabelPlacementKey label_key() const {
-        return label_placement_key(
-            model_, country_labels_enabled(), city_labels_enabled(), label_fonts_rev_);
+        const bool countries = country_labels_enabled();
+        const bool cities = city_labels_enabled();
+        return label_placement_key(model_, countries, cities, label_fonts_rev_);
     }
     bool country_labels_enabled() const {
         return country_names_ && !country_labels_.empty() &&
