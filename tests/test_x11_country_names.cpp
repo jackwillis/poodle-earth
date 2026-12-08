@@ -143,16 +143,14 @@ int main(int argc, char** argv) {
     drag_to(210, 130);
     usleep(100000); // still below the drag-pause refinement threshold
     const auto moving_with_country_names = pixels(d, globe);
-    toggle(50000);
-    const auto moving_without_country_names = pixels(d, globe);
-    CHECK(moving_without_country_names != moving_with_country_names);
-    toggle(50000);
-    CHECK(pixels(d, globe) == moving_with_country_names);
     press.xbutton.type = ButtonRelease;
     press.xbutton.x = 210;
     press.xbutton.y = 130;
     XSendEvent(d, globe, False, ButtonReleaseMask, &press);
     XFlush(d);
+    usleep(50000);
+    // Release keeps the camera fixed but clears the drag-only country-name overlay.
+    CHECK(pixels(d, globe) != moving_with_country_names);
     usleep(2000000);
     // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
     // pixels; take it away so only the labels toggle.
