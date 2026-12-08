@@ -700,8 +700,8 @@ class Application {
         GDHandle old_device = nullptr;
         GetGWorld(&old_port, &old_device);
         SetGWorld(world_, nullptr);
-        const Rect rows{static_cast<short>(first), 0, static_cast<short>(end),
-                        static_cast<short>(fb_->width())};
+        Rect rows{static_cast<short>(first), 0, static_cast<short>(end),
+                  static_cast<short>(fb_->width())};
         ClipRect(&rows);
         TextFont(family);
         TextMode(srcOr);
@@ -740,7 +740,7 @@ class Application {
         draw(placed_labels.subspan(large_at, placement_.large_cities), place_labels_);
         TextSize(9);
         draw(placed_labels.subspan(small_at, placement_.small_cities), place_labels_);
-        const Rect all{0, 0, static_cast<short>(fb_->height()), static_cast<short>(fb_->width())};
+        Rect all{0, 0, static_cast<short>(fb_->height()), static_cast<short>(fb_->width())};
         ClipRect(&all);
         SetGWorld(old_port, old_device);
         names_us_ += (monotonic_ns() - t0) / 1000;
