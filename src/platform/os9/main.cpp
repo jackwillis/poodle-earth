@@ -34,6 +34,7 @@
 #include "globe/version.hpp"
 #include "timing_log.hpp"
 #include "timing_log_file.hpp"
+#include "timing_title.hpp"
 #include <Gestalt.h>
 #endif
 #include <Dialogs.h>
@@ -637,46 +638,12 @@ class Application {
     // takes the settle time.
     void show_timing() {
 #ifdef GLOBE_TIMING_TITLE
-        unsigned char title[128];
-        unsigned n = 0;
-        const auto put = [&](const char* text) {
-            while (*text && n < 127)
-                title[++n] = static_cast<unsigned char>(*text++);
-        };
-        const auto number = [&](std::uint64_t v) {
-            char digits[12];
-            int d = 0;
-            do {
-                digits[d++] = static_cast<char>('0' + v % 10);
-                v /= 10;
-            } while (v && d < 11);
-            while (d)
-                title[++n] = static_cast<unsigned char>(digits[--d]);
-        };
-        put("Poodle Earth ");
-        number(present_bands_);
-        put(" bands, ");
-        number(settle_.settled_ms());
-        put(" ms, copy ");
-        number(copy_ms_);
-        put(" ms, turn ");
-        number(max_turn_ms_);
-        put(" ms, step ");
-        number(max_step_ms_);
-        put(" ms, names ");
-        number(last_label_count_);
-        put(", cities ");
-        number(last_city_count_);
-        if (settle_.unknown_count() != 0) {
-            put(", ev ");
-            number(settle_.last_unknown());
-            put("x");
-            number(settle_.unknown_count());
-        }
-        if (!log_file_.on())
-            put(", log off");
-        title[0] = static_cast<unsigned char>(n);
-        SetWTitle(window_, title);
+        // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
+        PascalTitle title;
+        timing_title(title, {present_bands_, settle_.settled_ms(), copy_ms_, max_turn_ms_,
+                             max_step_ms_, last_label_count_, last_city_count_,
+                             settle_.last_unknown(), settle_.unknown_count(), log_file_.on()});
+        SetWTitle(window_, title.str255());
 #endif
     }
     // Resolve on use so menu availability and drawing share the installed-font policy.

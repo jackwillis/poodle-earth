@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Jack Willis
+// The Classic timing build's window title (#254, #256): the last settle's numbers, then the
+// unknown-event and "log off" notes when they apply. Built in a PascalTitle, so a long title is cut
+// at 255 characters and never written past its buffer.
+#pragma once
+#include "pascal_title.hpp"
+#include <cstdint>
+namespace globe {
+
+struct TimingTitleCounts {
+    std::uint64_t bands = 0, settle_ms = 0, copy_ms = 0, max_turn_ms = 0, max_step_ms = 0;
+    std::uint64_t names = 0, cities = 0;
+    unsigned last_unknown = 0, unknown_count = 0;
+    bool log_on = true;
+};
+
+inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
+    title.put("Poodle Earth ");
+    title.number(c.bands);
+    title.put(" bands, ");
+    title.number(c.settle_ms);
+    title.put(" ms, copy ");
+    title.number(c.copy_ms);
+    title.put(" ms, turn ");
+    title.number(c.max_turn_ms);
+    title.put(" ms, step ");
+    title.number(c.max_step_ms);
+    title.put(" ms, names ");
+    title.number(c.names);
+    title.put(", cities ");
+    title.number(c.cities);
+    if (c.unknown_count != 0) {
+        title.put(", ev ");
+        title.number(c.last_unknown);
+        title.put("x");
+        title.number(c.unknown_count);
+    }
+    if (!c.log_on)
+        title.put(", log off");
+}
+
+} // namespace globe
