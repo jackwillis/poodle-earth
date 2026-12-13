@@ -10,6 +10,7 @@
 // "settle" once per finished refinement, "quit" last. A log whose run has no "quit" line is
 // inconclusive: the program crashed, was killed, or was still running when the file was copied.
 #pragma once
+#include "settle_timer.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -147,5 +148,34 @@ class TimingLog {
     std::size_t size_ = 0;
     std::uint32_t dropped_ = 0;
 };
+
+// What a settle record holds besides the settle time and unknown events, which come from the
+// SettleTimer.
+struct SettleCounts {
+    std::uint64_t copy_ms = 0, max_turn_ms = 0, max_step_ms = 0;
+    std::uint64_t bands = 0, names = 0, cities = 0;
+    int pane_width = 0, pane_height = 0;
+};
+
+// Queues one settle record: `t_ms` since launch, the timer's settle time and unknown-event count,
+// and the counts. The front end calls it only when SettleTimer::settle returned true.
+inline bool log_settle_record(TimingLog& log, std::uint64_t t_ms, const SettleTimer& settle,
+                              const SettleCounts& counts) {
+    auto record = log.record("settle");
+    record.number("t_ms", t_ms)
+        .number("settle_ms", settle.settled_ms())
+        .number("copy_ms", counts.copy_ms)
+        .number("max_turn_ms", counts.max_turn_ms)
+        .number("max_step_ms", counts.max_step_ms)
+        .number("bands", counts.bands)
+        .number("names", counts.names)
+        .number("cities", counts.cities)
+        .number("pane_width",
+                static_cast<std::uint64_t>(counts.pane_width < 0 ? 0 : counts.pane_width))
+        .number("pane_height",
+                static_cast<std::uint64_t>(counts.pane_height < 0 ? 0 : counts.pane_height))
+        .number("unknown_events", settle.unknown_count());
+    return log.commit(record);
+}
 
 } // namespace globe

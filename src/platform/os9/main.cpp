@@ -26,6 +26,7 @@
 #include "pixel_format.hpp"
 #include "prefs_window.hpp"
 #include "scale_label.hpp"
+#include "settle_timer.hpp"
 #include "sidebar.hpp"
 #include "wall_clock.hpp"
 #ifdef GLOBE_TIMING_TITLE
@@ -285,9 +286,11 @@ class Application {
             }
             if (foreground_)
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
+            // The settle: the refinement is done and shown. settle() takes its time, and is true
+            // only the first time per refinement, so the title and log see each settle once.
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
-                !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
-                !dirty_) {
+                !runner_.unfinished() && settle_.pending() &&
+                !presentation_.pending(model_.generation) && !dirty_ && settle_.settle(now_ms())) {
                 show_timing();
 #ifdef GLOBE_TIMING_TITLE
                 // After this turn's time is in max_turn_ms_; the next refinement resets it.
@@ -453,9 +456,9 @@ class Application {
                        event.what != diskEvt && event.what != osEvt) {
                 // Not an event this program knows (a scroll wheel, if the system sends one to a
                 // non-Carbon program, would show up here): remember the code for the title.
-                last_unknown_ = static_cast<unsigned>(event.what);
-                ++unknown_count_;
-                show_timing(); // refresh the title so the code is visible
+                // Only the title is refreshed, so the code is visible; it is not a settle.
+                settle_.unknown_event(static_cast<unsigned>(event.what));
+                show_timing();
             }
             sidebar_.sync(model_.terrain_style); // the check follows the look, whoever changed it
             SetPortWindowPort(window_);
@@ -529,19 +532,9 @@ class Application {
         log_write();
     }
     void log_settle() {
-        auto record = log_.record("settle");
-        record.number("t_ms", since_launch())
-            .number("settle_ms", settled_ms_)
-            .number("copy_ms", copy_ms_)
-            .number("max_turn_ms", max_turn_ms_)
-            .number("max_step_ms", max_step_ms_)
-            .number("bands", present_bands_)
-            .number("names", last_label_count_)
-            .number("cities", last_city_count_)
-            .number("pane_width", static_cast<std::uint64_t>(model_.camera.width))
-            .number("pane_height", static_cast<std::uint64_t>(model_.camera.height))
-            .number("unknown_events", unknown_count_);
-        log_.commit(record);
+        log_settle_record(log_, since_launch(), settle_,
+                          {copy_ms_, max_turn_ms_, max_step_ms_, present_bands_, last_label_count_,
+                           last_city_count_, model_.camera.width, model_.camera.height});
         ++settles_logged_;
         log_write();
     }
@@ -640,11 +633,9 @@ class Application {
     }
     // With GLOBE_TIMING_TITLE (cmake -DGLOBE_TIMING_TITLE=ON, for measurement builds) the window
     // title reports the last settle: first refine step to last, and time spent copying. Release
-    // builds keep the plain title "Poodle Earth".
+    // builds keep the plain title "Poodle Earth". It only shows the numbers; SettleTimer::settle
+    // takes the settle time.
     void show_timing() {
-        if (!titled_)
-            settled_ms_ = now_ms() - refine_t0_;
-        titled_ = true;
 #ifdef GLOBE_TIMING_TITLE
         unsigned char title[128];
         unsigned n = 0;
@@ -665,7 +656,7 @@ class Application {
         put("Poodle Earth ");
         number(present_bands_);
         put(" bands, ");
-        number(settled_ms_);
+        number(settle_.settled_ms());
         put(" ms, copy ");
         number(copy_ms_);
         put(" ms, turn ");
@@ -676,11 +667,11 @@ class Application {
         number(last_label_count_);
         put(", cities ");
         number(last_city_count_);
-        if (unknown_count_ != 0) {
+        if (settle_.unknown_count() != 0) {
             put(", ev ");
-            number(last_unknown_);
+            number(settle_.last_unknown());
             put("x");
-            number(unknown_count_);
+            number(settle_.unknown_count());
         }
         if (!log_file_.on())
             put(", log off");
@@ -853,12 +844,11 @@ class Application {
                 fx.redraw = true;
         }
         if (fx.refine && stage != QualityStage::Refine) {
-            refine_t0_ = now_ms();
+            settle_.start(now_ms());
             copy_ms_ = 0;
             present_bands_ = 0;
             max_turn_ms_ = max_step_ms_ = 0;
             dirty_ = false;
-            titled_ = false;
         }
         if (fx.refine) {
             runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_);
@@ -1099,12 +1089,11 @@ class Application {
     std::optional<Framebuffer> fb_;
     RefineRunner runner_; // the refinement job, the zoom preview and the markers
     std::uint64_t wake_ = 0;
-    std::uint64_t refine_t0_ = 0, copy_ms_ = 0;
-    bool titled_ = true, dirty_ = false, shown_quick_ = false;
+    std::uint64_t copy_ms_ = 0;
+    SettleTimer settle_; // the current refinement's settle time, taken once
+    bool dirty_ = false, shown_quick_ = false;
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each conversion
     bool bar_shown_ = false;
-    unsigned last_unknown_ = 0, unknown_count_ = 0;
-    std::uint64_t settled_ms_ = 0;
     ClassicPresentation presentation_;
     unsigned present_bands_ = 0;
     bool foreground_ = true;

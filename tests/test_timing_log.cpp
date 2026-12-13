@@ -25,20 +25,13 @@ void sample(TimingLog& log) {
         .number("partition_bytes", 12582912) // 12 MB
         .number("free_bytes", 3145728);      // 3 MB
     log.commit(launch);
-    for (unsigned i = 0; i < 2; ++i) {
-        auto settle = log.record("settle");
-        settle.number("t_ms", 4000 + 9000 * i)
-            .number("settle_ms", 2100 + i)
-            .number("copy_ms", 300)
-            .number("max_turn_ms", 41)
-            .number("max_step_ms", 17)
-            .number("bands", 88)
-            .number("names", 14)
-            .number("cities", 9)
-            .number("pane_width", 840)
-            .number("pane_height", 700)
-            .number("unknown_events", 0);
-        log.commit(settle);
+    // Settles through the front end's own path: the timer starts, settles once, the record follows.
+    SettleTimer settle;
+    for (std::uint64_t i = 0; i < 2; ++i) {
+        const std::uint64_t done = 4000 + 9000 * i, start = done - (2100 + i);
+        settle.start(start);
+        if (settle.settle(done))
+            log_settle_record(log, done, settle, {300, 41, 17, 88, 14, 9, 840, 700});
     }
     auto quit = log.record("quit");
     quit.number("t_ms", 30000).number("settles", 2).number("dropped", log.dropped());
@@ -129,6 +122,45 @@ int main(int argc, char** argv) {
         for (const char c : log.pending())
             lines += c == '\n';
         CHECK(lines == queued);
+    }
+    // Regression: an unknown event during a refinement only refreshes the title. It once took the
+    // settle time early and marked the refinement settled, so the real settle was never titled or
+    // logged. Now the one real settle that follows is the only settle record, timed from the start.
+    {
+        TimingLog log;
+        log.start(1, 1);
+        SettleTimer settle;
+        CHECK(!settle.pending());
+        CHECK(!settle.settle(500)); // nothing to settle before any refinement
+        settle.start(1000);
+        settle.unknown_event(15); // at about 1200 ms, while refining (the front end's event path)
+        CHECK(settle.pending());
+        CHECK(settle.settled_ms() == 0);
+        CHECK(settle.last_unknown() == 15 && settle.unknown_count() == 1);
+        // The front end checks for the settle every turn once refinement is done and shown; only
+        // the first check that finds it settles and writes a record.
+        std::size_t records = 0;
+        for (const std::uint64_t now : {3000U, 3016U, 3032U}) {
+            if (settle.settle(now))
+                records += log_settle_record(log, now, settle, {}) ? 1 : 0;
+        }
+        CHECK(records == 1);
+        CHECK(!settle.pending());
+        const auto text = log.pending();
+        std::size_t settles = 0;
+        for (auto at = text.find("\"kind\":\"settle\""); at != std::string_view::npos;
+             at = text.find("\"kind\":\"settle\"", at + 1))
+            ++settles;
+        CHECK(settles == 1);
+        CHECK(text.find("\"t_ms\":3000,\"settle_ms\":2000,") != std::string_view::npos);
+        CHECK(text.find("\"unknown_events\":1}") != std::string_view::npos);
+        // An unknown event after the settle changes neither the time nor the settled state.
+        settle.unknown_event(16);
+        CHECK(!settle.pending() && settle.settled_ms() == 2000 && settle.unknown_count() == 2);
+        // The next refinement settles again, once, timed from its own start.
+        settle.start(5000);
+        CHECK(settle.settle(5400) && settle.settled_ms() == 400);
+        CHECK(!settle.settle(5500) && settle.settled_ms() == 400);
     }
     // The sample session used by the report test is three kinds, in order, with nothing dropped.
     {

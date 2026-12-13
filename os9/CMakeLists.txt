@@ -72,4 +72,8 @@ if(GLOBE_TIMING_TITLE)
 endif()
 target_include_directories(${APP} PRIVATE ${ROOT}/include ${ROOT}/src/platform/common)
 target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)
+# Classic low-memory globals live at fixed small addresses (GetMBarHeight reads 0x0BAA). GCC's
+# array-bounds check treats such addresses as null; this parameter only changes that warning
+# heuristic, not the generated code.
+target_compile_options(${APP} PRIVATE --param=min-pagesize=0)
 # No AppearanceLib: required theme-cursor imports prevent startup on Mac OS 8.1.
