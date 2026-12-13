@@ -5,6 +5,8 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- The globe keeps its current frame and continues any refinement when you zoom
+  against a limit, align an already north-up view, or switch drag modes.
 - Tokyo and Cali each appear once: the city pack no longer includes a second
   Wikidata item for each of them (302 cities).
 - A country name that steps aside to clear a city dot now moves at most
