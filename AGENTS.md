@@ -58,6 +58,13 @@ milestones are the state; the Project is a view.
   evidence to the issue and docs/os9-proof.md or docs/perf/.
 - Never change release scope, an Accepted ADR or another agent's work silently.
 
+### Verification gate integrity and stop conditions
+
+- Keep each assignment within its authorized issue or written task scope. Treat its acceptance criteria as fixed; do not silently narrow the work or redefine “done” to make a failing result pass.
+- When a deterministic check fails, investigate and fix it if the correction is within scope. Do not build dependent work on an unresolved failure. Stop and report the exact failure when resolving it requires a scope or requirement change, weakening or removing an acceptance check, changing release policy, unavailable owner-controlled hardware, an unsafe action, or an owner decision.
+- Implementation work may add or adjust tests as needed. If changing an existing assertion, golden, mutation control, required workflow, policy check, branch protection or release gate, explain the reason and the contract the change preserves. Do not weaken a check solely to obtain a green result; use an independent oracle or negative control where practical.
+- A green check proves only what that check actually exercises. Handoffs must distinguish automated results, independent review, native acceptance, and unverified behavior.
+
 ### Issue maintenance is part of the task
 
 The GitHub issue is the **live record and restart point**, not merely a pointer to a PR or
