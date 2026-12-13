@@ -28,6 +28,13 @@
 #include "scale_label.hpp"
 #include "sidebar.hpp"
 #include "wall_clock.hpp"
+#ifdef GLOBE_TIMING_TITLE
+#include "build_revision.hpp"
+#include "globe/version.hpp"
+#include "timing_log.hpp"
+#include "timing_log_file.hpp"
+#include <Gestalt.h>
+#endif
 #include <Dialogs.h>
 #include <Events.h>
 #include <Memory.h>
@@ -216,6 +223,10 @@ class Application {
         sidebar_.layout(static_cast<short>(width), static_cast<short>(height));
         sidebar_.sync(model_.terrain_style);
         sidebar_.show(nothing_selected_card());
+#ifdef GLOBE_TIMING_TITLE
+        // Before the first message can start a refinement, so its file write is in no settle.
+        log_launch(globe_width, height);
+#endif
         if (globe_width != model_.camera.width || height != model_.camera.height)
             apply(Resize{globe_width, height});
         apply(Tick{now_ms()});
@@ -276,8 +287,13 @@ class Application {
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
                 !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
-                !dirty_)
+                !dirty_) {
                 show_timing();
+#ifdef GLOBE_TIMING_TITLE
+                // After this turn's time is in max_turn_ms_; the next refinement resets it.
+                log_settle();
+#endif
+            }
             Point pointer;
             GetMouse(&pointer);
             LocalToGlobal(&pointer);
@@ -470,9 +486,78 @@ class Application {
                 set_classic_cursor(intent);
             }
         }
+#ifdef GLOBE_TIMING_TITLE
+        log_quit();
+#endif
     }
 
   private:
+#ifdef GLOBE_TIMING_TITLE
+    // The evidence log (#254). Lines are queued while measuring and written only here: at launch
+    // before any refinement, after a settle's numbers are taken, and at quit. If the file cannot be
+    // written the program goes on and the title says "log off".
+    std::uint64_t since_launch() const { return now_ms() - launch_ms_; }
+    void log_write() {
+        const bool was_on = log_file_.on();
+        log_file_.append(log_.pending());
+        log_.clear_pending();
+        if (was_on && !log_file_.on())
+            show_timing();
+    }
+    void log_launch(int pane_width, int pane_height) {
+        launch_ms_ = now_ms();
+        log_.start(unix_seconds(), static_cast<std::uint32_t>(monotonic_ns() / 1000));
+        log_file_.open();
+        long system = 0;
+        if (Gestalt(gestaltSystemVersion, &system) != noErr)
+            system = 0;
+        const GDHandle device = GetMainDevice();
+        const Rect screen = (*device)->gdRect;
+        auto record = log_.record("launch");
+        record.text("revision", kBuildRevision)
+            .text("version", kVersion)
+            .flag("timing_build", true)
+            .number("system_version", static_cast<std::uint32_t>(system))
+            .number("screen_width", static_cast<std::uint64_t>(screen.right - screen.left))
+            .number("screen_height", static_cast<std::uint64_t>(screen.bottom - screen.top))
+            .number("screen_depth", static_cast<std::uint64_t>((**(*device)->gdPMap).pixelSize))
+            .number("pane_width", static_cast<std::uint64_t>(pane_width))
+            .number("pane_height", static_cast<std::uint64_t>(pane_height))
+            .number("partition_bytes", log_file_.partition())
+            .number("free_bytes", static_cast<std::uint64_t>(FreeMem()));
+        log_.commit(record);
+        log_write();
+    }
+    void log_settle() {
+        auto record = log_.record("settle");
+        record.number("t_ms", since_launch())
+            .number("settle_ms", settled_ms_)
+            .number("copy_ms", copy_ms_)
+            .number("max_turn_ms", max_turn_ms_)
+            .number("max_step_ms", max_step_ms_)
+            .number("bands", present_bands_)
+            .number("names", last_label_count_)
+            .number("cities", last_city_count_)
+            .number("pane_width", static_cast<std::uint64_t>(model_.camera.width))
+            .number("pane_height", static_cast<std::uint64_t>(model_.camera.height))
+            .number("unknown_events", unknown_count_);
+        log_.commit(record);
+        ++settles_logged_;
+        log_write();
+    }
+    void log_quit() {
+        auto record = log_.record("quit");
+        record.number("t_ms", since_launch())
+            .number("settles", settles_logged_)
+            .number("dropped", log_.dropped());
+        log_.commit(record);
+        log_write();
+    }
+    TimingLog log_;
+    TimingLogFile log_file_;
+    std::uint64_t launch_ms_ = 0;
+    unsigned settles_logged_ = 0;
+#endif
     // Called after GrowWindow has finished tracking. ParamText copies the text into Dialog Manager
     // storage; the alert resources are purgeable and the failed allocations are already released.
     void explain_resize_refusal() {
@@ -597,6 +682,8 @@ class Application {
             put("x");
             number(unknown_count_);
         }
+        if (!log_file_.on())
+            put(", log off");
         title[0] = static_cast<unsigned char>(n);
         SetWTitle(window_, title);
 #endif

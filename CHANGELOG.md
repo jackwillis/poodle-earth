@@ -11,6 +11,8 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
+- Classic timing builds (not releases) log each launch, settle and quit to a
+  file beside the application, and a host command turns the log into a report.
 
 ## 0.1.4 — 2026-12-05
 

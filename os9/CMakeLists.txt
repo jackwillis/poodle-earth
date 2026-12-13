@@ -63,10 +63,12 @@ add_custom_target(os9_build_revision
 add_dependencies(${APP} os9_build_revision)
 target_include_directories(${APP} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(${APP} PRIVATE GLOBE_FLOPPY=1)
-# Measurement builds show the settle timing in the window title; release builds keep "Poodle Earth".
-option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title" OFF)
+# Measurement builds show the settle timing in the window title and append it to a log file beside
+# the application (#254); release builds keep "Poodle Earth" and do not compile the log's writer.
+option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title and log it beside the app" OFF)
 if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
+  target_sources(${APP} PRIVATE ${ROOT}/src/platform/os9/timing_log_file.cpp)
 endif()
 target_include_directories(${APP} PRIVATE ${ROOT}/include ${ROOT}/src/platform/common)
 target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)
