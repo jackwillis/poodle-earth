@@ -251,24 +251,28 @@ struct AfTest {
     }
     static std::string n(std::size_t v) { return std::to_string(v); }
 
-    static bool enter_hold(App& app, Variant variant, Held& s, const std::string& tag) {
+    static constexpr std::uint64_t kDragMoveMs = 100010;
+    static void start_drag(App& app) {
         render(app); // the initial frame; becomes approved
-        const std::uint64_t base = 100000;
-        app.apply(Tick{base});
+        app.apply(Tick{kDragMoveMs - 10});
         // A drag past the slop: the moving frame is presented while held.
-        app.apply(PointerDown{base + 1, 100.0, 75.0});
-        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        app.apply(PointerDown{kDragMoveMs - 9, 100.0, 75.0});
+        app.apply(PointerMove{kDragMoveMs, 120.0, 85.0});
         CHECK(presentation_held(app.model_));
         render(app);
         CHECK(app.frame_valid_ && !app.need_redraw_);
-        XSync(app.dpy_, False);
+    }
+
+    static bool enter_hold(App& app, Variant variant, Held& s, const std::string& tag) {
+        start_drag(app);
         s.r0 = window(app);
         s.n0 = native(app);
         s.f0 = fb_hash(app);
-        CHECK(diff_count(s.r0, s.n0) == 0); // a full upload: window == native image
+        if (!app.country_names_)
+            CHECK(diff_count(s.r0, s.n0) == 0); // a full upload without native glyphs
         // The drag pauses: refinement starts but is not presented.
-        app.apply(Tick{base + 10 + kDragPauseMs});
-        app.apply(Tick{base + 10 + kDragPauseMs + kRefineDelayMs});
+        app.apply(Tick{kDragMoveMs + kDragPauseMs});
+        app.apply(Tick{kDragMoveMs + kDragPauseMs + kRefineDelayMs});
         CHECK(app.runner_.active() && presentation_held(app.model_));
         if (!app.runner_.active())
             return false;
@@ -399,6 +403,74 @@ struct AfTest {
         }
     }
 
+    static void release_with_names(Display* display, const Scene& scene, ElevationPacks& packs,
+                                   int depth, bool graticule, std::optional<Variant> paused) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".names-release." +
+                                (paused ? variant_name(*paused) : "moving") +
+                                (graticule ? ".grid" : ".no-grid");
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        app.country_names_ = true;
+        app.city_names_ = true;
+        if (!graticule)
+            app.apply(CommandIssued{0, Command::ToggleGraticule});
+        CHECK(app.model_.layers.graticule == graticule);
+        Held held;
+        if (paused) {
+            if (!enter_hold(app, *paused, held, tag))
+                return;
+            CHECK(held.f0 != fb_hash(app)); // terrain changed while presentation was held
+            CHECK(diff_count(window(app), held.r0) == 0);
+        } else {
+            start_drag(app);
+        }
+        CHECK(diff_count(window(app), native(app)) > 0); // native country glyphs are on screen
+        const auto held_key = app.placement_.key;
+        CHECK(held_key && held_key->countries && !held_key->cities);
+
+        const auto terrain_before = fb_hash(app);
+        const auto renders_before = app.t_.render_ms.size();
+        const auto camera = app.model_.camera;
+        const auto generation = app.model_.generation;
+        const auto* job = app.runner_.job();
+        const bool refining = app.runner_.active();
+        release(app, Arm::P);
+        const auto renders = app.t_.render_ms.size() - renders_before;
+        const bool terrain_preserved = fb_hash(app) == terrain_before;
+        line((tag + ".renders").c_str(), n(renders));
+        line((tag + ".terrain_preserved").c_str(), terrain_preserved ? "1" : "0");
+        CHECK(!presentation_held(app.model_));
+        CHECK(same_orientation(app.model_.camera, camera));
+        CHECK(app.model_.camera.radius_px == camera.radius_px);
+        CHECK(app.model_.generation == (paused ? generation : generation + 1));
+        CHECK(app.runner_.active() == refining && app.runner_.job() == job);
+        if (paused || !graticule) {
+            CHECK(renders == 0);
+            CHECK(terrain_preserved);
+        } else {
+            CHECK(renders == 1); // the model restores the graticule on an ordinary release
+            CHECK(!terrain_preserved);
+        }
+
+        CHECK(diff_count(native(app), live(app, true)) == 0); // published live terrain
+        const auto released = window(app);
+        const auto label_pixels = diff_count(released, native(app));
+        if (paused) {
+            const auto key = app.placement_.key;
+            CHECK(key && key->countries && key->cities);
+            CHECK(app.placement_.large_cities + app.placement_.small_cities > 0);
+            CHECK(label_pixels > 0); // post-release labels on the existing terrain
+            app.city_names_ = false;
+            app.reshow();
+            CHECK(diff_count(released, window(app)) > 0); // the upgraded set drew city glyphs
+        } else {
+            CHECK(label_pixels == 0); // drag-only text is gone before refinement
+        }
+    }
+
     // No approved frame: nothing was presented. `held` adds a paused drag with refinement advanced
     // into the live buffer; `flag_clear` forces the state the production guard normally excludes
     // (no approved frame and no pending redraw), so the held-repaint branch itself is exercised.
@@ -510,6 +582,10 @@ int main() {
             AfTest::run(display, *scene, packs, arm, variant, depth);
     // Production verification mode (--verify-pixels) must not call a held repaint a mismatch.
     AfTest::run(display, *scene, packs, Arm::P, Variant::Mid, depth, true);
+    AfTest::release_with_names(display, *scene, packs, depth, true, Variant::Mid);
+    AfTest::release_with_names(display, *scene, packs, depth, false, Variant::Tail);
+    AfTest::release_with_names(display, *scene, packs, depth, true, std::nullopt);
+    AfTest::release_with_names(display, *scene, packs, depth, false, std::nullopt);
     for (const Arm arm : {Arm::P, Arm::L}) {
         AfTest::no_approved(display, *scene, packs, arm, false, false, depth);
         AfTest::no_approved(display, *scene, packs, arm, true, false, depth);

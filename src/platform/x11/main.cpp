@@ -450,15 +450,13 @@ class App {
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
-        const bool dragging_with_country_names =
-            country_labels_during_drag(model_) && country_names_;
-        const bool release_drag_labels = pointer_up && dragging_with_country_names;
-        if (std::holds_alternative<PointerUp>(msg) && model_.dragging && model_.drag_active) {
+        const bool release_drag_labels =
+            pointer_up && country_labels_during_drag(model_) && labels_wanted();
+        if (pointer_up && model_.dragging && model_.drag_active) {
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
         Effects fx = update(model_, msg);
-        fx.redraw |= release_drag_labels;
         if (focused_country(model_.selection) != focus)
             reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (model_.generation != old_generation) {
@@ -477,6 +475,11 @@ class App {
             fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
         }
         need_redraw_ |= fx.redraw;
+        // Publish any held refinement and refresh the label overlay from the live frame.
+        // The model still redraws terrain when release restores the graticule.
+        if (pointer_up &&
+            (release_drag_labels || (upload_dirty_ && model_.stage != QualityStage::Moving)))
+            reshow();
         if (fx.present_only) {
             // Expose or update: show the pixels we already have; render only if there are none.
             if (frame_valid_)
@@ -633,8 +636,8 @@ class App {
         idle_frames_ = t_.render_ms.size() - frames0;
     }
 
-    // Test mode only: read the actual window, not the XImage we submitted. The generic
-    // converter is the oracle so an error in an optimized packing path cannot cancel out.
+    // Test mode leaves native label fonts unloaded. Read the actual window and use the generic
+    // converter as the oracle so an optimized packing error cannot cancel out.
     bool verify_window() {
         if (!fb_) {
             return false;
@@ -656,24 +659,8 @@ class App {
         const unsigned long mask = format_.red_mask | format_.green_mask | format_.blue_mask;
         const int bytes = format_.bits_per_pixel / 8;
         bool ok = true;
-        std::size_t label_count = 0;
-        if (labels_shown_)
-            label_count = placement_.countries + placement_.large_cities + placement_.small_cities;
-        std::array<bool, kMaxViewportDimension> label_row{};
         for (int y = 0; y < fb.height() && ok; ++y) {
-            std::fill_n(label_row.begin(), fb.width(), false);
-            for (std::size_t i = 0; i < label_count; ++i) {
-                const LabelBox& box = placed_labels_[i].box;
-                if (box.top <= y && y < box.bottom) {
-                    const int first = std::max(0, box.left);
-                    const int end = std::min(fb.width(), box.right);
-                    if (first < end)
-                        std::fill(label_row.begin() + first, label_row.begin() + end, true);
-                }
-            }
             for (int x = 0; x < fb.width(); ++x) {
-                if (label_row[static_cast<std::size_t>(x)])
-                    continue; // native-font glyphs are an intentional X11-only overlay
                 const std::uint8_t* p = expected.data() + static_cast<std::size_t>(y) * stride +
                                         static_cast<std::size_t>(x) * bytes;
                 unsigned long want = 0;
@@ -1260,13 +1247,8 @@ class App {
             }
             return false;
         case ButtonRelease:
-            if (ev.xbutton.button == Button1) {
-                const bool quit = apply(PointerUp{now});
-                // A refinement finished (or advanced) while the button was down: show it now.
-                if (upload_dirty_ && fb_ && !need_redraw_ && model_.stage != QualityStage::Moving)
-                    upload(0, fb_->height());
-                return quit;
-            }
+            if (ev.xbutton.button == Button1)
+                return apply(PointerUp{now});
             return false;
         case MotionNotify: {
             XEvent next;

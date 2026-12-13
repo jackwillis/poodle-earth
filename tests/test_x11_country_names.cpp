@@ -4,12 +4,14 @@
 #include "globe/app.hpp"
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <array>
 #include <cstdio>
 #include <cstring>
-#include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <vector>
 using namespace globe;
 // The window named `title` among the root's children and their children (the sidebar panes are
 // children of the one Globe window).
@@ -36,20 +38,37 @@ static Window find_in(Display* d, Window parent_window, const char* title, int d
 Window find(Display* d, const char* title) {
     return find_in(d, DefaultRootWindow(d), title, 1);
 }
-#include <X11/Xutil.h>
-#include <cstdint>
-std::uint64_t pixels(Display* d, Window w) {
+using Pixels = std::vector<unsigned long>;
+Pixels pixels(Display* d, Window w) {
     XSync(d, False);
     auto* image = XGetImage(d, w, 0, 0, 320, 240, AllPlanes, ZPixmap);
     CHECK(image);
     if (!image)
-        return 0;
-    std::uint64_t hash = 1469598103934665603ULL;
+        return {};
+    Pixels result;
+    result.reserve(320 * 240);
     for (int y = 0; y < 240; ++y)
         for (int x = 0; x < 320; ++x)
-            hash = (hash ^ XGetPixel(image, x, y)) * 1099511628211ULL;
+            result.push_back(XGetPixel(image, x, y));
     XDestroyImage(image);
-    return hash;
+    return result;
+}
+
+static bool adds_text(Display* d, const Pixels& on, const Pixels& off) {
+    if (on.size() != off.size())
+        return false;
+    const int screen = DefaultScreen(d);
+    const auto black = BlackPixel(d, screen);
+    const auto white = WhitePixel(d, screen);
+    bool changed = false;
+    for (std::size_t i = 0; i < on.size(); ++i) {
+        if (on[i] != off[i]) {
+            if (on[i] != black && on[i] != white)
+                return false;
+            changed = true;
+        }
+    }
+    return changed;
 }
 int main(int argc, char** argv) {
     if (argc != 2)
@@ -116,41 +135,68 @@ int main(int argc, char** argv) {
     CHECK(pixels(d, globe) == cities_on);
     toggle();
     CHECK(pixels(d, globe) == on);
-    XEvent press{};
-    press.xbutton.type = ButtonPress;
-    press.xbutton.display = d;
-    press.xbutton.window = globe;
-    press.xbutton.button = Button1;
-    press.xbutton.x = 160;
-    press.xbutton.y = 120;
-    XSendEvent(d, globe, False, ButtonPressMask, &press);
-    XFlush(d);
-    usleep(40000);
-    auto drag_to = [&](int x, int y) {
-        XEvent move{};
-        move.xmotion.type = MotionNotify;
-        move.xmotion.display = d;
-        move.xmotion.window = globe;
-        move.xmotion.state = Button1Mask;
-        move.xmotion.x = x;
-        move.xmotion.y = y;
-        XSendEvent(d, globe, False, PointerMotionMask, &move);
+    auto key = [&](KeySym symbol) {
+        XEvent e{};
+        e.xkey.type = KeyPress;
+        e.xkey.display = d;
+        e.xkey.window = globe;
+        e.xkey.keycode = XKeysymToKeycode(d, symbol);
+        XSendEvent(d, globe, False, KeyPressMask, &e);
         XFlush(d);
-        usleep(50000);
     };
-    drag_to(180, 124);
-    drag_to(195, 127);
-    drag_to(210, 130);
-    usleep(100000); // still below the drag-pause refinement threshold
-    const auto moving_with_country_names = pixels(d, globe);
-    press.xbutton.type = ButtonRelease;
-    press.xbutton.x = 210;
-    press.xbutton.y = 130;
-    XSendEvent(d, globe, False, ButtonReleaseMask, &press);
-    XFlush(d);
-    usleep(50000);
-    // Release keeps the camera fixed but clears the drag-only country-name overlay.
-    CHECK(pixels(d, globe) != moving_with_country_names);
+    struct DragFrames {
+        std::array<Pixels, 3> held;
+        Pixels released;
+    };
+    auto drag = [&] {
+        XEvent press{};
+        press.xbutton.type = ButtonPress;
+        press.xbutton.display = d;
+        press.xbutton.window = globe;
+        press.xbutton.button = Button1;
+        press.xbutton.x = 160;
+        press.xbutton.y = 120;
+        XSendEvent(d, globe, False, ButtonPressMask, &press);
+        XFlush(d);
+        DragFrames frames;
+        for (std::size_t i = 0; i < frames.held.size(); ++i) {
+            XEvent move{};
+            move.xmotion.type = MotionNotify;
+            move.xmotion.display = d;
+            move.xmotion.window = globe;
+            move.xmotion.state = Button1Mask;
+            move.xmotion.x = 180 + 15 * static_cast<int>(i);
+            move.xmotion.y = 124 + 3 * static_cast<int>(i);
+            XSendEvent(d, globe, False, PointerMotionMask, &move);
+            XFlush(d);
+            usleep(40000);
+            frames.held[i] = pixels(d, globe);
+        }
+        press.xbutton.type = ButtonRelease;
+        press.xbutton.x = 210;
+        press.xbutton.y = 130;
+        XSendEvent(d, globe, False, ButtonReleaseMask, &press);
+        XFlush(d);
+        usleep(40000); // before release refinement
+        frames.released = pixels(d, globe);
+        return frames;
+    };
+    // Both arms start from home with the graticule and city names off. Only country names differ.
+    key(XK_g);
+    toggle_cities();
+    const auto names_on = drag();
+    key(XK_r);
+    usleep(1000000);
+    toggle();
+    const auto names_off = drag();
+    CHECK(names_off.held[0] != names_off.held[1]);
+    CHECK(names_off.held[1] != names_off.held[2]);
+    for (std::size_t i = 0; i < names_on.held.size(); ++i)
+        CHECK(adds_text(d, names_on.held[i], names_off.held[i]));
+    // The unlabeled control keeps its pixels across release. The same camera view with country
+    // text enabled must now match it, before either arm starts refining.
+    CHECK(names_off.released == names_off.held.back());
+    CHECK(names_on.released == names_off.released);
     usleep(2000000);
     // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
     // pixels; take it away so only the labels toggle.

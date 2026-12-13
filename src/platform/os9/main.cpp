@@ -391,9 +391,6 @@ class Application {
                     SystemClick(&event, hit);
             } else if (event.what == mouseUp) {
                 quit = apply(PointerUp{time});
-                // A refinement finished (or advanced) while the button was down: show it now.
-                if (dirty_ && model_.stage != QualityStage::Moving && !redraw_)
-                    presentation_.request(model_.generation);
             } else if ((event.what == keyDown || event.what == autoKey) &&
                        (event.modifiers & cmdKey)) {
                 refresh_menus();
@@ -808,13 +805,13 @@ class Application {
             drag_label_frames_ = drag_label_placements_ = 0;
             drag_label_placement_us_ = drag_label_draw_us_ = 0;
         }
-        const bool release_drag_labels = std::holds_alternative<PointerUp>(msg) &&
-                                         country_labels_during_drag(model_) && country_names_;
+        const bool pointer_up = std::holds_alternative<PointerUp>(msg);
+        const bool release_drag_labels = pointer_up && country_labels_during_drag(model_) &&
+                                         country_names_ && country_names_available();
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
-        fx.redraw |= release_drag_labels;
         if (focused_country(model_.selection) != focus)
             reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
@@ -840,6 +837,11 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
+        // A CopyBits of the old GWorld would retain drag glyphs. Queue a fresh snapshot from
+        // the live framebuffer, which can already contain some or all of the refinement.
+        if (pointer_up && !redraw_ && fb_ &&
+            (release_drag_labels || (dirty_ && model_.stage != QualityStage::Moving)))
+            present(0, fb_->height());
         if (fx.pick)
             pick(fx.pick_at);
         return fx.quit;

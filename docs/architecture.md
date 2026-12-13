@@ -46,8 +46,10 @@ redraws from that placement on every other conversion, upload or resend
 (`include/globe/label_cache.hpp`, #256).
 
 During a held drag, country names follow each new camera view on the moving frame; city names stay
-hidden until the released view reaches `labels_ready`. Releasing a drag requests a redraw so the
-country-only moving-frame overlay is removed or upgraded to the full label set immediately.
+hidden until the released view reaches `labels_ready`. On release, the normal model redraw
+restores the graticule if needed. Otherwise X11 uploads the existing framebuffer, and Classic
+refreshes the GWorld snapshot from it before submitting rows. This clears or upgrades drag
+labels and publishes any refinement completed during the pause without rerendering the terrain.
 
 A click below drag slop can request a pick without changing the camera, stage or generation.
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
