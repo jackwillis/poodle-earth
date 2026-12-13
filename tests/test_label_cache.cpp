@@ -144,5 +144,26 @@ int main() {
         rebase_placed_labels(batch, placed);
         CHECK(placed[0].candidate == 4 && placed[1].candidate == 17);
     }
+
+    // The previous frame's country names, for a held drag (#346): only the country part of the
+    // placed storage, only when something was placed, and never past the output.
+    {
+        std::array<PlacedLabel, 4> placed{};
+        placed[0].candidate = 7;
+        placed[1].candidate = 2;
+        placed[2].candidate = 30; // a city, after the countries
+        LabelPlacement placement;
+        placement.countries = 2;
+        placement.large_cities = 1;
+        std::array<std::size_t, 4> out{};
+        CHECK(previous_country_candidates(placement, placed, out) == 0); // no key: nothing placed
+        placement.key = LabelPlacementKey{};
+        CHECK(previous_country_candidates(placement, placed, out) == 2);
+        CHECK(out[0] == 7 && out[1] == 2 && out[2] == 0);
+        CHECK(previous_country_candidates(placement, placed, std::span(out).first(1)) == 1);
+        CHECK(previous_country_candidates(placement, std::span(placed).first(1), out) == 1);
+        placement.clear();
+        CHECK(previous_country_candidates(placement, placed, out) == 0);
+    }
     return TEST_MAIN_RESULT();
 }

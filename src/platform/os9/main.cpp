@@ -39,6 +39,7 @@
 #include <TextEdit.h>
 #include <Windows.h>
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <optional>
 #include <string_view>
@@ -625,6 +626,12 @@ class Application {
             label_placement_key(model_, countries, cities, static_cast<std::uint16_t>(family));
         if (placement_.valid_for(key))
             return false;
+        // During a held drag, the country names the previous frame showed are placed first, so a
+        // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
+        const std::size_t kept =
+            country_labels_during_drag(model_)
+                ? previous_country_candidates(placement_, placed_labels_, kept_countries_)
+                : 0;
         placement_.clear();
         FontInfo info;
         const auto measure = [](void* context, std::string_view text,
@@ -647,7 +654,8 @@ class Application {
             if (place_scene_)
                 place_scene_->dot_boxes(model_.camera, dot_boxes_);
             taken_count = place_labels(model_.camera, country_labels_, measure, &info,
-                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
+                                       std::span<const std::size_t>(kept_countries_).first(kept));
             placement_.countries = taken_count;
         }
         if (cities) {
@@ -1061,6 +1069,8 @@ class Application {
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
+    // The country names of the previous drag frame, placed first in the next one (#346).
+    std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
     std::size_t last_label_count_ = 0;
     std::size_t last_city_count_ = 0;
     // The labels placed for the current view (#256): counts into placed_labels_ and their key.

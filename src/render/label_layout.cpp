@@ -112,18 +112,25 @@ std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
 
 std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> candidates,
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
-                         std::span<const PlacedLabel> avoid) {
+                         std::span<const PlacedLabel> avoid, std::span<const std::size_t> first) {
     const auto cap = std::min(output.size(), kMaxPlacedLabels);
     if (cap == 0 || !measure || candidates.size() > kMaxLabelCandidates) {
         return 0;
     }
 
     std::array<std::uint16_t, kMaxLabelCandidates> order;
+    std::array<bool, kMaxLabelCandidates> preferred{};
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         order[i] = static_cast<std::uint16_t>(i);
     }
+    for (const auto index : first) {
+        if (index < candidates.size())
+            preferred[index] = true;
+    }
     const auto end = order.begin() + static_cast<std::ptrdiff_t>(candidates.size());
-    std::sort(order.begin(), end, [candidates](auto a, auto b) {
+    std::sort(order.begin(), end, [candidates, &preferred](auto a, auto b) {
+        if (preferred[a] != preferred[b])
+            return preferred[a];
         const int pa = candidates[a].priority;
         const int pb = candidates[b].priority;
         return pa == pb ? a < b : pa > pb;

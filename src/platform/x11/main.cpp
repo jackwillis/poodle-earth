@@ -781,6 +781,10 @@ class App {
             return false;
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
+        // During a held drag, the country names the previous frame showed are placed first, so a
+        // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
+        const std::size_t kept =
+            dragging ? previous_country_candidates(placement_, placed_labels_, kept_countries_) : 0;
         placement_.clear();
         drawn_cities_.clear();
         const auto measure = [](void* context, std::string_view text,
@@ -802,7 +806,8 @@ class App {
             if (place_scene_)
                 place_scene_->dot_boxes(model_.camera, dot_boxes_);
             taken_count = place_labels(model_.camera, country_labels_, measure, font,
-                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
+                                       std::span<const std::size_t>(kept_countries_).first(kept));
             placement_.countries = taken_count;
         }
         if (city_labels_enabled() && places_) {
@@ -1419,6 +1424,8 @@ class App {
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
+    // The country names of the previous drag frame, placed first in the next one (#346).
+    std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
     XFontStruct* label_bold_font_ = nullptr;
     GC label_bold_gc_ = nullptr;
     XFontStruct* label_small_font_ = nullptr;
