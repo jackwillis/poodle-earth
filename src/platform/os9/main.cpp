@@ -26,8 +26,17 @@
 #include "pixel_format.hpp"
 #include "prefs_window.hpp"
 #include "scale_label.hpp"
+#include "settle_timer.hpp"
 #include "sidebar.hpp"
 #include "wall_clock.hpp"
+#ifdef GLOBE_TIMING_TITLE
+#include "build_revision.hpp"
+#include "globe/version.hpp"
+#include "timing_log.hpp"
+#include "timing_log_file.hpp"
+#include "timing_title.hpp"
+#include <Gestalt.h>
+#endif
 #include <Dialogs.h>
 #include <Events.h>
 #include <Memory.h>
@@ -216,6 +225,10 @@ class Application {
         sidebar_.layout(static_cast<short>(width), static_cast<short>(height));
         sidebar_.sync(model_.terrain_style);
         sidebar_.show(nothing_selected_card());
+#ifdef GLOBE_TIMING_TITLE
+        // Before the first message can start a refinement, so its file write is in no settle.
+        log_launch(globe_width, height);
+#endif
         if (globe_width != model_.camera.width || height != model_.camera.height)
             apply(Resize{globe_width, height});
         apply(Tick{now_ms()});
@@ -274,10 +287,17 @@ class Application {
             }
             if (foreground_)
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
+            // The settle: the refinement is done and shown. settle() takes its time, and is true
+            // only the first time per refinement, so the title and log see each settle once.
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
-                !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
-                !dirty_)
+                !runner_.unfinished() && settle_.pending() &&
+                !presentation_.pending(model_.generation) && !dirty_ && settle_.settle(now_ms())) {
                 show_timing();
+#ifdef GLOBE_TIMING_TITLE
+                // After this turn's time is in max_turn_ms_; the next refinement resets it.
+                log_settle();
+#endif
+            }
             Point pointer;
             GetMouse(&pointer);
             LocalToGlobal(&pointer);
@@ -437,9 +457,9 @@ class Application {
                        event.what != diskEvt && event.what != osEvt) {
                 // Not an event this program knows (a scroll wheel, if the system sends one to a
                 // non-Carbon program, would show up here): remember the code for the title.
-                last_unknown_ = static_cast<unsigned>(event.what);
-                ++unknown_count_;
-                show_timing(); // refresh the title so the code is visible
+                // Only the title is refreshed, so the code is visible; it is not a settle.
+                settle_.unknown_event(static_cast<unsigned>(event.what));
+                show_timing();
             }
             sidebar_.sync(model_.terrain_style); // the check follows the look, whoever changed it
             SetPortWindowPort(window_);
@@ -470,9 +490,68 @@ class Application {
                 set_classic_cursor(intent);
             }
         }
+#ifdef GLOBE_TIMING_TITLE
+        log_quit();
+#endif
     }
 
   private:
+#ifdef GLOBE_TIMING_TITLE
+    // The evidence log (#254). Lines are queued while measuring and written only here: at launch
+    // before any refinement, after a settle's numbers are taken, and at quit. If the file cannot be
+    // written the program goes on and the title says "log off".
+    std::uint64_t since_launch() const { return now_ms() - launch_ms_; }
+    void log_write() {
+        const bool was_on = log_file_.on();
+        log_file_.append(log_.pending());
+        log_.clear_pending();
+        if (was_on && !log_file_.on())
+            show_timing();
+    }
+    void log_launch(int pane_width, int pane_height) {
+        launch_ms_ = now_ms();
+        log_.start(unix_seconds(), static_cast<std::uint32_t>(monotonic_ns() / 1000));
+        log_file_.open();
+        long system = 0;
+        if (Gestalt(gestaltSystemVersion, &system) != noErr)
+            system = 0;
+        const GDHandle device = GetMainDevice();
+        const Rect screen = (*device)->gdRect;
+        auto record = log_.record("launch");
+        record.text("revision", kBuildRevision)
+            .text("version", kVersion)
+            .flag("timing_build", true)
+            .number("system_version", static_cast<std::uint32_t>(system))
+            .number("screen_width", static_cast<std::uint64_t>(screen.right - screen.left))
+            .number("screen_height", static_cast<std::uint64_t>(screen.bottom - screen.top))
+            .number("screen_depth", static_cast<std::uint64_t>((**(*device)->gdPMap).pixelSize))
+            .number("pane_width", static_cast<std::uint64_t>(pane_width))
+            .number("pane_height", static_cast<std::uint64_t>(pane_height))
+            .number("partition_bytes", log_file_.partition())
+            .number("free_bytes", static_cast<std::uint64_t>(FreeMem()));
+        log_.commit(record);
+        log_write();
+    }
+    void log_settle() {
+        log_settle_record(log_, since_launch(), settle_,
+                          {copy_ms_, max_turn_ms_, max_step_ms_, present_bands_, last_label_count_,
+                           last_city_count_, model_.camera.width, model_.camera.height});
+        ++settles_logged_;
+        log_write();
+    }
+    void log_quit() {
+        auto record = log_.record("quit");
+        record.number("t_ms", since_launch())
+            .number("settles", settles_logged_)
+            .number("dropped", log_.dropped());
+        log_.commit(record);
+        log_write();
+    }
+    TimingLog log_;
+    TimingLogFile log_file_;
+    std::uint64_t launch_ms_ = 0;
+    unsigned settles_logged_ = 0;
+#endif
     // Called after GrowWindow has finished tracking. ParamText copies the text into Dialog Manager
     // storage; the alert resources are purgeable and the failed allocations are already released.
     void explain_resize_refusal() {
@@ -555,50 +634,16 @@ class Application {
     }
     // With GLOBE_TIMING_TITLE (cmake -DGLOBE_TIMING_TITLE=ON, for measurement builds) the window
     // title reports the last settle: first refine step to last, and time spent copying. Release
-    // builds keep the plain title "Poodle Earth".
+    // builds keep the plain title "Poodle Earth". It only shows the numbers; SettleTimer::settle
+    // takes the settle time.
     void show_timing() {
-        if (!titled_)
-            settled_ms_ = now_ms() - refine_t0_;
-        titled_ = true;
 #ifdef GLOBE_TIMING_TITLE
-        unsigned char title[128];
-        unsigned n = 0;
-        const auto put = [&](const char* text) {
-            while (*text && n < 127)
-                title[++n] = static_cast<unsigned char>(*text++);
-        };
-        const auto number = [&](std::uint64_t v) {
-            char digits[12];
-            int d = 0;
-            do {
-                digits[d++] = static_cast<char>('0' + v % 10);
-                v /= 10;
-            } while (v && d < 11);
-            while (d)
-                title[++n] = static_cast<unsigned char>(digits[--d]);
-        };
-        put("Poodle Earth ");
-        number(present_bands_);
-        put(" bands, ");
-        number(settled_ms_);
-        put(" ms, copy ");
-        number(copy_ms_);
-        put(" ms, turn ");
-        number(max_turn_ms_);
-        put(" ms, step ");
-        number(max_step_ms_);
-        put(" ms, names ");
-        number(last_label_count_);
-        put(", cities ");
-        number(last_city_count_);
-        if (unknown_count_ != 0) {
-            put(", ev ");
-            number(last_unknown_);
-            put("x");
-            number(unknown_count_);
-        }
-        title[0] = static_cast<unsigned char>(n);
-        SetWTitle(window_, title);
+        // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
+        PascalTitle title;
+        timing_title(title, {present_bands_, settle_.settled_ms(), copy_ms_, max_turn_ms_,
+                             max_step_ms_, last_label_count_, last_city_count_,
+                             settle_.last_unknown(), settle_.unknown_count(), log_file_.on()});
+        SetWTitle(window_, title.str255());
 #endif
     }
     // Resolve on use so menu availability and drawing share the installed-font policy.
@@ -766,12 +811,11 @@ class Application {
                 fx.redraw = true;
         }
         if (fx.refine && stage != QualityStage::Refine) {
-            refine_t0_ = now_ms();
+            settle_.start(now_ms());
             copy_ms_ = 0;
             present_bands_ = 0;
             max_turn_ms_ = max_step_ms_ = 0;
             dirty_ = false;
-            titled_ = false;
         }
         if (fx.refine) {
             runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_);
@@ -1012,12 +1056,11 @@ class Application {
     std::optional<Framebuffer> fb_;
     RefineRunner runner_; // the refinement job, the zoom preview and the markers
     std::uint64_t wake_ = 0;
-    std::uint64_t refine_t0_ = 0, copy_ms_ = 0;
-    bool titled_ = true, dirty_ = false, shown_quick_ = false;
+    std::uint64_t copy_ms_ = 0;
+    SettleTimer settle_; // the current refinement's settle time, taken once
+    bool dirty_ = false, shown_quick_ = false;
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each conversion
     bool bar_shown_ = false;
-    unsigned last_unknown_ = 0, unknown_count_ = 0;
-    std::uint64_t settled_ms_ = 0;
     ClassicPresentation presentation_;
     unsigned present_bands_ = 0;
     bool foreground_ = true;
