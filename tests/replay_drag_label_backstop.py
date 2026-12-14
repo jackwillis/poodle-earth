@@ -45,7 +45,7 @@ def load_rows(filename):
     for row in rows[:-1]:
         assert row["event"] == "move", filename
         row["ms"] = int(row["ms"])
-        for field in ("shown", "shadow", "alone", "front"):
+        for field in ("shown", "shadow", "alone", "front", "no_dots", "attachable"):
             row[field] = {int(i) for i in row[field].split(";") if i}
         for field in ("lat", "lon", "full_us", "attach_us", "frame_us"):
             row[field] = float(row[field])
@@ -76,15 +76,17 @@ def verify_triggers(rows, policy, turn, suppress_elapsed):
 
 
 def churn(rows):
-    contested = limb = other = blink = gap = 0
+    contested = limb = dots = blink = gap = 0
     for before, after in zip(rows, rows[1:]):
+        fits = after["attachable"] if after["work"] == "attach" else after["no_dots"]
         for name in before["shown"] - after["shown"]:
-            if name not in after["front"]:
+            if name not in fits:
+                # The fixed pane contains the whole projected globe.
                 limb += 1
-            elif name in after["alone"]:
-                contested += 1
+            elif after["work"] != "attach" and name not in after["alone"]:
+                dots += 1
             else:
-                other += 1
+                contested += 1
     for name in set.union(*(r["shown"] for r in rows)):
         shown = [name in r["shown"] for r in rows]
         runs = [(visible, list(group)) for visible, group in itertools.groupby(range(len(rows)), shown.__getitem__)]
@@ -95,7 +97,7 @@ def churn(rows):
                 blink += 1
             if not visible and all(name in rows[i]["alone"] for i in indexes):
                 gap += 1
-    return contested, limb, other, blink, gap
+    return contested, limb, dots, blink, gap
 
 
 def reference_entries(reference):
@@ -122,7 +124,7 @@ def write_metrics(output, cases):
         writer.writerow(("turn", "schedule", "policy", "id", "reference_ms", "wait_ms",
                          "ever_shown_before_release", "onset"))
         print("turn schedule policy entries late missed never p50_late p95_late max_late "
-              "admissible loses absent_while_alone contested limb other blinks gaps full attach")
+              "admissible loses absent_while_alone contested limb dots blinks gaps full attach")
         for (turn, schedule), policies in cases.items():
             for policy, rows in policies.items():
                 details = list(entry_details(policies["sticky"], rows))

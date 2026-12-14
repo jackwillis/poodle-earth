@@ -69,6 +69,8 @@ struct Shadow {
     Names selected;
     Names fits_alone;
     Names front;
+    Names fits_without_dots;
+    Names fits_when_reattached;
 };
 
 Shadow full_selection_shadow(const App& app) {
@@ -86,8 +88,17 @@ Shadow full_selection_shadow(const App& app) {
     shadow.selected = names_in(std::span(labels).first(count));
     for (std::size_t id = 0; id < candidates.size(); ++id) {
         shadow.front[id] = is_front(to_camera_space(camera, candidates[id].anchor));
-        shadow.fits_alone[id] = place_labels(camera, candidates.subspan(id, 1), measure, font,
-                                             std::span(labels).first(1), dots) == 1;
+        const auto single = candidates.subspan(id, 1);
+        const auto out = std::span(labels).first(1);
+        shadow.fits_without_dots[id] = place_labels(camera, single, measure, font, out) == 1;
+        shadow.fits_alone[id] = place_labels(camera, single, measure, font, out, dots) == 1;
+    }
+    // An attached label must keep its old offset. Its painted box can hit the limb even when
+    // a fresh placement at the new view would fit. Test each previous box without neighbours.
+    for (const auto& previous : country_placement(app)) {
+        auto single = previous;
+        shadow.fits_when_reattached[previous.candidate] =
+            reattach_labels(app.label_camera_, camera, candidates, std::span(&single, 1)) == 1;
     }
     return shadow;
 }
@@ -170,6 +181,10 @@ bool replay(App& app, const Camera& start, std::span<const Sample> samples, int 
         print_names(shadow.fits_alone);
         std::putchar(',');
         print_names(shadow.front);
+        std::putchar(',');
+        print_names(shadow.fits_without_dots);
+        std::putchar(',');
+        print_names(shadow.fits_when_reattached);
         std::putchar('\n');
     }
 
@@ -188,7 +203,7 @@ bool replay(App& app, const Camera& start, std::span<const Sample> samples, int 
         app.drag_label_placements_ != previous_full ||
         app.drag_label_reattaches_ != previous_attach)
         return false;
-    std::printf("pause,%d,,,none,0,0,0,,,,\n", release_ms);
+    std::printf("pause,%d,,,none,0,0,0,,,,,,\n", release_ms);
     app.apply(PointerUp{base_ms + static_cast<std::uint64_t>(release_ms)});
     return !presentation_held(app.model_);
 }
@@ -236,7 +251,8 @@ int main(int argc, char** argv) {
     bool ok = false;
     {
         App app(display, *scene, packs, options);
-        std::puts("event,ms,lat,lon,work,full_us,attach_us,frame_us,shown,shadow,alone,front");
+        std::puts("event,ms,lat,lon,work,full_us,attach_us,frame_us,shown,shadow,alone,front,no_"
+                  "dots,attachable");
         ok = replay(app, *camera, samples, release_ms,
                     mode == "frames" ? Mode::frames : Mode::semantic, policy == "backstop");
     }
