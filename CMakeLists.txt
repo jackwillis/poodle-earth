@@ -330,6 +330,15 @@ if(GLOBE_BUILD_TESTS)
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint>)
         set_tests_properties(x11_approved_repaint_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
+      # Opt-in host experiment. This target is neither built by default nor installed.
+      add_executable(replay_drag_label_backstop EXCLUDE_FROM_ALL tests/replay_drag_label_backstop.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+      add_dependencies(replay_drag_label_backstop x11_build_revision)
+      target_include_directories(replay_drag_label_backstop PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+      target_link_libraries(replay_drag_label_backstop PRIVATE globe_embedded_fineelevation globe_embedded_places
+        globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+        globe_clock_posix ${X11_LIBRARIES})
+      target_compile_options(replay_drag_label_backstop PRIVATE -Wall -Wextra -Wpedantic)
       # Failure injection is confined to this test executable, using linker wrapping.
       include(CheckLinkerFlag)
       check_linker_flag(CXX "LINKER:--wrap=XCreateImage,--wrap=malloc" GLOBE_LINKER_WRAP)
