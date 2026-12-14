@@ -108,4 +108,15 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
                          std::span<const PlacedLabel> avoid = {},
                          std::span<const std::size_t> first = {});
 
+// Moves labels placed under camera `from` to follow their anchors under camera `to`, in place,
+// without measuring or choosing names again (#346 cadence experiment). Each label keeps its offset
+// from its anchor, including any step place_labels took to clear a dot, so it lands where
+// place_labels would put it at that offset. A label is dropped when its anchor turns away or leaves
+// the pane, when its box no longer fits the view, or when it overlaps a label kept before it (with
+// kNeighbourGap for a label beside its marker). Kept labels close up in their old order. `avoid`
+// boxes such as dots are not checked. `placed` indexes `candidates`. Returns how many remain.
+std::size_t reattach_labels(const Camera& from, const Camera& to,
+                            std::span<const LabelCandidate> candidates,
+                            std::span<PlacedLabel> placed);
+
 } // namespace globe
