@@ -11,6 +11,8 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
+- On Classic Mac OS, uncovering the globe during a held drag restores the
+  retained image. Overlay changes can wait for the next globe presentation.
 
 ## 0.1.4 — 2026-12-05
 
