@@ -101,6 +101,18 @@ Generated `countries.gpol`: 91,928 bytes, SHA-256
 The source's generalized de facto boundaries and labels are cartographic conventions; small islands
 and some countries are absent at this scale. Made with Natural Earth.
 
+Country card facts (2026-12-14, #137): `src/data/country_facts.inc` is generated from the same ZIP and
+`data/country-facts-review.json`, which lists the reviewed rows; the owner's merge approves them.
+Only `SUBREGION` is used, shown as the card's region: Natural Earth's world region for the whole
+record, which the ZIP's README says "roughly follows the United Nations setup". Each reviewed row's
+`ADMIN`, `NE_ID` and `WIKIDATAID` must equal DBF record *i*, and the table is stamped with the GPOL
+CRC; a pack with another CRC or row count shows no facts. Regenerate (writes the pack too):
+
+```
+python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip data/countries.gpol \
+  --facts data/country-facts-review.json src/data/country_facts.inc
+```
+
 ## City starter snapshot (retrieved 2026-11-01)
 
 Wikidata Query Service: https://query.wikidata.org/sparql ; exact query in
