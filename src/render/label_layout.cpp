@@ -227,4 +227,41 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
     return count;
 }
 
+std::size_t reattach_labels(const Camera& from, const Camera& to,
+                            std::span<const LabelCandidate> candidates,
+                            std::span<PlacedLabel> placed) {
+    std::size_t kept = 0;
+    for (const auto& label : placed) {
+        if (label.candidate >= candidates.size())
+            continue;
+        const auto& candidate = candidates[label.candidate];
+        const Vec3 new_anchor = to_camera_space(to, candidate.anchor);
+        const ScreenPoint p = to_screen(to, new_anchor);
+        if (!is_front(new_anchor) || !(p.x >= 0 && p.x < to.width && p.y >= 0 && p.y < to.height))
+            continue;
+        // place_labels puts the box at whole-pixel offsets from the truncated anchor point, so the
+        // shift between the two truncated points keeps the label where placement would put it.
+        const ScreenPoint q = to_screen(from, to_camera_space(from, candidate.anchor));
+        const int dx = static_cast<int>(p.x) - static_cast<int>(q.x);
+        const int dy = static_cast<int>(p.y) - static_cast<int>(q.y);
+        PlacedLabel moved = label;
+        moved.box = {label.box.left + dx, label.box.top + dy, label.box.right + dx,
+                     label.box.bottom + dy};
+        moved.baseline_x += dx;
+        moved.baseline_y += dy;
+        for (std::size_t i = 0; i < moved.line_count; ++i)
+            moved.lines[i].x = static_cast<std::int16_t>(moved.lines[i].x + dx);
+        if (!fits(to, moved.box))
+            continue;
+        const int gap = candidate.side == LabelSide::right ? kNeighbourGap : 0;
+        const LabelBox padded{moved.box.left - gap, moved.box.top - gap, moved.box.right + gap,
+                              moved.box.bottom + gap};
+        const auto hit = [padded](const PlacedLabel& other) { return overlaps(padded, other.box); };
+        if (std::any_of(placed.begin(), placed.begin() + static_cast<std::ptrdiff_t>(kept), hit))
+            continue;
+        placed[kept++] = moved;
+    }
+    return kept;
+}
+
 } // namespace globe

@@ -65,6 +65,8 @@ target_include_directories(${APP} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(${APP} PRIVATE GLOBE_FLOPPY=1)
 # Measurement builds show the settle timing in the window title; release builds keep "Poodle Earth".
 option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title" OFF)
+set(GLOBE_DRAG_LABEL_CADENCE "1" CACHE STRING "Experiment (#346): drag frames per country-name selection")
+target_compile_definitions(${APP} PRIVATE GLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE})
 if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
 endif()
