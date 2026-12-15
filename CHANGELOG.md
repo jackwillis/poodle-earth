@@ -5,6 +5,10 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- A city's information card shows its coordinates. A reviewed country's card
+  shows its Natural Earth region (five countries so far); other countries keep
+  the source note. The city card's source line now gives the 2026-11-02
+  retrieval date instead of the earlier starter snapshot's.
 - Tokyo and Cali each appear once: the city pack no longer includes a second
   Wikidata item for each of them (302 cities).
 - A country name that steps aside to clear a city dot now moves at most

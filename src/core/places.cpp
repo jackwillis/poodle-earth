@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "globe/places.hpp"
+#include "globe/fixed_text.hpp"
 #include <cmath>
 namespace globe {
 std::optional<PlaceScene> PlaceScene::create(Places data) {
@@ -31,15 +32,21 @@ std::optional<std::uint32_t> PlaceScene::pick(const Camera& camera, ScreenPoint 
     }
     return found;
 }
-InfoCard place_card(const Places& data, std::uint32_t id) {
+InfoCard place_card(const Places& data, std::uint32_t id, CardLines& storage) {
     InfoCard card;
     card.title = data.name(id);
     if (card.title.empty())
         return card;
-    card.lines = {"Selected city / Wikidata", "Coordinates: 2026-11-01 snapshot",
-                  "CC0 structured geographic data", "Small starter set; not all cities.",
+    FixedText where(storage.text[0], sizeof storage.text[0]);
+    where.add("Coordinates: ");
+    where.add_lat_lon(data.point(id));
+    card.lines = {"City",
+                  where.view(),
+                  "Wikidata, retrieved 2026-11-02",
+                  "CC0 structured geographic data",
+                  "Large cities only; not every city.",
                   "wikidata.org"};
-    card.line_count = 5;
+    card.line_count = 6;
     return card;
 }
 } // namespace globe

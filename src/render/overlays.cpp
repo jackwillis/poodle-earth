@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jack Willis
 #include "globe/overlays.hpp"
 #include "globe/daynight.hpp"
+#include "globe/fixed_text.hpp"
 #include "globe/highlight.hpp"
 #include "globe/measure.hpp"
 #include "globe/trackball.hpp"
@@ -27,57 +28,11 @@ void Overlays::toggle_measure() {
     }
 }
 namespace {
-// A tiny formatter: the floppy build avoids linking printf with floating point (about 150 KB).
-struct Text {
-    char* out;
-    std::size_t size, at = 0;
-    Text(char* buffer, std::size_t n) : out(buffer), size(n) {
-        if (size > 0)
-            out[0] = '\0';
-    }
-    void add(const char* s) {
-        while (*s != '\0' && at + 1 < size)
-            out[at++] = *s++;
-        if (size > 0)
-            out[at] = '\0';
-    }
-    void add(unsigned long v) {
-        char digits[24];
-        int n = 0;
-        do {
-            digits[n++] = static_cast<char>('0' + v % 10);
-            v /= 10;
-        } while (v != 0 && n < 23);
-        while (n > 0 && at + 1 < size)
-            out[at++] = digits[--n];
-        if (size > 0)
-            out[at] = '\0';
-    }
-    // value with `decimals` digits after the point, rounded, never negative.
-    void add_fixed(double value, int decimals) {
-        unsigned long scale = 1;
-        for (int i = 0; i < decimals; ++i)
-            scale *= 10;
-        const auto scaled = static_cast<unsigned long>(
-            std::floor(std::fabs(value) * static_cast<double>(scale) + 0.5));
-        add(scaled / scale);
-        if (decimals > 0) {
-            add(".");
-            const unsigned long fraction = scaled % scale;
-            for (unsigned long d = scale / 10; d > 1 && fraction < d; d /= 10)
-                add("0");
-            add(fraction);
-        }
-    }
-};
 void place_text(char* out, std::size_t n, const char* label, LatLon q) {
-    Text t(out, n);
+    FixedText t(out, n);
     t.add(label);
     t.add(" ");
-    t.add_fixed(q.lat_deg, 2);
-    t.add(q.lat_deg >= 0 ? " N, " : " S, ");
-    t.add_fixed(q.lon_deg, 2);
-    t.add(q.lon_deg >= 0 ? " E" : " W");
+    t.add_lat_lon(q);
 }
 } // namespace
 void Overlays::measure_click(LatLon p) {
@@ -99,7 +54,7 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
     const double km = great_circle_km(a, p);
     place_text(text_[0], sizeof text_[0], tr(Str::From), a);
     place_text(text_[1], sizeof text_[1], tr(Str::To), p);
-    Text distance(text_[2], sizeof text_[2]);
+    FixedText distance(text_[2], sizeof text_[2]);
     distance.add(tr(Str::GreatCircle));
     distance.add(" ");
     if (prefs_.units == Units::Imperial) {
@@ -109,7 +64,7 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
         distance.add_fixed(km, 0);
         distance.add(" km");
     }
-    Text bearing(text_[3], sizeof text_[3]);
+    FixedText bearing(text_[3], sizeof text_[3]);
     bearing.add(tr(Str::InitialBearing));
     bearing.add(" ");
     bearing.add_fixed(initial_bearing_deg(a, p), 0);
@@ -146,10 +101,10 @@ Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
     else if (id)
         picked = {Selection::Kind::Country, *id};
     if (city && places_ != nullptr) {
-        card_ = place_card(*places_, *city);
+        card_ = place_card(*places_, *city, card_lines_);
         card_ready_ = true;
     } else if (id) {
-        card_ = country_card(*countries_, *id);
+        card_ = country_card(*countries_, *id, card_lines_);
         card_ready_ = true;
     } else if (before) {
         card_ = nothing_selected_card(); // the click cleared a selection
