@@ -9,7 +9,7 @@ import tempfile
 with tempfile.TemporaryDirectory() as directory:
     trace = Path(directory) / 'view.txt'
     trace.write_text('wheel 0 20\ntick 150\ntick 151\n')
-    result = subprocess.run([sys.argv[1], '--size', '320x240', '--script', str(trace),
+    result = subprocess.run([sys.argv[1], '--size', '320x240', '--strict-script', '--script', str(trace),
                              '--idle-seconds', '2', '--verify-pixels', '--stats'],
                             capture_output=True, text=True, check=True)
     stats = json.loads(result.stdout)

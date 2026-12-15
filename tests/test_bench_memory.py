@@ -10,7 +10,7 @@ bench, root = sys.argv[1:]
 trace = str(Path(root) / "tests/data/trace1.txt")
 for width, height, mode in [(80, 60, []), (81, 61, ["--reference"]), (80, 60, ["--refine"])]:
     run = subprocess.run(
-        [bench, "--size", f"{width}x{height}", "--repeat", "1", *mode, trace],
+        [bench, "--strict", "--size", f"{width}x{height}", "--repeat", "1", *mode, trace],
         check=True, capture_output=True, text=True,
     )
     report = json.loads(run.stdout)

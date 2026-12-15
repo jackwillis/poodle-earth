@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
             results = []
             for flag, name in (('--refine', 'progressive'), ('--refine-finest', 'fresh')):
                 ppm = root / (name + '.ppm')
-                result = subprocess.run([bench, '--elevation', pack, flag, '--repeat', '1',
+                result = subprocess.run([bench, '--strict', '--elevation', pack, flag, '--repeat', '1',
                                          '--dump-ppm', str(ppm), str(trace)],
                                         capture_output=True, text=True, check=True)
                 stats = json.loads(result.stdout)
