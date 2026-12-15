@@ -87,12 +87,17 @@ constexpr std::size_t kMaxPlacedLabels = 32;
 //
 // `avoid` holds boxes the caller wants kept clear: labels placed by an earlier call, or marker
 // dots. A label beside its anchor is dropped if it would overlap one, and keeps kNeighbourGap
-// pixels from every other box. A centred label moves up, down, right or left (by half its size
-// plus kDuckMargin) to the first spot that is clear of `avoid`, and stays where it was if none is.
+// pixels from every other box. A centred label that covers one of them tries one step up, down,
+// right or left, in that order, and takes the first spot that fits the view and is clear of
+// `avoid` and of labels already placed; if none is, it is omitted. A step is half the label's
+// size plus kDuckMargin, at most kMaxLabelShift pixels, measured from the unmoved position, so a
+// placed label's centre is never more than kMaxLabelShift pixels from where it would sit
+// unmoved. This bounds how far a name strays; it does not keep the name inside its country.
 // Overlap with labels placed in this call still drops a label, as before.
 constexpr int kNeighbourGap = 2;
 constexpr int kMarkerGap = 4;
 constexpr int kDuckMargin = 4;
+constexpr int kMaxLabelShift = 12; // owner choice, 2026-12-07 (#38)
 std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> candidates,
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
                          std::span<const PlacedLabel> avoid = {});

@@ -191,8 +191,9 @@ void test_align_north_and_mode_toggle() {
     CHECK(!north_is_up(m.camera)); // the roll the trackball allows
     const LatLon c = center_of(m.camera);
     const double r = m.camera.radius_px;
+    const auto tilted_generation = m.generation;
     Effects fx = update(m, CommandIssued{6, Command::AlignNorth});
-    CHECK(fx.redraw && north_is_up(m.camera));
+    CHECK(fx.redraw && north_is_up(m.camera) && m.generation == tilted_generation + 1);
     CHECK_NEAR(center_of(m.camera).lat_deg, c.lat_deg, 1e-9);
     CHECK_NEAR(center_of(m.camera).lon_deg, c.lon_deg, 1e-9);
     CHECK_NEAR(m.camera.radius_px, r, 0.0);
@@ -406,8 +407,9 @@ void test_keys() {
     update(m, CommandIssued{7, Command::Left});
     fx = update(m, CommandIssued{8, Command::Reset});
     CHECK(fx.redraw && same_camera(m.camera, fresh().camera));
+    const auto home_generation = m.generation;
     fx = update(m, CommandIssued{9, Command::Reset});
-    CHECK(!fx.redraw); // already home
+    CHECK(!fx.redraw && fx.wake_after_ms == 0 && m.generation == home_generation);
 
     CHECK(m.layers.graticule);
     fx = update(m, CommandIssued{10, Command::ToggleGraticule});
@@ -608,10 +610,9 @@ void test_key_bindings() {
 void test_refine_progress() {
     Model m = fresh();
     CHECK(refine_progress(m, 0.3) == 1.0); // nothing refining
-    update(m, RegisterElevation{0, 360, 180});
-    update(m, RegisterElevation{1, 720, 360});
-    m.camera.radius_px = 400; // finest level wanted: two jobs, coarse then fine
-    update(m, Wheel{100, 0});
+    update(m, RegisterElevation{0, 180, 90});
+    update(m, RegisterElevation{1, 360, 180});
+    update(m, Wheel{100, 12}); // finest level wanted: two jobs, coarse then fine
     update(m, Tick{250});
     update(m, Tick{251});
     CHECK(m.refine_active);
@@ -645,13 +646,11 @@ void test_refine_progress() {
     update(m, RefinementFinished{m.generation, m.refine_level});
     update(m, RefinementFinished{m.generation, m.refine_level});
     CHECK(!m.refine_active);
-    m.camera.radius_px =
-        std::min(m.camera.radius_px * 6, max_radius_px(m.camera.width, m.camera.height));
-    update(m, Wheel{3000, 0});
+    CHECK(update(m, Wheel{3000, 40}).redraw);
+    CHECK(m.camera.radius_px / m.settled_camera.radius_px > kZoomPreviewMax);
     update(m, Tick{3250});
     update(m, Tick{3251});
-    if (m.camera.radius_px / m.settled_camera.radius_px > kZoomPreviewMax)
-        CHECK(m.refine_level != m.refine_target);
+    CHECK(m.refine_active && m.refine_level != m.refine_target);
 }
 
 void test_quality_profile_and_generation() {
@@ -696,8 +695,8 @@ void test_quality_wakes() {
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0 && !fx.redraw);
     fx = update(m, Tick{999999});
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0);
-    // Every accepted input invalidates settled work, even a mode toggle with no redraw.
-    fx = update(m, CommandIssued{2000, Command::ToggleDragMode});
+    // A camera change invalidates the previous stage and starts a new settle interval.
+    fx = update(m, CommandIssued{2000, Command::ZoomOut});
     CHECK(m.stage == QualityStage::Moving && fx.wake_after_ms == kSettleDelayMs);
     fx = update(m, Tick{1999}); // obsolete timer from before the input
     CHECK(m.stage == QualityStage::Moving && fx.wake_after_ms == kSettleDelayMs);
@@ -757,6 +756,75 @@ void test_quality_wakes() {
     CHECK(m.stage == QualityStage::Refine);
     fx = update(m, Repaint{});
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0);
+}
+
+void test_render_neutral_input_preserves_refinement() {
+    for (const int direction : {-1, 1}) {
+        Model at_limit = fresh();
+        update(at_limit, Wheel{10, direction * 40});
+        // This north-up camera is beyond the turntable's latitude clamp. Align North should
+        // leave it alone, including its center.
+        const auto clamped = at_limit.camera;
+        at_limit.camera =
+            make_camera({{89.95, 30.0}, 0.0, clamped.radius_px, clamped.width, clamped.height})
+                .value();
+        const auto started = start_refinement(at_limit);
+        CHECK(started.refine.has_value());
+        const RefinementFinished finished{at_limit.generation, at_limit.refine_level};
+        const auto zoom = direction < 0 ? Command::ZoomOut : Command::ZoomIn;
+        for (const bool active : {true, false}) {
+            Model before = at_limit;
+            if (!active)
+                update(before, finished);
+            CHECK(before.refine_active == active && before.has_settled == !active);
+            update(before, PointerDown{100, 80.0, 60.0});
+            update(before, PointerUp{110});
+            CHECK(before.pick_pending);
+            for (const Msg& msg :
+                 {Msg{Wheel{120, direction}}, Msg{Wheel{121, 0}}, Msg{CommandIssued{122, zoom}},
+                  Msg{CommandIssued{123, Command::AlignNorth}},
+                  Msg{CommandIssued{124, Command::ToggleDragMode}},
+                  Msg{CommandIssued{125, Command::Quit}}}) {
+                Model m = before;
+                const auto fx = update(m, msg);
+                CHECK(!fx.redraw && !fx.present_only && !fx.refine && !fx.pick &&
+                      fx.wake_after_ms == 0);
+                CHECK(m.generation == before.generation && m.stage == QualityStage::Refine &&
+                      m.stage_since_ms == before.stage_since_ms && m.pick_pending);
+                CHECK(same_camera(m.camera, before.camera));
+                CHECK(m.refine_active == active && m.refine_level == before.refine_level &&
+                      m.has_settled == before.has_settled &&
+                      same_camera(m.settled_camera, before.settled_camera));
+                const auto* command = std::get_if<CommandIssued>(&msg);
+                CHECK(fx.quit == (command && command->command == Command::Quit));
+                const bool toggled = command && command->command == Command::ToggleDragMode;
+                CHECK(m.drag_mode == (toggled ? DragMode::Trackball : DragMode::Turntable));
+                if (active) {
+                    update(m, finished);
+                    CHECK(m.has_settled && !m.refine_active &&
+                          same_camera(m.settled_camera, m.camera));
+                }
+            }
+        }
+    }
+}
+
+void test_render_changes_cancel_refinement() {
+    for (const Msg& msg :
+         {Msg{Wheel{200, 1}}, Msg{CommandIssued{200, Command::ZoomOut}},
+          Msg{CommandIssued{200, Command::ToggleGraticule}},
+          Msg{CommandIssued{200, Command::ToggleBorders}},
+          Msg{CommandIssued{200, Command::CycleStyle}}, Msg{RegisterElevation{0, 360, 180}}}) {
+        Model m = fresh();
+        const auto started = start_refinement(m);
+        CHECK(started.refine.has_value());
+        const RefinementFinished stale{m.generation, m.refine_level};
+        const auto fx = update(m, msg);
+        CHECK(fx.redraw && !fx.refine && fx.wake_after_ms == kSettleDelayMs);
+        CHECK(m.generation == stale.generation + 1 && m.stage == QualityStage::Moving &&
+              !m.refine_active);
+        CHECK(!update(m, stale).refine && !m.has_settled);
+    }
 }
 
 // A click without dragging changes nothing: same model, no effects, settled stage kept.
@@ -1366,6 +1434,8 @@ int main(int argc, char** argv) {
     test_key_bindings();
     test_quality_profile_and_generation();
     test_quality_wakes();
+    test_render_neutral_input_preserves_refinement();
+    test_render_changes_cancel_refinement();
     test_stage_trace_replay();
     test_toolbar_state();
     test_trace_text_round_trip();

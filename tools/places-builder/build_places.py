@@ -35,9 +35,18 @@ def ascii_name(name):
     if not kept.isascii():raise ValueError('untransliterated character in %r'%name)
     return kept.encode('ascii').strip()
 # Q3139: the inspected starter response included this French department; it is not a city.
+# Q7473516 and Q23696223: the large snapshot returns each of these alongside the item for the same
+# settlement, under the same English label and country, so the pack drew one city twice. Wikidata
+# records each as located in (P131) the item that is kept: Q7473516 is the Tokyo special wards
+# inside Tokyo (Q1490), and Q23696223 is a settlement item inside Cali (Q51103).
 # Q56037: East Berlin, dissolved in 1990, with a 1989 population; Q64 Berlin from the include
 # response replaces it (a different entity, not a relabelling).
-EXCLUDED={3139,56037}
+EXCLUDED={3139,7473516,23696223,56037}
+# Reviewed display names: Q number -> (English label in the pinned response, name shown). Only the
+# shown text changes; the item, coordinates, population and tier stay those of the same record.
+# Q116170766 is the city of Madrid ("capital and largest city of Spain", located in the municipality
+# Q2807); its English label carries a disambiguating "city".
+DISPLAY_NAMES={116170766:('Madrid city','Madrid')}
 def encode(records,version=1):
     """Version 2 records are (qid, name, lon, lat, tier); version 1 records have no tier."""
     if version not in (1,2):raise ValueError('version')
@@ -91,6 +100,9 @@ def select_large(bindings):
     taken={};chosen=[]
     for negative,qid,name,lon,lat,country in sorted(rows.values()):
         if -negative<MIN_POPULATION or taken.get(country,0)>=PER_COUNTRY:continue
+        if qid in DISPLAY_NAMES:
+            if name!=DISPLAY_NAMES[qid][0]:raise ValueError('display name source label %r'%name)
+            name=DISPLAY_NAMES[qid][1]
         taken[country]=taken.get(country,0)+1;chosen.append((qid,name,lon,lat,tier_of(-negative)))
     return chosen
 if __name__=='__main__':

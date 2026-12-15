@@ -30,7 +30,7 @@ foreach(kind atlas elevation landclasses countries places)
       ${CMAKE_BINARY_DIR}/embedded_${kind}.cpp ${TYPE}
     DEPENDS ${ROOT}/tools/embed_atlas.py ${ROOT}/data/${DATA})
 endforeach()
-# Floppy payload: atlas, one-degree elevation, land classes, country polygons and 304 cities.
+# Floppy payload: atlas, one-degree elevation, land classes, country polygons and 302 cities.
 add_application(${APP} CREATOR PdlE
   ${ROOT}/src/platform/os9/main.cpp ${ROOT}/src/platform/os9/clock_os9.cpp
   ${ROOT}/src/platform/os9/sidebar.cpp

@@ -1,6 +1,6 @@
 Poodle Earth - Classic PowerPC ReadMe
 
-Poodle Earth v0.1.4
+Poodle Earth v0.1.5
 
 An offline, software-rendered globe: drag to turn it, zoom in, and click a
 country or city for its information card. Nothing is downloaded or sent;
@@ -58,7 +58,7 @@ KNOWN LIMITS
  - The original v0.1.0 could leave an unfinished globe edge; turn or zoom
    to repaint.
  - The data is small: 1:110 million-scale coastlines and borders,
-   one-degree terrain, 304 large cities. Small islands, small countries
+   one-degree terrain, 302 large cities. Small islands, small countries
    and many cities are missing. It is a globe, not a street atlas.
  - Place names are plain ASCII. The window has no icon of its own yet.
  - The window size is limited by the memory available to the application.
