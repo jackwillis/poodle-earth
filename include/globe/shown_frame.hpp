@@ -16,6 +16,11 @@ namespace globe {
 // Settled frames get the full overlays (night shading, country fill); frames that move or are still
 // refining get the cheap ones. `job_active`: a refinement job is still stepping.
 bool frame_settled(const Model& model, bool job_active);
+// Native labels may be drawn: the view has settled after release (the first Refine frame on), and
+// no drag holds presentation. It does not wait for refinement to finish, so names can sit over
+// still-coarse terrain (owner decision, #256, 2026-12-07). Labels only: overlays, hover and the
+// progress bar keep frame_settled.
+bool labels_ready(const Model& model);
 // Progress-bar fraction 0..1 while a refinement runs (between two levels too), or -1 for no bar.
 // `job` may be null.
 double bar_progress(const Model& model, const RefinementJob* job);
