@@ -116,7 +116,9 @@ double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
 }
 
-class App {
+// One App per process: members stay grouped by role rather than packed by size (the analyzer's
+// order would save 56 bytes).
+class App {                   // NOLINT(clang-analyzer-optin.performance.Padding)
     friend struct ResizeTest; // X11 integration fixture; no runtime failure-injection switches.
   public:
     App(Display* dpy, const Scene& scene, ElevationPacks& packs, const Options& opt)
