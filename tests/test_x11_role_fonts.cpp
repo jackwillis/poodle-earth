@@ -81,6 +81,41 @@ int main() {
             "A line of body text that is long enough to need wrapping in a narrow card.";
         card.line_count = 1;
         info.show(card); // wraps in the body font and draws; must not crash with either font null
+        CHECK(info.title_rows() == 1 && info.body_top() == 48); // a short title keeps one row
+        // A long title wraps in the font it is drawn in onto two rows inside the text room, and
+        // the body moves down by the extra row (#367). Seen clipped on 2026-11-29.
+        {
+            XFontStruct* title_font = info.heading_font() ? info.heading_font() : body;
+            const auto measure = [&](std::string_view text) {
+                return XTextWidth(title_font, text.data(), static_cast<int>(text.size()));
+            };
+            const int room = 220 - 28 - 8;
+            InfoCard country;
+            country.title = "Democratic Republic of the Congo";
+            country.lines[0] = "Region: Middle Africa";
+            country.line_count = 1;
+            info.show(country);
+            std::printf("title %d px in %d: %u rows, body at %d\n", measure(country.title), room,
+                        info.title_rows(), info.body_top());
+            if (measure(country.title) > room) {
+                CHECK(info.title_rows() == 2);
+                CHECK(measure(info.title_row(0)) <= room && measure(info.title_row(1)) <= room);
+                CHECK(std::string(info.title_row(0)) + " " + std::string(info.title_row(1)) ==
+                      std::string(country.title));
+                CHECK(info.body_top() > 48);
+            } else {
+                CHECK(info.title_rows() == 1 && info.body_top() == 48);
+            }
+            // More than two rows' worth: the second row keeps the rest of the title.
+            InfoCard longer;
+            longer.title = "A title with many words that cannot fit on two rows of a narrow card";
+            info.show(longer);
+            CHECK(info.title_rows() == 2);
+            const std::string_view last = info.title_row(1);
+            CHECK(last.ends_with("narrow card"));
+            info.show(card);
+            CHECK(info.title_rows() == 1 && info.body_top() == 48);
+        }
         // The GC drawing the body is never left on the heading font. With a body font it is the
         // body font; with none it is the server default, even when a heading font is set.
         InfoWindow reference(d);

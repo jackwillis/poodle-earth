@@ -85,7 +85,8 @@ void InfoWindow::show(InfoCard card) {
     rewrap();
     draw();
 }
-// Breaks the card's lines to the width left of the scroll bar, in the GC's font.
+// Breaks the card's lines to the width left of the scroll bar, in the GC's font, and the title in
+// the font it is drawn in (the heading font, or the GC's font without one).
 void InfoWindow::rewrap() {
     XFontStruct* font = XQueryFont(display_, XGContextFromGC(gc_));
     if (!font)
@@ -94,10 +95,31 @@ void InfoWindow::rewrap() {
     wrapped_ = wrap_card(card_, room, [&](std::string_view text) {
         return XTextWidth(font, text.data(), static_cast<int>(text.size()));
     });
+    XFontStruct* title_font = heading_ ? heading_ : font;
+    InfoCard title;
+    title.lines[0] = card_.title;
+    title.line_count = card_.title.empty() ? 0 : 1;
+    title_ = wrap_card(title, room, [&](std::string_view text) {
+        return XTextWidth(title_font, text.data(), static_cast<int>(text.size()));
+    });
+    if (title_.count > kTitleRows) { // the last row keeps the rest, clipped like before
+        const std::string_view& last = title_.rows[kTitleRows - 1];
+        const auto start = static_cast<std::size_t>(last.data() - card_.title.data());
+        title_.rows[kTitleRows - 1] = card_.title.substr(start);
+        title_.count = kTitleRows;
+    }
+    title_step_ = title_font->ascent + title_font->descent + 2;
     XFreeFontInfo(nullptr, font, 1);
 }
+int InfoWindow::body_top() const {
+    const unsigned extra = title_.count > 1 ? title_.count - 1 : 0;
+    return 48 + static_cast<int>(extra) * title_step_;
+}
+int InfoWindow::visible_lines() const {
+    return std::max(1, (height_ - body_top()) / 20);
+}
 void InfoWindow::scroll(int lines) {
-    const int visible = std::max(1, (height_ - 48) / 20);
+    const int visible = visible_lines();
     const int next =
         std::clamp(offset_ + lines, 0, std::max(0, static_cast<int>(wrapped_.count) - visible));
     if (next != offset_) {
@@ -121,12 +143,13 @@ void InfoWindow::draw() {
         XSetForeground(display_, title_gc, BlackPixel(display_, screen));
         XSetClipRectangles(display_, title_gc, 0, 0, &clip, 1, Unsorted);
     }
-    XDrawString(display_, window_, title_gc, 8, 22, card_.title.data(),
-                static_cast<int>(card_.title.size()));
-    const int visible = std::max(1, (height_ - 48) / 20);
+    for (unsigned i = 0; i < title_.count; ++i)
+        XDrawString(display_, window_, title_gc, 8, 22 + static_cast<int>(i) * title_step_,
+                    title_.rows[i].data(), static_cast<int>(title_.rows[i].size()));
+    const int visible = visible_lines();
     for (int i = 0; i < visible && offset_ + i < static_cast<int>(wrapped_.count); ++i) {
         const auto line = wrapped_.rows[static_cast<unsigned>(offset_ + i)];
-        XDrawString(display_, window_, gc_, 8, 48 + 20 * i, line.data(),
+        XDrawString(display_, window_, gc_, 8, body_top() + 20 * i, line.data(),
                     static_cast<int>(line.size()));
     }
     XSetClipMask(display_, gc_, 0);
@@ -155,7 +178,7 @@ bool InfoWindow::handle(const XEvent& e) {
         const int x = e.type == ButtonPress ? e.xbutton.x : e.xmotion.x;
         const int y = e.type == ButtonPress ? e.xbutton.y : e.xmotion.y;
         if (x >= width_ - 24) {
-            const int visible = std::max(1, (height_ - 48) / 20),
+            const int visible = visible_lines(),
                       max = std::max(0, static_cast<int>(wrapped_.count) - visible);
             scroll((std::max(0, y - 8) * max / std::max(1, height_ - 16)) - offset_);
         }
