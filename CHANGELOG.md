@@ -16,6 +16,7 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
+- The city of Madrid is labelled Madrid rather than "Madrid city".
 
 ## 0.1.4 — 2026-12-05
 
