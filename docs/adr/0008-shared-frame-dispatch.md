@@ -1,6 +1,6 @@
 # ADR 0008 — Shared dispatch for retained globe frames
 
-**Status** · Proposed, 2026-12-14. Owner review under [#256](https://github.com/jackwillis/poodle-earth/issues/256).
+**Status** · Proposed, 2026-12-14. The owner approved trying shared dispatch with Classic and X11 in principle. ADR acceptance is pending review under [#256](https://github.com/jackwillis/poodle-earth/issues/256).
 **Scope** · Revisit only [ADR 0002 D6](0002-rendering-shared-code-and-usability.md#decisions).
 
 ## Proposed decision
@@ -171,6 +171,22 @@ release, and accept an obsolete completion. The corresponding independent assert
 Compare frame identities, compatible layers and job requests. Allow native row counts, wall-clock
 cadence, and glyph rasterization to vary. A normalized replay proves decision parity for the fixture.
 
+### Follow-up replay — country label continuity at refinement start
+
+Present a final moving frame with a country label that remains enabled and fits the same displayed
+view. Hold the camera, viewport, style and font metrics fixed. Enter refinement and offer a first
+eligible refined frame while deliberately delaying replacement label placement through at least one
+presentation. Assert that the plan still supplies the compatible moving-frame label on every
+presentation before the replacement is ready. A refined presentation with a blank label step fails
+the replay. Then make a replacement placement with a different label set ready and assert that the
+next eligible presentation uses the new set. As a negative control, clear the old
+placement on entry to Refine and verify that the continuity assertion fails. At the native boundary,
+compare successive window presentations to check that pixel submission carries or redraws the label.
+
+Track this separately under #256. Confirm the affected build and trace the last moving frame
+through the first refined presentations to establish the cause. This follow-up can proceed
+independently of the retained-frame fixes. [Label flash observation](https://github.com/jackwillis/poodle-earth/issues/256#issuecomment-7717827167).
+
 ## Migration and decision gate
 
 1. **Classic retained repaint.** Review [#267 / PR #354](https://github.com/jackwillis/poodle-earth/pull/354)
@@ -183,19 +199,17 @@ cadence, and glyph rasterization to vary. A normalized replay proves decision pa
    readback at depths 16 and 24. Compare against the prior approved pixels and the post-release
    composition. Exercise held early/mid/finished refinement and a blank surface. This PR can
    prove the rule with adapter-local code on top of the merged #262 expose fix.
-3. **Capture the common contract and compare implementations.** Add the normalized replay and
-   failure cases against the real adapter decision paths. Once the retained-frame fixes and review
-   evidence exist, try the value-level function on both callers in one extraction PR. Keep the
-   native behavior and resources from steps 1 and 2. Compare replay, X11 readback and Classic
-   cross-builds on the adapter-local and extracted revisions. Keep the extraction only if it removes
-   duplicated decisions about invalidation, capture eligibility and release while preserving both
-   adapters' ordering. Resolve any deterministic regression before moving on.
-4. **Qualify the extracted boundary, then review layers separately.** An owner-run G4 A/B on the
-   same OS, display depth, viewport, edition and app partition should record revisions and artifact
-   hashes, observed motion/refinement continuity, event turn and capture/copy times, release-to-first
-   eligible presentation, and peak memory including resize. Cross-builds establish buildability.
-   They leave native appearance, timing and memory for the owner run. Track the first-Refine label
-   flash separately and use #346 to compare label cadences and cost before any layer-policy change.
+3. **Compare shared dispatch with the two adapter-local implementations.** After the Classic and
+   X11 fixes, run the normalized replay against both real adapter paths. Try the value-level function
+   on both callers in one extraction PR. Compare replay, X11 readback and Classic cross-builds on
+   the adapter-local and extracted revisions. Review which decisions about invalidation, capture
+   eligibility and release the function removes, and verify that each adapter keeps its native
+   ordering. Resolve any deterministic regression before moving on.
+4. **Decide after the G4 comparison.** An owner-run G4 A/B on the same OS, display depth, viewport,
+   edition and app partition should record revisions and artifact hashes, observed motion/refinement
+   continuity, event turn and capture/copy times, release-to-first eligible presentation, and peak
+   memory including resize. Cross-builds establish buildability. Keep the extraction only if it
+   removes duplicated decisions, preserves native ordering, and passes the G4 comparison.
 
 **When to keep adapter-local dispatch.** Prefer the local fixes plus the common replay if they
 leave only a few clear branches, or if the extraction introduces duplicated bookkeeping, native
