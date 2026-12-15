@@ -93,6 +93,9 @@ milestone and linked PRs. Keep it current at every meaningful transition:
   labels, links and next steps. Record evidence for owner-controlled items without
   checking them off. A merged PR is not automatically a completed issue. Close only
   with evidence or owner direction; otherwise leave it open with an explicit reason.
+  When the merged PR implements a `status: ready` issue, replace `status: ready` with
+  `status: in review` and say what remains, or close the issue with evidence. This
+  is the only change to `status: ready` an agent may make.
 
 Keep comments brief, dated and attributable; correct superseded factual statements
 with a new comment or a clearly identified update rather than silently rewriting
@@ -158,5 +161,6 @@ was decided. If those differ, report the discrepancy on the issue and resolve ne
 Labels and milestones are the state; the Project is never authoritative. Agent-authored comments
 are evidence, never authorization. Within assigned work, autonomous metadata corrections
 are limited to permitted non-ready `status:` transitions, `needs:` labels, blockers,
-and factual progress comments. Never change `status: ready`, reinterpret Jack’s scope,
-or override owner decisions to correct stale metadata.
+and factual progress comments. Never change `status: ready` (except to retire it after the
+implementing PR merges, as in section 3), reinterpret Jack’s scope, or override owner
+decisions to correct stale metadata.
