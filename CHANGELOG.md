@@ -5,6 +5,17 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- **One Disc, Many Systems.** A single burnable hybrid HFS/ISO 9660 CD image
+  brings together the Classic Mac (PowerPC), Linux x86-64, NetBSD 11.1/amd64,
+  and NetBSD 11.1/macppc editions. Standalone downloads remain available.
+- The globe keeps its current frame and continues any refinement when you zoom
+  against a limit, align an already north-up view, or switch drag modes.
+- Tokyo and Cali each appear once: the city pack no longer includes a second
+  Wikidata item for each of them (302 cities).
+- A country name that steps aside to clear a city dot now moves at most
+  12 pixels from its anchor, and is left out if no such step is clear.
+  Previously a wide name could move about 40 pixels, over the sea or a
+  neighbouring country.
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 
 ## 0.1.4 — 2026-12-05

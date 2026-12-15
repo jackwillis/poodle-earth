@@ -180,8 +180,10 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
         if (avoided(box)) {
             if (beside)
                 continue; // a label beside its marker is dropped, never moved
-            // Try up, down, right, then left before dropping the label.
-            const int up = height / 2 + kDuckMargin, across = width / 2 + kDuckMargin;
+            // Try up, down, right, then left before dropping the label. Each step starts from the
+            // unmoved box, and none is longer than kMaxLabelShift.
+            const int up = std::min(height / 2 + kDuckMargin, kMaxLabelShift);
+            const int across = std::min(width / 2 + kDuckMargin, kMaxLabelShift);
             const std::array<std::array<int, 2>, 4> moves{
                 {{0, -up}, {0, up}, {across, 0}, {-across, 0}}};
             for (const auto& move : moves) {

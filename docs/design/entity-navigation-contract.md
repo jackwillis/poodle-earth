@@ -87,7 +87,7 @@ Starting points to validate or revise by measurement. Record actual ABI sizes an
 
 ## Prerequisites and owner decisions
 
-The current source locks contain no admin-1 polygon layer, Madison is absent from the shipped 304-city pack, and geographic decisions in the research overlay remain unapproved. The source-backed path cannot yet be built from reviewed repository data.
+The current source locks contain no admin-1 polygon layer, Madison is absent from the shipped 302-city pack, and geographic decisions in the research overlay remain unapproved. The source-backed path cannot yet be built from reviewed repository data.
 
 - **P1 (#53):** approve one pinned admin-1 fixture source only after provenance, licence and coverage review. Natural Earth is a candidate, not an approved choice. The source-backed catalog experiment waits for this decision.
 - **P2 (#52/#53):** review entity granularity and United States/Wisconsin/Madison identity, parent and anchor assertions through the `basis_sha256`-bound review workflow (`atlas/research/reviews.py`). Extend current kinds/validators explicitly where needed; no invented approvals.

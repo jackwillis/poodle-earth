@@ -73,7 +73,7 @@ Host checks and cross-builds do not replace native acceptance on Classic Mac OS.
 
 The built-in atlas combines **[Natural Earth](https://www.naturalearthdata.com/)** coastlines and boundaries, **[NOAA NCEI ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model)** elevation and bathymetry, **[Wikidata](https://www.wikidata.org/)** places, and adapted **[RESOLVE Ecoregions](https://ecoregions.world/)** biome classes.
 
-The data are simplified for older computers: the current atlas contains **304 city points**, coarse terrain and generalized borders. Small islands, some countries and many cities are missing; there are no street maps. Boundaries are cartographic references, not statements about political status.
+The data are simplified for older computers: the current atlas contains **302 city points**, coarse terrain and generalized borders. Small islands, some countries and many cities are missing; there are no street maps. Boundaries are cartographic references, not statements about political status.
 
 See the [complete credits and license notices](data/DATA-CREDITS.txt), [source provenance](data/SOURCES.md) and [data licensing policy](docs/licensing-policy.md). Geographic datasets retain their own licenses; Poodle Earth code is **GNU GPL, version 3 or later**.
 

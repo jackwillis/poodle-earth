@@ -104,7 +104,7 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
   Page Up / Page Down or `+` / `-`. A wheel driver may map to those keys.
 - **Unfinished globe edge in v0.1.0:** turn or zoom to repaint.
 - **Missing island, country or city:** this compact atlas uses 1:110 million-scale
-  outlines, one-degree terrain and 304 cities. It is not a street atlas.
+  outlines, one-degree terrain and 302 cities. It is not a street atlas.
 
 ## Unix source builds
 

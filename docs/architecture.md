@@ -25,7 +25,10 @@ The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved
 highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
 and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
 `picked place INDEX`. An active drag or camera, size, data or style change can invalidate old
-screen work.
+screen work. Wheel and core commands keep the current stage, generation and refinement work
+when they leave the camera, rendered layers and terrain style unchanged. This includes zoom at
+either limit, aligning an already north-up view and switching drag modes. The drag mode still
+changes how subsequent input moves the camera.
 
 Atlas views borrow their backing bytes. Decoded grids, cached unit vectors, shading indices and
 workspaces allocate at load. Refinement can allocate a line layer and pixel list when a job starts,
