@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Jack Willis
 """Unit tests for tools/check_public_hygiene.py. Run: python3 -m unittest tests/test_public_hygiene.py"""
+import contextlib
+import io
 from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import check_public_hygiene as hygiene  # noqa: E402
@@ -54,6 +57,48 @@ class CheckName(unittest.TestCase):
         self.assertFalse(hygiene.check_name("docs/history/handoff-20261101.md"))
 
 
+class PrivateNames(unittest.TestCase):
+    def test_matches_whole_words_ignoring_case(self):
+        found = hygiene.scan_text("f", "ran on Gamma, then gamma.local\ngammaray stays", ("gamma",))
+        self.assertEqual([(n, rule) for n, rule, _ in found],
+                         [(1, "private-name"), (1, "private-name")])
+
+    def test_no_names_means_no_name_findings(self):
+        self.assertEqual(hygiene.scan_text("f", "ran on gamma"), [])
+
+    def test_reads_names_skipping_comments_and_blanks(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "private-names"
+            path.write_text("# hosts\n\ngamma\n  delta-box  \n")
+            self.assertEqual(hygiene.read_private_names(path), ("gamma", "delta-box"))
+            self.assertEqual(hygiene.read_private_names(Path(d) / "missing"), ())
+
+
+class Stdin(unittest.TestCase):
+    def run_stdin(self, text, names=None):
+        with tempfile.TemporaryDirectory() as d:
+            argv = ["--stdin", "--root", d]
+            if names is not None:
+                path = Path(d) / "names"
+                path.write_text(names)
+                argv += ["--names", str(path)]
+            out = io.StringIO()
+            with mock.patch("sys.stdin", io.StringIO(text)), contextlib.redirect_stdout(out):
+                status = hygiene.main(argv)
+            return status, out.getvalue()
+
+    def test_flags_a_draft_comment(self):
+        status, out = self.run_stdin("System: NetBSD gamma 11.1\nstaged at 10.1.2.3\n", "gamma\n")
+        self.assertEqual(status, 1)
+        self.assertIn("<stdin>:1: private-name: gamma", out)
+        self.assertIn("<stdin>:2: private-ip: 10.1.2.3", out)
+
+    def test_clean_draft_passes(self):
+        status, out = self.run_stdin("System: NetBSD 11.1 macppc, staged and read back\n", "gamma\n")
+        self.assertEqual(status, 0)
+        self.assertIn("0 finding(s)", out)
+
+
 class TreeAndArchive(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -75,6 +120,15 @@ class TreeAndArchive(unittest.TestCase):
         self.add("c.txt", "at 192.168.9.9")
         self.assertEqual([f[2] for f in hygiene.scan_tree(self.root)], ["private-ip"])
         self.assertEqual([f[3] for f in hygiene.scan_links(self.root)], ["gone.md"])
+
+    def test_tree_scan_reads_untracked_private_names(self):
+        self.add("a.md", "built on Gamma")
+        info = self.root / ".git" / "info"
+        info.mkdir(parents=True, exist_ok=True)
+        (info / "private-names").write_text("gamma\n")
+        names = hygiene.read_private_names(hygiene.private_names_path(self.root))
+        self.assertEqual([f[2] for f in hygiene.scan_tree(self.root, names)], ["private-name"])
+        self.assertEqual(hygiene.scan_tree(self.root), [])
 
     def test_archive_scan_strips_top_directory(self):
         archive = self.root / "src.tar.gz"
