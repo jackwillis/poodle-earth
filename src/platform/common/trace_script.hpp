@@ -27,7 +27,7 @@ inline TraceLoad load_trace(std::string_view text, std::vector<Msg>& out, bool s
         ++number;
         const std::string_view line = text.substr(pos, end - pos);
         const TraceLine parsed = classify_trace_line(line);
-        if (parsed.kind == TraceLineKind::message) {
+        if (parsed.msg) { // exactly when parsed.kind is message
             out.push_back(*parsed.msg);
         } else if (parsed.kind == TraceLineKind::invalid) {
             if (strict) {

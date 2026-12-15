@@ -44,10 +44,11 @@ int main(int argc, char** argv) {
         valid.push_back(std::string("key 9 ") + command_name(static_cast<Command>(k)));
     for (const auto& line : valid) {
         const TraceLine parsed = classify_trace_line(line);
+        const auto direct = parse_message(line);
         CHECK(parsed.kind == TraceLineKind::message);
-        CHECK(parsed.msg.has_value() && parse_message(line).has_value());
-        if (parsed.msg && parse_message(line))
-            CHECK(parsed.msg->index() == parse_message(line)->index());
+        CHECK(parsed.msg.has_value() && direct.has_value());
+        if (parsed.msg && direct)
+            CHECK(parsed.msg->index() == direct->index());
     }
 
     // Invalid: unknown tokens, wrong arity, bad times, bad coordinates, limits.
