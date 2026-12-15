@@ -94,12 +94,18 @@ constexpr std::size_t kMaxPlacedLabels = 32;
 // placed label's centre is never more than kMaxLabelShift pixels from where it would sit
 // unmoved. This bounds how far a name strays; it does not keep the name inside its country.
 // Overlap with labels placed in this call still drops a label, as before.
+//
+// `first` lists candidate indexes (into `candidates`) placed before all the others, in priority
+// order among themselves; the rest follow in priority order. A held drag passes the country names
+// shown in its previous frame, so a shown name keeps its place, and its slot under the cap, while
+// neighbours and dots shift (#346). Indexes outside the batch are ignored.
 constexpr int kNeighbourGap = 2;
 constexpr int kMarkerGap = 4;
 constexpr int kDuckMargin = 4;
 constexpr int kMaxLabelShift = 12; // owner choice, 2026-12-07 (#38)
 std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> candidates,
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
-                         std::span<const PlacedLabel> avoid = {});
+                         std::span<const PlacedLabel> avoid = {},
+                         std::span<const std::size_t> first = {});
 
 } // namespace globe

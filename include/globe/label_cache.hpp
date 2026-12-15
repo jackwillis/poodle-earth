@@ -5,6 +5,7 @@
 #pragma once
 #include "globe/app.hpp"
 #include "globe/label_layout.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -38,6 +39,21 @@ struct LabelPlacement {
     bool valid_for(const LabelPlacementKey& k) const { return key && *key == k; }
     void clear() { *this = {}; }
 };
+
+// The candidate indexes of the country names in the last placement, written to `out` for
+// place_labels' `first`, so a held drag keeps the names its previous frame showed (#346). Country
+// names come first in the placed storage and index the fixed country list, so the indexes stay
+// valid across frames. Nothing when nothing was placed. Returns how many were written.
+inline std::size_t previous_country_candidates(const LabelPlacement& placement,
+                                               std::span<const PlacedLabel> placed,
+                                               std::span<std::size_t> out) {
+    if (!placement.key)
+        return 0;
+    const std::size_t count = std::min({placement.countries, placed.size(), out.size()});
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = placed[i].candidate;
+    return count;
+}
 
 // Re-points labels placed from a filtered `batch` at the caller's full candidate list, through
 // each candidate's `source`, so they stay drawable after the batch is refilled. Requires that

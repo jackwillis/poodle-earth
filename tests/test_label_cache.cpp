@@ -33,11 +33,12 @@ Model two_level_model(std::uint64_t& t) {
 } // namespace
 
 int main() {
-    // labels_ready: from the first Refine frame, before refinement finishes; never while moving,
-    // settling or held by a drag.
+    // Country labels may follow a held drag. The normal country/city label set remains ready from
+    // the first Refine frame after release, before refinement finishes.
     {
         Model m = initial_model(400, 300);
         CHECK(m.stage != QualityStage::Refine && !labels_ready(m));
+        CHECK(!country_labels_during_drag(m));
         std::uint64_t t = 0;
         m = two_level_model(t);
         CHECK(m.stage == QualityStage::Refine);
@@ -46,22 +47,25 @@ int main() {
         CHECK(!frame_settled(m, true)); // overlays, hover and the bar still wait
         CHECK(labels_ready(m) && !frame_settled(m, false));
 
-        // A drag moves the view: no labels while it is held, settling, or before refining.
+        // Country labels may follow an active drag; the full label set waits for refinement.
         (void)update(m, PointerDown{t, 200, 150});
         CHECK(labels_ready(m)); // a press alone changes nothing
+        CHECK(!country_labels_during_drag(m));
         (void)update(m, PointerMove{t + 10, 230, 150});
         CHECK(m.drag_active && presentation_held(m) && !labels_ready(m));
+        CHECK(country_labels_during_drag(m));
         (void)update(m, PointerUp{t + 20});
         t += 20;
         CHECK(m.stage == QualityStage::Moving && !labels_ready(m));
+        CHECK(!country_labels_during_drag(m));
         t += kSettleDelayMs;
         (void)update(m, Tick{t});
         CHECK(m.stage == QualityStage::Settle && !labels_ready(m)); // not at Settle (owner)
         settle(m, t);
         CHECK(m.stage == QualityStage::Refine && labels_ready(m));
 
-        // A drag that pauses long enough starts refining while held: still no labels until
-        // release, then at once, with no view change.
+        // A drag that pauses long enough starts refining while held: country labels remain on the
+        // held view; all label tiers become ready at release, with no view change.
         (void)update(m, PointerDown{t, 200, 150});
         (void)update(m, PointerMove{t + 10, 240, 150});
         t += 10 + kDragPauseMs;
@@ -69,9 +73,11 @@ int main() {
         t += kRefineDelayMs;
         (void)update(m, Tick{t});
         CHECK(m.stage == QualityStage::Refine && presentation_held(m) && !labels_ready(m));
+        CHECK(country_labels_during_drag(m));
         const auto generation = m.generation;
         (void)update(m, PointerUp{t + 1});
         CHECK(m.generation == generation && labels_ready(m));
+        CHECK(!country_labels_during_drag(m));
     }
 
     // The placement key: a camera, size, data or style change invalidates; presentation-only
@@ -137,6 +143,27 @@ int main() {
         placed[1].candidate = 0;
         rebase_placed_labels(batch, placed);
         CHECK(placed[0].candidate == 4 && placed[1].candidate == 17);
+    }
+
+    // The previous frame's country names, for a held drag (#346): only the country part of the
+    // placed storage, only when something was placed, and never past the output.
+    {
+        std::array<PlacedLabel, 4> placed{};
+        placed[0].candidate = 7;
+        placed[1].candidate = 2;
+        placed[2].candidate = 30; // a city, after the countries
+        LabelPlacement placement;
+        placement.countries = 2;
+        placement.large_cities = 1;
+        std::array<std::size_t, 4> out{};
+        CHECK(previous_country_candidates(placement, placed, out) == 0); // no key: nothing placed
+        placement.key = LabelPlacementKey{};
+        CHECK(previous_country_candidates(placement, placed, out) == 2);
+        CHECK(out[0] == 7 && out[1] == 2 && out[2] == 0);
+        CHECK(previous_country_candidates(placement, placed, std::span(out).first(1)) == 1);
+        CHECK(previous_country_candidates(placement, std::span(placed).first(1), out) == 1);
+        placement.clear();
+        CHECK(previous_country_candidates(placement, placed, out) == 0);
     }
     return TEST_MAIN_RESULT();
 }

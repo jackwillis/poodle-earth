@@ -88,6 +88,34 @@ int main() {
     CHECK(calls == static_cast<int>(kMaxPlacedLabels));
     CHECK(large_output.back() == PlacedLabel{});
 
+    // `first` (#346): listed candidates go before all others. "same" (priority 1) now keeps the
+    // spot "map!" (priority 10) would take, and "map!" is dropped as the overlapping one; the rest
+    // of the order is unchanged. Indexes outside the batch are ignored.
+    {
+        const std::array<std::size_t, 2> keep{0, 99};
+        std::array<PlacedLabel, 4> sticky{};
+        CHECK(place_labels(camera, candidates, measure, &calls, sticky, {}, keep) == 3);
+        CHECK(sticky[0] == (PlacedLabel{0, 56, 66, {54, 60, 74, 68}}));
+        CHECK(sticky[1] == expected[1] && sticky[2] == expected[2]);
+        const std::array<std::size_t, 1> outside{99};
+        CHECK(place_labels(camera, candidates, measure, &calls, sticky, {}, outside) == 3);
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            CHECK(sticky[i] == expected[i]);
+    }
+    // A listed candidate also keeps its slot under the cap: with 33 equal points and room for 32,
+    // listing the 33rd places it and drops the 32nd instead.
+    {
+        const std::array<std::size_t, 1> keep{kMaxPlacedLabels};
+        CHECK(place_labels(camera, std::span(many).first(kMaxPlacedLabels + 1), measure, &calls,
+                           std::span(large_output).first(kMaxPlacedLabels), {},
+                           keep) == kMaxPlacedLabels);
+        CHECK(large_output[0].candidate == kMaxPlacedLabels);
+        bool dropped = true;
+        for (std::size_t i = 0; i < kMaxPlacedLabels; ++i)
+            dropped &= large_output[i].candidate != kMaxPlacedLabels - 1;
+        CHECK(dropped);
+    }
+
     // A label beside its marker sits to the right with a gap, keeps clear of neighbours and of
     // labels an earlier call placed.
     const auto beside = [&](int x, int y, std::string_view text, int priority) {
