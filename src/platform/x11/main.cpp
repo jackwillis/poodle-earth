@@ -116,6 +116,13 @@ double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
 }
 
+// The X error code seen during a verification read-back (--verify-pixels only, single thread).
+static int g_readback_error = 0;
+static int trap_readback_error(Display*, XErrorEvent* error) {
+    g_readback_error = error->error_code;
+    return 0;
+}
+
 // One App per process: members stay grouped by role rather than packed by size (the analyzer's
 // order would save 56 bytes).
 class App {                   // NOLINT(clang-analyzer-optin.performance.Padding)
@@ -290,6 +297,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"wake_ticks\": %zu,\n  \"quality_stage\": %d,\n", wake_ticks_,
                     static_cast<int>(model_.stage));
         std::printf("  \"verified_frames\": %zu,\n", verified_frames_);
+        std::printf("  \"verify_skipped\": %zu,\n", verify_skipped_);
         std::printf("  \"refine_bands\": %zu,\n  \"refine_work_ms\": %.4f,\n", refine_bands_,
                     refine_work_ms_);
         std::printf(
@@ -623,8 +631,31 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         // What the window should hold: the frame as last shown, overlays and progress bar included.
         const Framebuffer& fb = shown_frame_ != nullptr ? *shown_frame_ : *fb_;
-        XImage* actual = XGetImage(dpy_, win_, 0, 0, static_cast<unsigned>(fb.width()),
-                                   static_cast<unsigned>(fb.height()), AllPlanes, ZPixmap);
+        // A window manager can shrink a new window before its ConfigureNotify reaches us (#358).
+        // Reading a rectangle larger than the window is a BadMatch, so such a frame is skipped and
+        // counted, not compared; the next frame at the accepted size is verified as usual.
+        XWindowAttributes attributes{};
+        if (!XGetWindowAttributes(dpy_, win_, &attributes) || attributes.map_state != IsViewable ||
+            attributes.width < fb.width() || attributes.height < fb.height()) {
+            ++verify_skipped_;
+            return true;
+        }
+        // The size can still change between that query and the read; trap the error instead of
+        // letting Xlib's default handler end the process.
+        XImage* actual = nullptr;
+        {
+            XSync(dpy_, False);
+            g_readback_error = 0;
+            const auto previous = XSetErrorHandler(trap_readback_error);
+            actual = XGetImage(dpy_, win_, 0, 0, static_cast<unsigned>(fb.width()),
+                               static_cast<unsigned>(fb.height()), AllPlanes, ZPixmap);
+            XSync(dpy_, False);
+            XSetErrorHandler(previous);
+        }
+        if (actual == nullptr && g_readback_error == BadMatch) {
+            ++verify_skipped_;
+            return true;
+        }
         if (actual == nullptr) {
             std::fprintf(stderr, "poodle-earth: XGetImage failed\n");
             return false;
@@ -1363,6 +1394,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double refine_work_ms_ = 0;
     bool pixels_ok_ = true;
     std::size_t verified_frames_ = 0;
+    std::size_t verify_skipped_ = 0; // frames not read back because the window was smaller (#358)
     bool need_redraw_ = true;
     bool first_expose_ = false;
     bool help_shown_ = false;
