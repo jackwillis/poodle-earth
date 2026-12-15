@@ -154,12 +154,6 @@ endif()
 
 find_package(X11)
 if(X11_FOUND AND TARGET globe_embedded_atlas)
-  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/embed_atlas.py
-      ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp FineElevation
-    DEPENDS data/elevation-0.5deg.gelv tools/embed_atlas.py)
-  add_library(globe_embedded_fineelevation ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp)
-  target_link_libraries(globe_embedded_fineelevation PUBLIC globe_core)
   add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
   add_custom_target(x11_build_revision
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
@@ -169,7 +163,7 @@ if(X11_FOUND AND TARGET globe_embedded_atlas)
     VERBATIM)
   add_dependencies(poodle-earth-x11 x11_build_revision)
   target_include_directories(poodle-earth-x11 PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-  target_link_libraries(poodle-earth-x11 PRIVATE globe_embedded_fineelevation globe_embedded_places globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+  target_link_libraries(poodle-earth-x11 PRIVATE globe_embedded_places globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
                                           globe_clock_posix ${X11_LIBRARIES})
   target_compile_options(poodle-earth-x11 PRIVATE -Wall -Wextra -Wpedantic)
   # The Unix command is poodle-earth; the target keeps the -x11 suffix to name the frontend.
@@ -321,7 +315,7 @@ if(GLOBE_BUILD_TESTS)
       # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
       add_dependencies(test_x11_approved_repaint x11_build_revision)
       target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-      target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_fineelevation globe_embedded_places
+      target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_places
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
       target_compile_options(test_x11_approved_repaint PRIVATE -Wall -Wextra -Wpedantic)
@@ -339,7 +333,7 @@ if(GLOBE_BUILD_TESTS)
           src/platform/x11/role_fonts.cpp)
         add_dependencies(test_x11_resize x11_build_revision)
         target_include_directories(test_x11_resize PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-        target_link_libraries(test_x11_resize PRIVATE globe_embedded_fineelevation globe_embedded_places
+        target_link_libraries(test_x11_resize PRIVATE globe_embedded_places
           globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
           globe_clock_posix ${X11_LIBRARIES})
         target_link_options(test_x11_resize PRIVATE "LINKER:--wrap=XCreateImage,--wrap=malloc")
@@ -387,7 +381,7 @@ if(GLOBE_BUILD_TESTS)
         src/platform/x11/role_fonts.cpp)
       add_dependencies(test_x11_hover_state x11_build_revision)
       target_include_directories(test_x11_hover_state PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-      target_link_libraries(test_x11_hover_state PRIVATE globe_embedded_fineelevation globe_embedded_places
+      target_link_libraries(test_x11_hover_state PRIVATE globe_embedded_places
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
       target_compile_options(test_x11_hover_state PRIVATE -Wall -Wextra -Wpedantic)
@@ -407,7 +401,8 @@ if(GLOBE_BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/tests/data)
       set_tests_properties(x11_zoom PROPERTIES TIMEOUT 120)
       add_test(NAME x11_progressive COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
-        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>)
+        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>
+        ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
       set_tests_properties(x11_progressive PROPERTIES TIMEOUT 120)
       # Nothing may be drawn while the window sits idle.
       add_test(NAME x11_idle
