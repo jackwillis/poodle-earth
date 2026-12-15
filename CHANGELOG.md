@@ -17,6 +17,7 @@ remain under **Unreleased** until the release is published.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
 - The city of Madrid is labelled Madrid rather than "Madrid city".
+- Berlin replaces the historical East Berlin record in the city pack.
 
 ## 0.1.4 — 2026-12-05
 
