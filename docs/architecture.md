@@ -24,7 +24,9 @@ The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
 highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
 and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
-`picked place INDEX`. An active drag or camera, size, data or style change can invalidate old
+`picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
+with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
+CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old
 screen work. Wheel and core commands keep the current stage, generation and refinement work
 when they leave the camera, rendered layers and terrain style unchanged. This includes zoom at
 either limit, aligning an already north-up view and switching drag modes. The drag mode still
