@@ -270,14 +270,18 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME progressive COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_progressive.py
       $<TARGET_FILE:globe-bench> ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
   endif()
+  # tests/run_checked.py requires exit status 0 before checking output; ctest's
+  # PASS_REGULAR_EXPRESSION would ignore the status (#277).
+  set(RUN_CHECKED ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_checked.py)
+  if(Python3_FOUND)
+    add_test(NAME run_checked COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_run_checked.py)
+  endif()
   if(TARGET poodle-earth-x11)
     add_test(NAME x11_version COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+             ${RUN_CHECKED} --regex "poodle-earth ${PROJECT_VERSION} [(]build " --
              $<TARGET_FILE:poodle-earth-x11> --version)
-    set_tests_properties(x11_version PROPERTIES PASS_REGULAR_EXPRESSION
-                         "^poodle-earth ${PROJECT_VERSION} [(]build ")
     add_test(NAME x11_help COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
-             $<TARGET_FILE:poodle-earth-x11> --help)
-    set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
+             ${RUN_CHECKED} --regex "Usage: poodle-earth" -- $<TARGET_FILE:poodle-earth-x11> --help)
     # tests/xvfb_run.py gives every graphical test its own server, so they can run in parallel.
     find_program(XVFB Xvfb)
     find_program(XAUTH xauth)
@@ -300,12 +304,11 @@ if(GLOBE_BUILD_TESTS)
       # resize, so the buffer-recreation path runs too.
       foreach(depth 24 16)
         add_test(NAME x11_smoke_${depth}
-                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:poodle-earth-x11>
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
+                         ${RUN_CHECKED} --json-int frames 100 199 -- $<TARGET_FILE:poodle-earth-x11>
                          --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                          --exit-when-done --stats)
-        set_tests_properties(x11_smoke_${depth} PROPERTIES PASS_REGULAR_EXPRESSION
-                             "\"frames\": 1[0-9][0-9]"
-                             TIMEOUT 120)
+        set_tests_properties(x11_smoke_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       foreach(depth 24 16)
         add_test(NAME x11_pixels_${depth}
