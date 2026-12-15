@@ -5,6 +5,9 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- **One Disc, Many Systems.** A single burnable hybrid HFS/ISO 9660 CD image
+  brings together the Classic Mac (PowerPC), Linux x86-64, NetBSD 11.1/amd64,
+  and NetBSD 11.1/macppc editions. Standalone downloads remain available.
 - The globe keeps its current frame and continues any refinement when you zoom
   against a limit, align an already north-up view, or switch drag modes.
 - Tokyo and Cali each appear once: the city pack no longer includes a second
