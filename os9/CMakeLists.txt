@@ -69,5 +69,8 @@ if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
 endif()
 target_include_directories(${APP} PRIVATE ${ROOT}/include ${ROOT}/src/platform/common)
-target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)
+# Timing build for #387 only, not for merging: the same line as #387, so this build differs from
+# 2287b34 only in fused multiply-add contraction.
+target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti
+                                      -ffp-contract=off)
 # No AppearanceLib: required theme-cursor imports prevent startup on Mac OS 8.1.
