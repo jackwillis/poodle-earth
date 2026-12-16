@@ -69,5 +69,7 @@ if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
 endif()
 target_include_directories(${APP} PRIVATE ${ROOT}/include ${ROOT}/src/platform/common)
-target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)
+# -ffp-contract=off keeps PowerPC results identical to the host goldens; see ../CMakeLists.txt.
+target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti
+                                      -ffp-contract=off)
 # No AppearanceLib: required theme-cursor imports prevent startup on Mac OS 8.1.

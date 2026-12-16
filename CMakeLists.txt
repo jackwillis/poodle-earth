@@ -57,7 +57,11 @@ add_library(globe_core
   src/render/compass_overlay.cpp
   src/render/refine_runner.cpp)
 target_include_directories(globe_core PUBLIC include)
-target_compile_options(globe_core PUBLIC -fno-exceptions -fno-rtti)
+# -ffp-contract=off: GCC fuses a * b + c into one rounding wherever the target has a fused
+# multiply-add, which includes every PowerPC. That changes results (the oblique golden frame and
+# an exact bearing in test_measure), so PPC builds would no longer match the x86-64 goldens.
+# The checks workflow builds with -mfma to keep this guarded (#145).
+target_compile_options(globe_core PUBLIC -fno-exceptions -fno-rtti -ffp-contract=off)
 target_compile_options(globe_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 
 # Platform-neutral helpers shared by every front end (pixel layout conversion, timing summaries,
