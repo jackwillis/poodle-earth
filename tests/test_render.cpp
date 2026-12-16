@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 // Usage: test_render [REPO_ROOT] [--update-golden]
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -175,6 +177,114 @@ void test_line_integer_boundaries() {
         draw_line(fb, 3.5, a, 3.5, b, kInk);
         CHECK(count(fb, kInk) == 8);
     }
+}
+
+// Independent oracle: draw_line as it was before the 32-bit walk (#97), all in 64-bit integers.
+// Only for input already inside the +-1e6 clip box, which every caller below uses.
+void reference_line(Framebuffer& fb, double x0, double y0, double x1, double y1, Rgb565 color) {
+    const auto floor64 = [](double v) {
+        const auto t = static_cast<std::int64_t>(v);
+        return t - (v < static_cast<double>(t) ? 1 : 0);
+    };
+    std::int64_t ax = floor64(x0), ay = floor64(y0), bx = floor64(x1), by = floor64(y1);
+    if (std::max(ay, by) < fb.first_row() || std::min(ay, by) >= fb.end_row()) {
+        return;
+    }
+    const auto walk = [](std::int64_t a0, std::int64_t b0, std::int64_t a1, std::int64_t b1,
+                         std::int64_t a_min, std::int64_t a_max, auto plot) {
+        const std::int64_t da = a1 - a0, db = b1 - b0;
+        const std::int64_t adb = db < 0 ? -db : db, sgn = db < 0 ? -1 : 1;
+        const std::int64_t kmin = std::max<std::int64_t>(0, a_min - a0);
+        const std::int64_t kmax = std::min<std::int64_t>(da, a_max - a0);
+        if (kmin > kmax) {
+            return;
+        }
+        if (da == 0) {
+            plot(a0, b0);
+            return;
+        }
+        const std::int64_t num = 2 * adb * kmin + da;
+        std::int64_t b = b0 + sgn * (num / (2 * da));
+        std::int64_t r = num % (2 * da);
+        for (std::int64_t k = kmin; k <= kmax; ++k) {
+            plot(a0 + k, b);
+            r += 2 * adb;
+            if (r >= 2 * da) {
+                r -= 2 * da;
+                b += sgn;
+            }
+        }
+    };
+    const auto plot = [&](std::int64_t x, std::int64_t y) {
+        fb.set_pixel(static_cast<int>(x), static_cast<int>(y), color);
+    };
+    if (std::llabs(bx - ax) >= std::llabs(by - ay)) {
+        if (ax > bx) {
+            std::swap(ax, bx);
+            std::swap(ay, by);
+        }
+        walk(ax, ay, bx, by, 0, fb.width() - 1, plot);
+    } else {
+        if (ay > by) {
+            std::swap(ax, bx);
+            std::swap(ay, by);
+        }
+        walk(ay, ax, by, bx, fb.first_row(), fb.end_row() - 1,
+             [&](std::int64_t y, std::int64_t x) { plot(x, y); });
+    }
+}
+
+bool line_matches_reference(Framebuffer& a, Framebuffer& b, double x0, double y0, double x1,
+                            double y1) {
+    a.clear(0);
+    b.clear(0);
+    draw_line(a, x0, y0, x1, y1, kInk);
+    reference_line(b, x0, y0, x1, y1, kInk);
+    if (std::memcmp(a.data(), b.data(), a.byte_size()) != 0) {
+        std::printf("32-bit walk differs: (%.3f,%.3f)-(%.3f,%.3f)\n", x0, y0, x1, y1);
+        return false;
+    }
+    return true;
+}
+
+// The 32-bit walk draws exactly the 64-bit walk's pixels, either side of its 32,767-pixel
+// length limit and with the visible part near either end of a long line (a large first step
+// is the largest intermediate value).
+void test_line_32bit_walk_matches_64bit() {
+    Framebuffer a = make_fb(64, 48);
+    Framebuffer b = make_fb(64, 48);
+    int mismatches = 0;
+    for (int len = 32700; len <= 32840; len += (len >= 32760 && len < 32776) ? 1 : 20) {
+        const double l = len;
+        for (double slope : {0.0, 1.0 / l, 0.25, 0.5, 1.0 - 1.0 / l, 1.0}) {
+            const double rise = slope * l;
+            // The visible part is at the far end, the middle, then the start of the line.
+            for (double offset : {-l + 30.5, -l / 2.0, 10.5}) {
+                // x major, then y major, each also reversed.
+                mismatches += !line_matches_reference(a, b, offset, 20.5, offset + l, 20.5 - rise);
+                mismatches += !line_matches_reference(a, b, offset + l, 20.5 + rise, offset, 20.5);
+                mismatches += !line_matches_reference(a, b, 30.5, offset, 30.5 + rise, offset + l);
+                mismatches += !line_matches_reference(a, b, 30.5 - rise, offset + l, 30.5, offset);
+            }
+        }
+    }
+    Lcg rng{97};
+    for (int i = 0; i < 4000; ++i) {
+        const double span = i % 2 == 0 ? 120.0 : 160000.0; // short lines and lines past the limit
+        const double x0 = rng.next() * span - span / 2 + 32;
+        const double y0 = rng.next() * span - span / 2 + 24;
+        const double x1 = rng.next() * span - span / 2 + 32;
+        const double y1 = rng.next() * span - span / 2 + 24;
+        if (i % 3 == 0) {
+            a.clip_rows(10, 30);
+            b.clip_rows(10, 30);
+        } else {
+            a.clip_rows(0, a.height());
+            b.clip_rows(0, b.height());
+        }
+        mismatches += !line_matches_reference(a, b, x0, y0, x1, y1);
+    }
+    CHECK(mismatches == 0);
 }
 
 void test_line_extremes() {
@@ -768,6 +878,7 @@ int main(int argc, char** argv) {
     test_line_symmetry_and_connectivity();
     test_line_clipping_is_exact();
     test_line_integer_boundaries();
+    test_line_32bit_walk_matches_64bit();
     test_line_extremes();
     test_fill_disc();
     test_golden_frames(root);
