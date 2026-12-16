@@ -163,7 +163,7 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 | Chrome (palette rows, prefs, buttons) | Sans, system font on Classic | Normal; bold marks the current row | 12 | 12 | Proportional | Classic keeps `TextFont(0)`: native chrome is not overridden |
 | Card heading | Sans | Bold | 12 (About title 14) | 12 | Proportional | Owner 2026-11-19: Helvetica Bold. **First call site to migrate** |
 | Card body | Sans | Normal | 12 | 12 | Tabular in measurements | Coordinates, distances and populations line up |
-| Country name | Sans | Bold (capitals are an open alternative; see below) | 10 | 12 | Proportional | Halo; settled frame only |
+| Country name | Sans | Bold today; all capitals decided, after a comparison (see below) | 10 | 12 | Proportional | Halo; settled frame only |
 | Large city (tiers 0 and 1) | Sans | Normal | 10 | 12 | Proportional | |
 | Small city (tiers 2 and 3) | Sans | Normal | 9 | 10 | Proportional | X11 floor is 10 px: unhinted 9 px lost stems in the specimen |
 | Tooltip (X11, PR #288) | Sans | Normal | 10 (not built) | 12 | Proportional | Same face as large city |
@@ -194,12 +194,13 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
    families are reported, not silently replaced (see the inventory: today's Helvetica to `fixed` fallback is
    invisible).
 
-### Open question: country names in bold or in capitals
+### Country names in capitals (decided)
 
-**Status:** country labels stay bold for now. On 2026-12-07 the owner chose all capitals for country names
-(#38). On 2026-12-15 the owner asked for a matched bold-versus-capitals comparison before country labels change;
-no label change is made until the owner has seen it. The owner first asked on 2026-11-29 whether country names
-should be ALL CAPS instead of bold. The note already named capitals
+**Status:** decided: country names will be drawn in all capitals (owner, 2026-12-07 on #38, confirmed
+2026-12-15). Country labels stay bold until the owner has seen a matched bold-versus-capitals comparison
+(owner, 2026-12-15); the comparison checks how capitals render and wrap, and does not reopen the choice. The
+owner first asked on 2026-11-29 whether country names should be ALL CAPS instead of bold. The analysis below
+predates the decision and is kept for the wrapping evidence. The note already named capitals
 as a fallback "if bold is too heavy" (see the decisions list above). Claude's analysis, not a decision:
 
 **For capitals.** Capitals are the traditional cartographic form for countries and other areal features, and
