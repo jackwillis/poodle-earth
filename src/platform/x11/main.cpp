@@ -50,7 +50,6 @@
 #include "globe/embedded_atlas.hpp"
 #include "globe/embedded_countries.hpp"
 #include "globe/embedded_elevation.hpp"
-#include "globe/embedded_fineelevation.hpp"
 #include "globe/embedded_places.hpp"
 #include "globe/font_roles.hpp"
 #include "globe/hover_name.hpp"
@@ -1603,12 +1602,8 @@ Diagnostics:
     ElevationPacks packs;
     if (!packs.initialize(kEmbeddedElevationData, kEmbeddedElevationSize))
         std::fprintf(stderr, "poodle-earth: %s; showing outlines\n", packs.error());
-    // Explicit imports retain their original capacity/precedence. With none, ship a finer
-    // built-in level; an allocation failure retains the validated coarse fallback.
-    if (opt.elevation_count == 0 &&
-        !packs.add_embedded(kEmbeddedFineElevationData, kEmbeddedFineElevationSize))
-        std::fprintf(stderr, "poodle-earth: optional half-degree terrain unavailable: %s\n",
-                     packs.error());
+    // Like Classic, the built-in terrain is the one-degree level alone, so a default settle
+    // refines once (#368). Finer terrain is an explicit --elevation import.
     for (unsigned i = 0; i < opt.elevation_count; ++i)
         if (!packs.import_file(opt.elevation_paths[i])) {
             std::fprintf(stderr, "poodle-earth: %s\n", packs.error());
