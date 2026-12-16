@@ -25,7 +25,14 @@ double great_circle_km(LatLon a, LatLon b) {
 double initial_bearing_deg(LatLon a, LatLon b) {
     const double p1 = a.lat_deg * kDeg, p2 = b.lat_deg * kDeg, dl = (b.lon_deg - a.lon_deg) * kDeg;
     const double y = std::sin(dl) * std::cos(p2);
-    const double x = std::cos(p1) * std::sin(p2) - std::sin(p1) * std::cos(p2) * std::cos(dl);
+    // cos p1 sin p2 - sin p1 cos p2 cos dl, rewritten as sin(p2 - p1) + 2 sin p1 cos p2 sin^2(dl /
+    // 2). The two are equal, but the original subtracts two nearly equal products. For one point
+    // given twice, it is 0 only if both products round alike, and a compiler that fuses one of them
+    // into a multiply-add (GCC on PowerPC, or x86-64 with -mfma) leaves a residue whose sign makes
+    // atan2 return 0 or 180 degrees (#387). Every term here is exactly 0 for equal points under any
+    // contraction, and nearby points lose no precision to cancellation.
+    const double half = std::sin(dl / 2);
+    const double x = std::sin(p2 - p1) + 2.0 * std::sin(p1) * std::cos(p2) * half * half;
     if (x == 0.0 && y == 0.0)
         return 0.0;
     const double degrees = std::atan2(y, x) / kDeg;
