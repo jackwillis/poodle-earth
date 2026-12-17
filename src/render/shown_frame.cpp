@@ -16,6 +16,10 @@ bool labels_ready(const Model& model) {
 bool country_labels_during_drag(const Model& model) {
     return presentation_held(model);
 }
+bool ReleasedDragNames::keep(const Model& model) const {
+    return generation_ && *generation_ == model.generation && !labels_ready(model) &&
+           !country_labels_during_drag(model);
+}
 double bar_progress(const Model& model, const RefinementJob* job) {
     if (!model.refine_active)
         return -1.0;

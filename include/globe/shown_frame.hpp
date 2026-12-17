@@ -11,6 +11,7 @@
 #include "globe/render.hpp"
 #include "globe/scale_overlay.hpp"
 #include <cstdint>
+#include <optional>
 #include <vector>
 namespace globe {
 // Settled frames get the full overlays (night shading, country fill); frames that move or are still
@@ -24,6 +25,25 @@ bool labels_ready(const Model& model);
 // Country names may follow the camera while the pointer holds an active drag. City names wait
 // until the released view reaches refinement, as before.
 bool country_labels_during_drag(const Model& model);
+// The country names a drag showed, kept on screen after its release until the released view's
+// own labels are ready (#396). Without this, the release repaint wipes them for the settle delay
+// plus the first refinement band. A release that moved the view adds one to the generation
+// without moving the camera, so the kept names still fit the view they are drawn on. Any later
+// generation change (a new view, a resize, cancelled work) drops them, as do a new drag and the
+// first presentation that may draw labels_ready() labels.
+class ReleasedDragNames {
+  public:
+    // After update() has applied a PointerUp. `shown`: the drag's last frame showed country names.
+    void released(const Model& model, bool shown) {
+        generation_ = shown ? std::optional<std::uint64_t>(model.generation) : std::nullopt;
+    }
+    // True while the front end should draw the drag's names instead of placing new ones.
+    bool keep(const Model& model) const;
+    void drop() { generation_.reset(); }
+
+  private:
+    std::optional<std::uint64_t> generation_;
+};
 // Progress-bar fraction 0..1 while a refinement runs (between two levels too), or -1 for no bar.
 // `job` may be null.
 double bar_progress(const Model& model, const RefinementJob* job);

@@ -80,6 +80,78 @@ int main() {
         CHECK(!country_labels_during_drag(m));
     }
 
+    // #396: country names shown on the last drag frame stay up from release, through the settle
+    // delay, until the first Refine frame may draw labels_ready() labels. Before the fix the
+    // release repaint wiped them for the settle delay plus the first band (the gap the old rule
+    // shows below). A view change after release drops them.
+    {
+        std::uint64_t t = 0;
+        Model m = two_level_model(t);
+        ReleasedDragNames released;
+        // Whether any rule lets the country names be on screen now.
+        const auto names_up = [&](const Model& model) {
+            return labels_ready(model) || country_labels_during_drag(model) || released.keep(model);
+        };
+        const auto old_rule = [](const Model& model) {
+            return labels_ready(model) || country_labels_during_drag(model);
+        };
+        (void)update(m, PointerDown{t, 200, 150});
+        (void)update(m, PointerMove{t + 10, 230, 150});
+        CHECK(country_labels_during_drag(m) && names_up(m));
+        const auto drag_camera = m.camera;
+        const auto drag_generation = m.generation;
+        t += 20;
+        (void)update(m, PointerUp{t});
+        released.released(m, true);
+        CHECK(m.generation == drag_generation + 1); // a release that moved: one new generation
+        CHECK(same_orientation(m.camera, drag_camera) &&
+              m.camera.radius_px == drag_camera.radius_px);
+        CHECK(!old_rule(m)); // negative control: the old rule shows no names here
+        CHECK(released.keep(m) && names_up(m));
+        // Wait: the settle delay, then the refine delay.
+        t += kSettleDelayMs;
+        (void)update(m, Tick{t});
+        CHECK(m.stage == QualityStage::Settle && !old_rule(m));
+        CHECK(released.keep(m) && names_up(m));
+        settle(m, t);
+        // The first refined presentation: the released view's own labels take over.
+        CHECK(m.stage == QualityStage::Refine && labels_ready(m));
+        CHECK(!released.keep(m) && names_up(m));
+
+        // A view change after release drops the kept names: they no longer fit what is shown.
+        (void)update(m, PointerDown{t, 200, 150});
+        (void)update(m, PointerMove{t + 10, 240, 150});
+        t += 20;
+        (void)update(m, PointerUp{t});
+        released.released(m, true);
+        CHECK(released.keep(m));
+        (void)update(m, Wheel{t + 5, 1});
+        CHECK(!released.keep(m) && !names_up(m));
+
+        // So do a resize, and a drag that showed no names.
+        (void)update(m, PointerDown{t + 10, 200, 150});
+        (void)update(m, PointerMove{t + 20, 250, 150});
+        (void)update(m, PointerUp{t + 30});
+        released.released(m, true);
+        CHECK(released.keep(m));
+        (void)update(m, Resize{420, 300});
+        CHECK(!released.keep(m));
+        (void)update(m, PointerDown{t + 40, 200, 150});
+        (void)update(m, PointerMove{t + 50, 230, 150});
+        (void)update(m, PointerUp{t + 60});
+        released.released(m, false);
+        CHECK(!released.keep(m));
+
+        // A new drag takes over from kept names, and drop() forgets them.
+        released.released(m, true);
+        CHECK(released.keep(m));
+        (void)update(m, PointerDown{t + 70, 200, 150});
+        (void)update(m, PointerMove{t + 80, 240, 150});
+        CHECK(!released.keep(m) && country_labels_during_drag(m));
+        released.drop();
+        CHECK(!released.keep(m));
+    }
+
     // The placement key: a camera, size, data or style change invalidates; presentation-only
     // messages (Expose is Repaint), preferences, picks and refinement steps do not.
     {

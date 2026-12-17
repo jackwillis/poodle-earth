@@ -692,11 +692,17 @@ class Application {
     void draw_names_into_world(int first, int end) {
         const bool drag = country_labels_during_drag(model_);
         const bool ready = labels_ready(model_);
-        const bool countries = country_names_ && !country_labels_.empty() && (ready || drag);
+        const short family = country_name_font();
+        // The released drag's country names stay up, as placed, until the released view's labels
+        // are ready (#396); they are never placed again under the new generation.
+        const bool keep = country_names_ && family && placement_.key && placement_.countries != 0 &&
+                          placement_.key->fonts == static_cast<std::uint16_t>(family) &&
+                          released_names_.keep(model_);
+        const bool countries =
+            country_names_ && !country_labels_.empty() && (ready || drag || keep);
         const bool cities = city_names_ && places_ && !place_labels_.empty() && ready;
         if ((!countries && !cities) || first >= end)
             return;
-        const short family = country_name_font();
         if (!family)
             return;
         const auto t0 = monotonic_ns();
@@ -710,7 +716,7 @@ class Application {
         TextFont(family);
         TextMode(srcOr);
         const auto place_t0 = monotonic_ns();
-        if (place_map_labels(family, countries, cities)) {
+        if (!keep && place_map_labels(family, countries, cities)) {
             max_place_us_ =
                 std::max<std::uint64_t>(max_place_us_, (monotonic_ns() - place_t0) / 1000);
             if (drag) {
@@ -845,6 +851,9 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
+        // The drag's country names stay up until the released view's labels are ready (#396).
+        if (pointer_up)
+            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
         // A CopyBits of the old GWorld would retain drag glyphs. Queue a fresh snapshot from
         // the live framebuffer, which can already contain some or all of the refinement.
         if (pointer_up && !redraw_ && fb_ &&
@@ -1071,6 +1080,7 @@ class Application {
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
+    ReleasedDragNames released_names_;
     std::size_t last_label_count_ = 0;
     std::size_t last_city_count_ = 0;
     // The labels placed for the current view (#256): counts into placed_labels_ and their key.

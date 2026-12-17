@@ -193,10 +193,12 @@ int main(int argc, char** argv) {
     CHECK(names_off.held[1] != names_off.held[2]);
     for (std::size_t i = 0; i < names_on.held.size(); ++i)
         CHECK(adds_text(d, names_on.held[i], names_off.held[i]));
-    // The unlabeled control keeps its pixels across release. The same camera view with country
-    // text enabled must now match it, before either arm starts refining.
+    // The unlabeled control keeps its pixels across release. With country names on, the same
+    // released view keeps the drag's names until refinement brings its own (#396): it is the
+    // control plus text, never the bare terrain. (This replaced `names_on.released ==
+    // names_off.released`, which required the names to vanish at release, the reported flash.)
     CHECK(names_off.released == names_off.held.back());
-    CHECK(names_on.released == names_off.released);
+    CHECK(adds_text(d, names_on.released, names_off.released));
     usleep(2000000);
     // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
     // pixels; take it away so only the labels toggle.

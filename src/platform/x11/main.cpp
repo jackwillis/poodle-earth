@@ -475,6 +475,9 @@ class App {
             fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
         }
         need_redraw_ |= fx.redraw;
+        // The drag's country names stay up until the released view's labels are ready (#396).
+        if (pointer_up)
+            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
         // Publish any held refinement and refresh the label overlay from the live frame.
         // The model still redraws terrain when release restores the graticule.
         if (pointer_up &&
@@ -772,12 +775,18 @@ class App {
     bool city_labels_enabled() const {
         return city_names_ && !place_labels_.empty() && labels_ready(model_);
     }
+    // The cached placement is the released drag's country names, kept until the released view's
+    // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
+    bool keeping_released_names() const {
+        return country_names_ && placement_.key && placement_.countries != 0 &&
+               placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
+    }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
     // already has this key (#256). Returns true when it placed. Placement never reads terrain, so
     // refinement steps, Expose and tooltip clears reuse the cached labels.
     bool place_map_labels() {
         const auto key = label_key();
-        if (placement_.valid_for(key))
+        if (placement_.valid_for(key) || keeping_released_names())
             return false;
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
@@ -899,7 +908,8 @@ class App {
         label_erase_passes_ += covered != 0 ? 1 : 0;
     }
     bool labels_wanted() const {
-        return (country_labels_enabled() || city_labels_enabled()) && label_gc_;
+        return (country_labels_enabled() || city_labels_enabled() || keeping_released_names()) &&
+               label_gc_;
     }
 
     // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
@@ -963,7 +973,8 @@ class App {
         // Country labels also follow held drags; the full set goes on from the first Refine frame
         // after release, over terrain that may still be refining.
         const bool show_labels = labels_wanted();
-        const bool placed = show_labels && !placement_.valid_for(label_key());
+        const bool placed =
+            show_labels && !keeping_released_names() && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
         tip_visible_ = false;
@@ -1426,6 +1437,7 @@ class App {
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
+    ReleasedDragNames released_names_;
     XFontStruct* label_bold_font_ = nullptr;
     GC label_bold_gc_ = nullptr;
     XFontStruct* label_small_font_ = nullptr;

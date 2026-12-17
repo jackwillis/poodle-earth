@@ -467,8 +467,60 @@ struct AfTest {
             app.reshow();
             CHECK(diff_count(released, window(app)) > 0); // the upgraded set drew city glyphs
         } else {
-            CHECK(label_pixels == 0); // drag-only text is gone before refinement
+            // #396: the drag's country names stay on the released view, as placed, until its own
+            // labels are ready. (This replaced `label_pixels == 0`: the release used to wipe them
+            // for the settle delay plus the first band, which showed as a flash.)
+            CHECK(label_pixels > 0);
+            CHECK(app.placement_.key == held_key); // drawn as placed, not placed again
+            CHECK(app.keeping_released_names());
+            const auto drag_placed = app.placement_.countries;
+            // Wait out the settle delay: the names are still up, and nothing refines yet.
+            std::uint64_t at = now_ms() + kSettleDelayMs + 5;
+            app.apply(Tick{at});
+            render(app);
+            CHECK(app.model_.stage == QualityStage::Settle);
+            CHECK(diff_count(window(app), native(app)) > 0);
+            CHECK(app.placement_.key == held_key && app.placement_.countries == drag_placed);
+            // The first refined presentation: the released view's labels replace the kept ones.
+            for (int i = 0; i < 8 && !app.runner_.active(); ++i) {
+                at += kRefineDelayMs + 1;
+                app.apply(Tick{at});
+            }
+            CHECK(app.runner_.active() && labels_ready(app.model_));
+            CHECK(!app.keeping_released_names());
+            const auto uploads = app.t_.pack_ms.size();
+            for (int i = 0; i < 10000 && app.runner_.active() && app.t_.pack_ms.size() == uploads;
+                 ++i)
+                app.refine_step();
+            CHECK(app.t_.pack_ms.size() > uploads); // the first refined band was presented
+            const auto key = app.placement_.key;
+            CHECK(key && key->countries && key->cities && key->generation == app.model_.generation);
+            CHECK(diff_count(window(app), native(app)) > 0); // names on the refined frame
+            line((tag + ".kept_countries").c_str(), n(drag_placed));
         }
+    }
+
+    // #396 cancellation: a view change after release drops the kept drag names; they would not
+    // fit the new view. Nothing labels the new view until it reaches refinement.
+    static void release_then_wheel(Display* display, const Scene& scene, ElevationPacks& packs,
+                                   int depth) {
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        app.country_names_ = true;
+        app.city_names_ = true;
+        start_drag(app);
+        CHECK(diff_count(window(app), native(app)) > 0);
+        release(app, Arm::P);
+        CHECK(app.keeping_released_names());
+        CHECK(diff_count(window(app), native(app)) > 0);
+        app.apply(Wheel{now_ms(), 1});
+        render(app);
+        CHECK(!app.keeping_released_names() && !labels_ready(app.model_));
+        CHECK(diff_count(window(app), native(app)) == 0); // the kept names are gone
+        line((std::string("d") + std::to_string(depth) + ".names-release.wheel").c_str(), "1");
     }
 
     // No approved frame: nothing was presented. `held` adds a paused drag with refinement advanced
@@ -584,6 +636,7 @@ int main() {
     AfTest::run(display, *scene, packs, Arm::P, Variant::Mid, depth, true);
     AfTest::release_with_names(display, *scene, packs, depth, true, Variant::Mid);
     AfTest::release_with_names(display, *scene, packs, depth, false, Variant::Tail);
+    AfTest::release_then_wheel(display, *scene, packs, depth);
     AfTest::release_with_names(display, *scene, packs, depth, true, std::nullopt);
     AfTest::release_with_names(display, *scene, packs, depth, false, std::nullopt);
     for (const Arm arm : {Arm::P, Arm::L}) {
