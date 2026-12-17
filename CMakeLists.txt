@@ -155,7 +155,7 @@ endif()
 
 find_package(X11)
 if(X11_FOUND AND TARGET globe_embedded_atlas)
-  add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+  add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
   add_custom_target(x11_build_revision
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
       "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
@@ -315,7 +315,7 @@ if(GLOBE_BUILD_TESTS)
         set_tests_properties(x11_pixels_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       add_executable(test_x11_approved_repaint tests/test_x11_approved_repaint.cpp
-        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+        src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
       # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
       add_dependencies(test_x11_approved_repaint x11_build_revision)
       target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
@@ -328,12 +328,22 @@ if(GLOBE_BUILD_TESTS)
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint>)
         set_tests_properties(x11_approved_repaint_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
+      add_executable(test_x11_find tests/test_x11_find.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+      add_dependencies(test_x11_find x11_build_revision)
+      target_include_directories(test_x11_find PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+      target_link_libraries(test_x11_find PRIVATE globe_embedded_places
+        globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+        globe_clock_posix ${X11_LIBRARIES})
+      target_compile_options(test_x11_find PRIVATE -Wall -Wextra -Wpedantic)
+      add_test(NAME x11_find COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_find>)
+      set_tests_properties(x11_find PROPERTIES TIMEOUT 60)
       # Failure injection is confined to this test executable, using linker wrapping.
       include(CheckLinkerFlag)
       check_linker_flag(CXX "LINKER:--wrap=XCreateImage,--wrap=malloc" GLOBE_LINKER_WRAP)
       if(GLOBE_LINKER_WRAP)
         add_executable(test_x11_resize tests/test_x11_resize.cpp
-          src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+          src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
           src/platform/x11/role_fonts.cpp)
         add_dependencies(test_x11_resize x11_build_revision)
         target_include_directories(test_x11_resize PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
@@ -368,7 +378,7 @@ if(GLOBE_BUILD_TESTS)
                $<TARGET_FILE:test_x11_label_fonts> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_label_fonts PROPERTIES TIMEOUT 60)
       add_executable(test_x11_role_fonts tests/test_x11_role_fonts.cpp
-        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
         src/platform/x11/role_fonts.cpp)
       target_include_directories(test_x11_role_fonts PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
       target_link_libraries(test_x11_role_fonts PRIVATE globe_core ${X11_LIBRARIES})
@@ -381,7 +391,7 @@ if(GLOBE_BUILD_TESTS)
                $<TARGET_FILE:test_x11_hover_name> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_hover_name PROPERTIES TIMEOUT 60)
       add_executable(test_x11_hover_state tests/test_x11_hover_state.cpp
-        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
         src/platform/x11/role_fonts.cpp)
       add_dependencies(test_x11_hover_state x11_build_revision)
       target_include_directories(test_x11_hover_state PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
