@@ -131,7 +131,7 @@ void FindPlacesWindow::draw() {
         int y = list_top() + ascent;
         std::size_t start = 0;
         while (start < none.size() && y < kHeight - kPad) {
-            std::size_t end = none.size(), fit = start;
+            std::size_t fit = start;
             for (std::size_t i = start; i <= none.size(); ++i) {
                 if (i != none.size() && none[i] != ' ')
                     continue;
@@ -142,7 +142,7 @@ void FindPlacesWindow::draw() {
                     break;
                 fit = i;
             }
-            end = fit == start ? none.size() : fit;
+            const std::size_t end = fit == start ? none.size() : fit;
             text(kPad, y, none.substr(start, end - start));
             start = end + 1;
             y += step;

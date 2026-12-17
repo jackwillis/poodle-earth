@@ -217,8 +217,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XSetWMProtocols(dpy_, toolbar_, &wm_delete_, 1);
         XSelectInput(dpy_, toolbar_, ExposureMask | ButtonPressMask | KeyPressMask);
         // Find (#393): a separate utility window, placed provisionally beside the toolbar (#148).
-        find_->set_font(fonts_.font(FontRole::chrome));
-        find_->attach(win_, wm_delete_, kToolbarWidth + 30, opt_.height + 20);
+        if (find_) {
+            find_->set_font(fonts_.font(FontRole::chrome));
+            find_->attach(win_, wm_delete_, kToolbarWidth + 30, opt_.height + 20);
+        }
         cursors_ = {XCreateFontCursor(dpy_, XC_left_ptr), XCreateFontCursor(dpy_, XC_hand2),
                     XCreateFontCursor(dpy_, XC_fleur), XCreateFontCursor(dpy_, XC_hand2)};
         XDefineCursor(dpy_, win_, cursors_[0]);
