@@ -769,7 +769,42 @@ void test_ocean_skip(OceanSkipPart part) {
         CHECK(slices[0] == slices[1] && slices[0] > 0);
     }
 }
+// TerrainScene counts its ice rows once; it must agree with the per-cell latitude test draw_cell
+// used before, row by row, including a row centered exactly on -60 (not ice) and no or all rows.
+void test_polar_rows() {
+    struct Extent {
+        double south, north;
+    };
+    for (const Extent e : {Extent{-90, 90}, Extent{-60, 90}, Extent{-90, -61}, Extent{-80.25, 9.75},
+                           Extent{-89.99, 71.123}, Extent{-61, 0}, Extent{-75.25, -59.75}}) {
+        auto bytes = land_grid();
+        if (bytes.empty())
+            return;
+        store_le32(bytes.data() + 20, static_cast<std::uint32_t>(std::lround(e.south * 1e6)));
+        store_le32(bytes.data() + 28, static_cast<std::uint32_t>(std::lround(e.north * 1e6)));
+        store_le32(bytes.data() + 36,
+                   crc32_extend(crc32(bytes.data(), 36), bytes.data() + 40, bytes.size() - 40));
+        const auto grid = Elevation::parse(bytes.data(), bytes.size());
+        CHECK(grid);
+        if (!grid)
+            continue;
+        const auto scene = TerrainScene::create(*grid);
+        CHECK(scene);
+        if (!scene)
+            continue;
+        std::uint32_t want = 0;
+        for (std::uint32_t y = 0; y < grid->height(); ++y) {
+            const double latitude = grid->south_deg() + (grid->north_deg() - grid->south_deg()) *
+                                                            (static_cast<double>(y) + 0.5) /
+                                                            grid->height();
+            CHECK((latitude < -60) == (y < scene->polar_rows()));
+            want += latitude < -60 ? 1 : 0;
+        }
+        CHECK(scene->polar_rows() == want);
+    }
+}
 void test_cases() {
+    test_polar_rows();
     test_world_vectors();
     test_resolution_replacement();
     test_orders();
