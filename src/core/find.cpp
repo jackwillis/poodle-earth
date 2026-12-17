@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Jack Willis
+#include "globe/find.hpp"
+#include "globe/strings.hpp"
+#include <algorithm>
+#include <cmath>
+namespace globe {
+namespace {
+
+char fold(char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+std::string_view trimmed(std::string_view s) {
+    while (!s.empty() && s.front() == ' ')
+        s.remove_prefix(1);
+    while (!s.empty() && s.back() == ' ')
+        s.remove_suffix(1);
+    return s.substr(0, kFindQueryMax);
+}
+bool starts_with_folded(std::string_view name, std::size_t at, std::string_view query) {
+    if (name.size() - at < query.size())
+        return false;
+    for (std::size_t i = 0; i < query.size(); ++i)
+        if (fold(name[at + i]) != fold(query[i]))
+            return false;
+    return true;
+}
+bool word_start(std::string_view name, std::size_t at) {
+    if (at == 0)
+        return true;
+    const char before = name[at - 1];
+    return before == ' ' || before == '-' || before == '(' || before == '\'' || before == '.';
+}
+// 0 exact, 1 name prefix, 2 word prefix, 3 substring, 4 no match. An empty query is rank 0.
+int rank(std::string_view name, std::string_view query) {
+    if (query.empty())
+        return 0;
+    if (query.size() > name.size())
+        return 4;
+    if (starts_with_folded(name, 0, query))
+        return name.size() == query.size() ? 0 : 1;
+    int best = 4;
+    for (std::size_t at = 1; at + query.size() <= name.size(); ++at)
+        if (starts_with_folded(name, at, query)) {
+            if (word_start(name, at))
+                return 2;
+            best = 3;
+        }
+    return best;
+}
+// Case-folded, then exact bytes, so the order is total and the same on every platform.
+int compare_names(std::string_view a, std::string_view b) {
+    const std::size_t n = std::min(a.size(), b.size());
+    for (std::size_t i = 0; i < n; ++i)
+        if (fold(a[i]) != fold(b[i]))
+            return fold(a[i]) < fold(b[i]) ? -1 : 1;
+    if (a.size() != b.size())
+        return a.size() < b.size() ? -1 : 1;
+    return a.compare(b) < 0 ? -1 : (a.compare(b) > 0 ? 1 : 0);
+}
+
+struct Ranked {
+    Selection selection;
+    int rank;
+};
+std::string_view name_of(Selection s, const Countries* countries, const Places* places) {
+    if (s.kind == Selection::Kind::Country && countries)
+        return countries->name(s.index);
+    if (s.kind == Selection::Kind::Place && places)
+        return places->name(s.index);
+    return {};
+}
+
+// A fixed-capacity text writer: appends what fits, never past `out`.
+struct Writer {
+    std::span<char> out;
+    std::size_t n = 0;
+    void put(std::string_view s) {
+        for (const char c : s)
+            if (n < out.size())
+                out[n++] = c;
+    }
+    void number(std::uint32_t v) {
+        char digits[10];
+        int k = 0;
+        do {
+            digits[k++] = static_cast<char>('0' + v % 10);
+            v /= 10;
+        } while (v != 0 && k < 10);
+        while (k > 0)
+            put(std::string_view(&digits[--k], 1));
+    }
+    // Degrees to one decimal, unsigned, then the hemisphere letter.
+    void degrees(double value, char positive, char negative) {
+        const double tenths = std::round(std::fabs(value) * 10.0);
+        const auto t = static_cast<std::uint32_t>(std::min(tenths, 1800.0));
+        number(t / 10);
+        put(".");
+        number(t % 10);
+        put(" ");
+        const char hemisphere = value < 0 && t != 0 ? negative : positive;
+        put(std::string_view(&hemisphere, 1));
+    }
+    std::string_view view() const { return {out.data(), n}; }
+};
+
+} // namespace
+
+std::size_t find_capacity(const Countries* countries, const Places* places) {
+    return (countries ? countries->count() : 0u) + (places ? places->count() : 0u);
+}
+
+std::size_t find_places(std::string_view query, FindFilter filter, const Countries* countries,
+                        const Places* places, std::span<Selection> out) {
+    if (out.empty())
+        return 0;
+    query = trimmed(query);
+    // Better means: lower rank, then name order, then countries first, then lower index.
+    const auto better = [&](const Ranked& a, const Ranked& b) {
+        if (a.rank != b.rank)
+            return a.rank < b.rank;
+        const int c = compare_names(name_of(a.selection, countries, places),
+                                    name_of(b.selection, countries, places));
+        if (c != 0)
+            return c < 0;
+        if (a.selection.kind != b.selection.kind)
+            return a.selection.kind == Selection::Kind::Country;
+        return a.selection.index < b.selection.index;
+    };
+    // The best out.size() matches are kept in `out` itself as a heap whose top is the worst kept
+    // match. Ranks are recomputed when compared, so no second buffer is needed.
+    const auto ranked = [&](Selection s) {
+        return Ranked{s, rank(name_of(s, countries, places), query)};
+    };
+    const auto heap_less = [&](const Selection& a, const Selection& b) {
+        return better(ranked(a), ranked(b)); // the heap's top is the worst kept match
+    };
+    std::size_t n = 0;
+    const auto offer = [&](Selection s) {
+        if (rank(name_of(s, countries, places), query) > 3)
+            return;
+        if (n < out.size()) {
+            out[n++] = s;
+            std::push_heap(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(n), heap_less);
+        } else if (better(ranked(s), ranked(out[0]))) {
+            std::pop_heap(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(n), heap_less);
+            out[n - 1] = s;
+            std::push_heap(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(n), heap_less);
+        }
+    };
+    if (countries && filter != FindFilter::Cities)
+        for (std::uint32_t i = 0; i < countries->count(); ++i)
+            offer({Selection::Kind::Country, i});
+    if (places && filter != FindFilter::Countries)
+        for (std::uint32_t i = 0; i < places->count(); ++i)
+            offer({Selection::Kind::Place, i});
+    std::sort_heap(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(n), heap_less);
+    return n;
+}
+
+std::string_view find_row_text(Selection selection, const Countries* countries,
+                               const Places* places, std::span<char> out) {
+    Writer w{out};
+    w.put(name_of(selection, countries, places));
+    w.put(" - ");
+    if (selection.kind == Selection::Kind::Country) {
+        w.put(tr(Str::FindKindCountry));
+    } else if (selection.kind == Selection::Kind::Place && places) {
+        w.put(tr(Str::FindKindCity));
+        const LatLon p = places->point(selection.index);
+        w.put(", ");
+        w.degrees(p.lat_deg, 'N', 'S');
+        w.put(", ");
+        w.degrees(p.lon_deg, 'E', 'W');
+    }
+    return w.view();
+}
+
+std::string_view find_none_text(std::string_view query, const Countries* countries,
+                                const Places* places, std::span<char> out) {
+    Writer w{out};
+    w.put(tr(Str::FindNoneBefore));
+    w.put(" \"");
+    w.put(trimmed(query));
+    w.put("\". ");
+    w.put(tr(Str::FindNoneCatalog));
+    w.put(" ");
+    w.number(countries ? countries->count() : 0u);
+    w.put(" ");
+    w.put(tr(Str::FindNoneCountries));
+    w.put(" ");
+    w.number(places ? places->count() : 0u);
+    w.put(" ");
+    w.put(tr(Str::FindNoneCities));
+    return w.view();
+}
+
+LatLon find_anchor(Selection selection, const Countries* countries, const Places* places) {
+    if (selection.kind == Selection::Kind::Place && places && selection.index < places->count())
+        return places->point(selection.index);
+    if (selection.kind == Selection::Kind::Country && countries &&
+        selection.index < countries->count()) {
+        if (const auto anchor = countries->label_anchor(selection.index))
+            return *anchor;
+        // Another edition has no reviewed anchors: its first boundary point keeps the country in
+        // view (docs/design/find-index.md).
+        const auto record = countries->country(selection.index);
+        if (record.count != 0) {
+            const auto ring = countries->ring(record.first);
+            if (ring.count != 0)
+                return countries->point(ring.first);
+        }
+    }
+    return LatLon{0.0, 0.0};
+}
+
+} // namespace globe

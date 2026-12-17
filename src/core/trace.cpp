@@ -263,6 +263,19 @@ std::optional<Msg> parse_message(std::string_view line) {
             return Msg{PickResolved{{country ? Selection::Kind::Country : Selection::Kind::Place,
                                      static_cast<std::uint32_t>(t)}}};
         }
+    } else if (verb == "found" && n == 6) {
+        const bool country = std::strcmp(tok[2], "country") == 0;
+        double lat = 0.0;
+        double lon = 0.0;
+        std::uint64_t index = 0;
+        if (parse_u64(tok[1], t) && (country || std::strcmp(tok[2], "place") == 0) &&
+            parse_u64(tok[3], index) && index <= UINT32_MAX && parse_double(tok[4], lat) &&
+            parse_double(tok[5], lon)) {
+            return Msg{FindChosen{t,
+                                  {country ? Selection::Kind::Country : Selection::Kind::Place,
+                                   static_cast<std::uint32_t>(index)},
+                                  {lat, lon}}};
+        }
     } else if (verb == "expose" && n == 1) {
         return Msg{Repaint{}};
     }
@@ -329,6 +342,16 @@ template <typename Message> bool format_tokens(Writer& w, const Message& message
             w.u64(message.selection.index);
             break;
         }
+    } else if constexpr (std::is_same_v<Message, FindChosen>) {
+        // A chosen result is a country or a place; Nothing has no form.
+        if (message.selection.kind == Selection::Kind::Nothing)
+            return false;
+        w.token("found");
+        w.u64(message.time_ms);
+        w.token(message.selection.kind == Selection::Kind::Country ? "country" : "place");
+        w.u64(message.selection.index);
+        w.real(message.anchor.lat_deg);
+        w.real(message.anchor.lon_deg);
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
         return false; // SetPreferences has no trace verb
     } else {
