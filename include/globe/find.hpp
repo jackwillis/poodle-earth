@@ -13,6 +13,7 @@
 #include "globe/places.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 namespace globe {
@@ -46,6 +47,45 @@ std::string_view find_row_text(Selection selection, const Countries* countries,
 //   cities.
 std::string_view find_none_text(std::string_view query, const Countries* countries,
                                 const Places* places, std::span<char> out);
+
+// The Find window's state, the same on every front end: the query, the filter, the matching
+// results and the highlighted row. The front end draws it and turns its events into these calls.
+// The result storage belongs to the caller and is filled on each change; give it
+// find_capacity() entries so nothing is cut. No allocation.
+class FindList {
+  public:
+    FindList(const Countries* countries, const Places* places, std::span<Selection> storage);
+    // Appends a printable ASCII character (space to '~'); anything else, or a full query, is
+    // ignored. Returns whether the query changed.
+    bool type(char c);
+    bool erase(); // the last character
+    bool clear(); // the whole query
+    void set_filter(FindFilter filter);
+    void next_filter(); // All, Countries, Cities, All, ...
+    // Moves the highlight by `rows` (negative is up), stopping at the first and last result.
+    void move(int rows);
+    void highlight(std::size_t row);
+    std::string_view query() const { return {query_, length_}; }
+    FindFilter filter() const { return filter_; }
+    std::span<const Selection> results() const { return storage_.first(count_); }
+    std::size_t highlighted() const { return highlighted_; }
+    // The highlighted result, or nothing when there are no results.
+    std::optional<Selection> current() const;
+    // The first row to draw in a list `rows` high so the highlight stays in view; remembers it.
+    std::size_t top(std::size_t rows);
+    // Scrolls the drawn rows within the results; the highlight moves only as far as it must to
+    // stay on a drawn row. `visible` is the list's height in rows.
+    void scroll(int rows, std::size_t visible);
+
+  private:
+    void refresh();
+    const Countries* countries_;
+    const Places* places_;
+    std::span<Selection> storage_;
+    char query_[kFindQueryMax] = {};
+    std::size_t length_ = 0, count_ = 0, highlighted_ = 0, top_ = 0;
+    FindFilter filter_ = FindFilter::All;
+};
 
 // The anchor FindChosen centres on: the country's label point or the city's point.
 LatLon find_anchor(Selection selection, const Countries* countries, const Places* places);

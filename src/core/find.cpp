@@ -195,6 +195,84 @@ std::string_view find_none_text(std::string_view query, const Countries* countri
     return w.view();
 }
 
+FindList::FindList(const Countries* countries, const Places* places, std::span<Selection> storage)
+    : countries_(countries), places_(places), storage_(storage) {
+    refresh();
+}
+bool FindList::type(char c) {
+    if (c < ' ' || c > '~' || length_ == kFindQueryMax)
+        return false;
+    query_[length_++] = c;
+    refresh();
+    return true;
+}
+bool FindList::erase() {
+    if (length_ == 0)
+        return false;
+    --length_;
+    refresh();
+    return true;
+}
+bool FindList::clear() {
+    if (length_ == 0)
+        return false;
+    length_ = 0;
+    refresh();
+    return true;
+}
+void FindList::set_filter(FindFilter filter) {
+    if (filter == filter_)
+        return;
+    filter_ = filter;
+    refresh();
+}
+void FindList::next_filter() {
+    set_filter(filter_ == FindFilter::All         ? FindFilter::Countries
+               : filter_ == FindFilter::Countries ? FindFilter::Cities
+                                                  : FindFilter::All);
+}
+void FindList::move(int rows) {
+    if (count_ == 0)
+        return;
+    const auto last = static_cast<std::ptrdiff_t>(count_ - 1);
+    const auto at = static_cast<std::ptrdiff_t>(highlighted_) + rows;
+    highlighted_ = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(at, 0, last));
+}
+void FindList::highlight(std::size_t row) {
+    if (row < count_)
+        highlighted_ = row;
+}
+std::optional<Selection> FindList::current() const {
+    if (count_ == 0)
+        return std::nullopt;
+    return storage_[highlighted_];
+}
+std::size_t FindList::top(std::size_t rows) {
+    if (rows == 0 || count_ == 0)
+        return top_ = 0;
+    if (highlighted_ < top_)
+        top_ = highlighted_;
+    else if (highlighted_ >= top_ + rows)
+        top_ = highlighted_ + 1 - rows;
+    top_ = std::min(top_, count_ > rows ? count_ - rows : 0);
+    return top_;
+}
+void FindList::scroll(int rows, std::size_t visible) {
+    const auto most = static_cast<std::ptrdiff_t>(count_ > visible ? count_ - visible : 0);
+    const auto at = static_cast<std::ptrdiff_t>(top_) + rows;
+    top_ = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(at, 0, most));
+    // Keep the highlight on a drawn row, so top() does not jump back.
+    if (highlighted_ < top_)
+        highlighted_ = std::min(top_, count_ == 0 ? 0 : count_ - 1);
+    else if (visible != 0 && highlighted_ >= top_ + visible)
+        highlighted_ = top_ + visible - 1;
+}
+void FindList::refresh() {
+    count_ = find_places(query(), filter_, countries_, places_, storage_);
+    highlighted_ = 0; // a new query starts from its best match
+    top_ = 0;
+}
+
 LatLon find_anchor(Selection selection, const Countries* countries, const Places* places) {
     if (selection.kind == Selection::Kind::Place && places && selection.index < places->count())
         return places->point(selection.index);

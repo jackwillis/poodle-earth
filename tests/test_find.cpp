@@ -273,6 +273,65 @@ int main(int argc, char** argv) {
         CHECK(m.selection == Selection{} && same_orientation(m.camera, before));
     }
 
+    // FindList: typing narrows, erasing widens, the filter cycles, the highlight stays in range
+    // and in view, and a new query starts from its best match.
+    {
+        std::vector<Selection> storage(find_capacity(cat.countries, cat.places));
+        FindList list(cat.countries, cat.places, storage);
+        CHECK(list.results().size() == 479 && list.highlighted() == 0);
+        CHECK(list.current() && *list.current() == cat.find("")[0]);
+        CHECK(list.type('m') && list.type('e') && list.type('x'));
+        CHECK(list.query() == "mex");
+        CHECK(list.results().size() == cat.find("mex").size());
+        CHECK(cat.name(*list.current()) == "Mexico");
+        list.move(1);
+        CHECK(cat.name(*list.current()) == "Mexico City");
+        list.move(100);
+        CHECK(list.highlighted() == list.results().size() - 1);
+        list.move(-100);
+        CHECK(list.highlighted() == 0);
+        CHECK(!list.type('\n') && !list.type('\x7f') && list.query() == "mex");
+        list.next_filter();
+        CHECK(list.filter() == FindFilter::Countries);
+        for (const auto& s : list.results())
+            CHECK(is_country(s));
+        list.next_filter();
+        CHECK(list.filter() == FindFilter::Cities && cat.name(*list.current()) == "Mexico City");
+        list.next_filter();
+        CHECK(list.filter() == FindFilter::All);
+        CHECK(list.erase() && list.query() == "me" && list.results().size() >= 2);
+        CHECK(list.clear() && list.query().empty() && list.results().size() == 479);
+        CHECK(!list.erase() && !list.clear());
+        for (char c : std::string("madison"))
+            list.type(c);
+        CHECK(list.results().empty() && !list.current());
+        list.move(1); // nothing to move over
+        CHECK(list.top(10) == 0 && list.highlighted() == 0);
+        std::size_t typed = 0;
+        list.clear();
+        for (int i = 0; i < 100; ++i)
+            typed += list.type('a') ? 1 : 0;
+        CHECK(typed == kFindQueryMax && list.query().size() == kFindQueryMax);
+
+        // Scrolling a 10-row list: the highlight stays drawn, the top stays in range.
+        list.clear();
+        CHECK(list.top(10) == 0);
+        list.move(15);
+        CHECK(list.top(10) == 6); // highlight 15 is the last drawn row
+        list.move(-12);
+        CHECK(list.top(10) == 3); // highlight 3 is the first drawn row
+        list.scroll(100, 10);
+        CHECK(list.top(10) == 103 && list.highlighted() == 103);
+        list.scroll(1000, 10);
+        CHECK(list.top(10) == 469 && list.highlighted() >= 469);
+        list.scroll(-1000, 10);
+        CHECK(list.top(10) == 0 && list.highlighted() <= 9);
+        list.highlight(478);
+        CHECK(list.top(10) == 469);
+        list.highlight(1000); // out of range: ignored
+        CHECK(list.highlighted() == 478);
+    }
+
     // The trace form round-trips exactly; malformed lines are rejected.
     {
         const FindChosen msg{1234, {Selection::Kind::Place, 41}, {19.4326077, -99.133208}};
