@@ -5,13 +5,16 @@
 //   down TIME X Y | move TIME X Y | up TIME | wheel TIME STEPS | key TIME NAME
 //   style TIME | tick TIME | refined GENERATION LEVEL | elevation LEVEL WIDTH HEIGHT
 //   resize W H | expose | picked none | picked country INDEX | picked place INDEX
+//   found TIME country|place INDEX LAT LON
 //
 // Blank lines and lines starting with '#' are comments. Tokens are separated by spaces, tabs,
 // or carriage returns (no quoting); a line has at most 6 tokens and kTraceMaxLine (200) bytes.
 // Numbers are written with enough digits to round-trip exactly. `key` and `style` both parse to
 // CommandIssued; `style TIME` is accepted as input and formatted as `key TIME style`. `refined`
 // carries RefinementFinished. `picked` carries PickResolved. INDEX is a row index in
-// 0..4294967295. `picked none` has no index and parses as index 0. SetPreferences has no verb.
+// 0..4294967295. `picked none` has no index and parses as index 0. `found` carries FindChosen
+// (#393): the chosen row and the anchor the front end resolved; a FindChosen of Nothing has no
+// form. SetPreferences has no verb.
 // There is no `order` verb: it was removed and is rejected.
 //
 // Trace lines carry identifiers, status codes and coordinates. Display text such as place

@@ -46,7 +46,7 @@ Five proposed concepts suffice: `EntityRef`, an owned `Resolution`/`EntitySummar
 
 No `string_view`, raw pointer or pack-local handle crosses `update` in a resolver result. Use a trivially copyable summary with ref, kind/status, optional quantized anchor and a bounded name with explicit byte length. Measure actual `sizeof`/padding and validate coordinate range and missing-anchor status. Oversized names require explicit failure or a reviewed fallback, never silent corruption.
 
-The current native cards retain a copy of `InfoCard`, a title and up to 21 body lines represented
+The current native cards retain a copy of `InfoCard`, a title and up to 24 body lines represented
 by borrowed `string_view` values. The underlying text can come from embedded pack bytes, static
 strings or a measurement buffer owned by `Overlays`. Wrapping stores up to 48 row views into
 that text. The proposed sidebar must copy the displayed title and body into owned bounded storage

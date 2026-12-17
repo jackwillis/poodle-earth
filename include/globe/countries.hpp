@@ -13,7 +13,7 @@
 namespace globe {
 struct InfoCard {
     std::string_view title;
-    std::array<std::string_view, 21> lines{};
+    std::array<std::string_view, 24> lines{};
     unsigned line_count = 0;
 };
 struct CountryRecord {
@@ -33,6 +33,9 @@ class Countries {
     CountryRing ring(std::uint32_t id) const;
     LatLon point(std::uint32_t id) const;
     std::string_view name(std::uint32_t id) const;
+    // The reviewed label point of country `id`, the one label_candidates() uses. Empty when the
+    // pack is not the edition the anchors were made for, or `id` is out of range.
+    std::optional<LatLon> label_anchor(std::uint32_t id) const;
 
   private:
     const std::uint8_t* data_ = nullptr;
