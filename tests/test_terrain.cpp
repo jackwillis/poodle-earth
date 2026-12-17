@@ -803,8 +803,41 @@ void test_polar_rows() {
         CHECK(scene->polar_rows() == want);
     }
 }
+// On all-land 1-degree data the ice look ends exactly between the rows centered on -60.5 (ice)
+// and -59.5 (not ice), in both the smooth and the flat draw.
+void test_ice_boundary() {
+    auto bytes = land_grid();
+    const auto grid = Elevation::parse(bytes.data(), bytes.size());
+    CHECK(grid);
+    if (!grid)
+        return;
+    auto terrain = TerrainScene::create(*grid);
+    CHECK(terrain);
+    if (!terrain)
+        return;
+    CHECK(terrain->polar_rows() == 30);
+    const Rgb565 ice = rgb565(255, 255, 255);
+    CHECK(terrain->color(192) != ice);
+    const auto camera = *make_camera({{-60, 0.5}, 0, 2000, 120, 120});
+    const auto at = [&](const std::vector<Rgb565>& frame, double lat) {
+        const auto p = to_screen(camera, to_camera_space(camera, to_unit_vector({lat, 0.5})));
+        return frame[static_cast<std::size_t>(std::lround(p.y)) * camera.width +
+                     static_cast<std::size_t>(std::lround(p.x))];
+    };
+    for (const bool smooth : {true, false}) {
+        RenderQuality q{1.5, true, 0, TerrainStyle::Relief};
+        q.smooth_terrain = smooth;
+        const auto frame = reference_terrain(*terrain, camera, ScreenPoint{60, 60}, q);
+        CHECK(frame.size() == 120u * 120u);
+        if (frame.size() != 120u * 120u)
+            continue;
+        CHECK(at(frame, -60.5) == ice);
+        CHECK(at(frame, -59.5) != ice);
+    }
+}
 void test_cases() {
     test_polar_rows();
+    test_ice_boundary();
     test_world_vectors();
     test_resolution_replacement();
     test_orders();
