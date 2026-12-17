@@ -1447,7 +1447,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     std::optional<Countries> countries_;
-    std::optional<FindWindow> find_; // after the catalogs it points at
+    std::optional<FindPlacesWindow> find_; // after the catalogs it points at
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;

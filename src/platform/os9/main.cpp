@@ -6,6 +6,7 @@
 #include "classic_wait.hpp"
 #include "classic_window_fit.hpp"
 #include "clock.hpp"
+#include "find_window.hpp"
 #include "globe/app.hpp"
 #include "globe/card_text.hpp"
 #include "globe/controls.hpp"
@@ -190,6 +191,7 @@ class Application {
             country_labels_ = countries_->label_candidates();
         }
         places_ = Places::parse(kEmbeddedPlacesData, kEmbeddedPlacesSize);
+        find_.emplace(countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         if (places_) {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
@@ -377,6 +379,25 @@ class Application {
                         }
                     }
                     SetPortWindowPort(window_);
+                } else if (hit && find_ && hit == find_->window()) {
+                    if (part == inGoAway) {
+                        if (TrackGoAway(hit, event.where))
+                            find_->close();
+                    } else if (part == inDrag) {
+                        Rect limit{20, -32000, 32000, 32000};
+                        DragWindow(hit, event.where, &limit);
+                    } else if (part == inContent) {
+                        if (FrontWindow() != hit)
+                            SelectWindow(hit);
+                        else {
+                            SetPortWindowPort(hit);
+                            Point inside = event.where;
+                            GlobalToLocal(&inside);
+                            if (const auto chosen = find_->mouse_down(inside, event.when))
+                                quit = choose_found(*chosen, time);
+                        }
+                    }
+                    SetPortWindowPort(window_);
                 } else if (hit && hit == about_.window()) {
                     if (part == inGoAway) {
                         if (TrackGoAway(hit, event.where))
@@ -413,6 +434,12 @@ class Application {
                     BeginUpdate(prefs_window_.window());
                     prefs_window_.draw();
                     EndUpdate(prefs_window_.window());
+                    SetPortWindowPort(window_);
+                } else if (find_ && find_->window() &&
+                           reinterpret_cast<WindowPtr>(event.message) == find_->window()) {
+                    BeginUpdate(find_->window());
+                    find_->draw();
+                    EndUpdate(find_->window());
                     SetPortWindowPort(window_);
                 } else if (about_.window() &&
                            reinterpret_cast<WindowPtr>(event.message) == about_.window()) {
@@ -827,6 +854,21 @@ class Application {
         if (result.measured)
             reshow();
     }
+    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
+    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    bool choose_found(Selection chosen, std::uint64_t time) {
+        const Countries* countries = countries_ ? &*countries_ : nullptr;
+        const Places* places = places_ ? &*places_ : nullptr;
+        if (chosen.kind == Selection::Kind::Country && countries)
+            sidebar_.show(country_card(*countries, chosen.index));
+        else if (chosen.kind == Selection::Kind::Place && places)
+            sidebar_.show(place_card(*places, chosen.index));
+        else
+            return false;
+        help_shown_ = false;
+        SetPortWindowPort(window_);
+        return apply(FindChosen{time, chosen, find_anchor(chosen, countries, places)});
+    }
     // Shows the current frame again (an overlay changed); no render, no refine.
     void reshow() {
         if (!redraw_ && fb_)
@@ -904,6 +946,10 @@ class Application {
             GetMenuItemText(GetMenuHandle(kAppleMenu), item, name);
             OpenDeskAcc(name);
             SetPortWindowPort(window_);
+        } else if (menu == kEditMenu && item == kFindItem) {
+            if (find_)
+                find_->open();
+            SetPortWindowPort(window_);
         } else if (menu == kEditMenu && item == kPreferencesItem) {
             prefs_window_.open(model_.prefs);
             SetPortWindowPort(window_);
@@ -946,6 +992,8 @@ class Application {
             about_.close();
         else if (front == prefs_window_.window())
             prefs_window_.close();
+        else if (find_ && front == find_->window())
+            find_->close();
         else if (GetWindowKind(front) < 0)
             CloseDeskAcc(GetWindowKind(front));
         SetPortWindowPort(window_);
@@ -978,6 +1026,12 @@ class Application {
         SetPortWindowPort(window_);
     }
     bool key(unsigned long message, std::uint64_t time) {
+        // Find in front takes the typing (#393).
+        if (find_ && FrontWindow() == find_->window()) {
+            const auto chosen = find_->key(message);
+            SetPortWindowPort(window_);
+            return chosen ? choose_found(*chosen, time) : false;
+        }
         // The About and Preferences windows take no globe shortcuts, and a bare Q or Escape must
         // not quit: Quit is Command-Q.
         if (FrontWindow() != window_)
@@ -1044,6 +1098,7 @@ class Application {
     AboutWindow about_;
     ScaleLabel scale_label_; // the scale's label in Monaco
     PrefsWindow prefs_window_;
+    std::optional<FindPlacesWindow> find_; // points at countries_ and places_, declared above
     std::optional<Framebuffer> fb_;
     RefineRunner runner_; // the refinement job, the zoom preview and the markers
     std::uint64_t wake_ = 0;

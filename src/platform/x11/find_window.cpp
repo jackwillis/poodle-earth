@@ -16,18 +16,19 @@ constexpr std::array<FindFilter, 3> kFilters = {FindFilter::All, FindFilter::Cou
                                                 FindFilter::Cities};
 } // namespace
 
-FindWindow::FindWindow(Display* display, const Countries* countries, const Places* places)
+FindPlacesWindow::FindPlacesWindow(Display* display, const Countries* countries,
+                                   const Places* places)
     : display_(display), countries_(countries), places_(places),
       storage_(find_capacity(countries, places)), list_(countries, places, storage_) {}
 
-FindWindow::~FindWindow() {
+FindPlacesWindow::~FindPlacesWindow() {
     if (gc_)
         XFreeGC(display_, gc_);
     if (window_)
         XDestroyWindow(display_, window_);
 }
 
-void FindWindow::attach(Window owner, Atom wm_delete, int x, int y) {
+void FindPlacesWindow::attach(Window owner, Atom wm_delete, int x, int y) {
     if (window_)
         return;
     wm_delete_ = wm_delete;
@@ -46,7 +47,7 @@ void FindWindow::attach(Window owner, Atom wm_delete, int x, int y) {
         XSetFont(display_, gc_, font_->fid);
 }
 
-void FindWindow::open() {
+void FindPlacesWindow::open() {
     if (!window_)
         return;
     XMapRaised(display_, window_);
@@ -54,14 +55,14 @@ void FindWindow::open() {
     draw();
 }
 
-void FindWindow::close() {
+void FindPlacesWindow::close() {
     if (!window_ || !open_)
         return;
     XUnmapWindow(display_, window_);
     open_ = false;
 }
 
-void FindWindow::set_font(XFontStruct* font) {
+void FindPlacesWindow::set_font(XFontStruct* font) {
     font_ = font;
     if (gc_ && font_) {
         XSetFont(display_, gc_, font_->fid);
@@ -70,18 +71,18 @@ void FindWindow::set_font(XFontStruct* font) {
     }
 }
 
-int FindWindow::row_height() const {
+int FindPlacesWindow::row_height() const {
     return font_ ? font_->ascent + font_->descent + 4 : 16;
 }
-int FindWindow::list_top() const {
+int FindPlacesWindow::list_top() const {
     return kFieldTop + kFieldHeight + 6;
 }
-std::size_t FindWindow::visible_rows() const {
+std::size_t FindPlacesWindow::visible_rows() const {
     const int rows = (kHeight - list_top() - kPad) / row_height();
     return rows > 0 ? static_cast<std::size_t>(rows) : 0;
 }
 
-void FindWindow::draw() {
+void FindPlacesWindow::draw() {
     if (!window_ || !open_)
         return;
     const auto screen = DefaultScreen(display_);
@@ -162,7 +163,7 @@ void FindWindow::draw() {
     }
 }
 
-FindWindow::Result FindWindow::handle(const XEvent& e) {
+FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
     Result r;
     if (!window_ || e.xany.window != window_)
         return r;

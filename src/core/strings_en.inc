@@ -49,7 +49,7 @@
 "Country Names",
 "City Names",
 "This window size needs more memory. Quit Poodle Earth and increase its memory size using Get Info in the Finder.",
-"Find...",
+"Find",
 "Find",
 "Type a name, or browse the list.",
 "All",

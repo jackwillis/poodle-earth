@@ -10,17 +10,17 @@ namespace globe {
 // the query field and the result list, drawn from the portable FindList. It reports a chosen
 // result; the application turns that into FindChosen. Placement is provisional (#148 decides
 // the workspace): it opens beside the toolbar.
-class FindWindow {
+class FindPlacesWindow {
   public:
     static constexpr int kWidth = 260, kHeight = 300;
     struct Result {
         bool handled = false;
         std::optional<Selection> chosen; // Return, or a double-click on a row
     };
-    FindWindow(Display* display, const Countries* countries, const Places* places);
-    ~FindWindow();
-    FindWindow(const FindWindow&) = delete;
-    FindWindow& operator=(const FindWindow&) = delete;
+    FindPlacesWindow(Display* display, const Countries* countries, const Places* places);
+    ~FindPlacesWindow();
+    FindPlacesWindow(const FindPlacesWindow&) = delete;
+    FindPlacesWindow& operator=(const FindPlacesWindow&) = delete;
     // Creates the window (unmapped) as a utility window for `owner`.
     void attach(Window owner, Atom wm_delete, int x, int y);
     // Shows it, raised and focused, keeping the last query; hides it.

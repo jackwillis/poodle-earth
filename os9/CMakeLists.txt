@@ -37,7 +37,7 @@ add_application(${APP} CREATOR PdlE
   ${ROOT}/src/platform/os9/role_fonts.cpp
   ${ROOT}/src/platform/os9/about_window.cpp
   ${ROOT}/src/platform/os9/scale_label.cpp
-  ${ROOT}/src/platform/os9/prefs_window.cpp
+  ${ROOT}/src/platform/os9/prefs_window.cpp ${ROOT}/src/platform/os9/find_window.cpp
   ${ROOT}/src/platform/os9/menu_bar.cpp
   ${ROOT}/src/platform/common/pixel_format.cpp
   ${ROOT}/src/core/geometry.cpp ${ROOT}/src/core/projection.cpp ${ROOT}/src/core/trackball.cpp

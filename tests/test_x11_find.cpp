@@ -65,15 +65,15 @@ std::string_view name_of(const App& app, Selection s) {
 // Pixels of the Find window that are not white: something was drawn there.
 std::size_t inked(App& app) {
     XSync(app.dpy_, False);
-    auto* image = XGetImage(app.dpy_, app.find_->window(), 0, 0, FindWindow::kWidth,
-                            FindWindow::kHeight, AllPlanes, ZPixmap);
+    auto* image = XGetImage(app.dpy_, app.find_->window(), 0, 0, FindPlacesWindow::kWidth,
+                            FindPlacesWindow::kHeight, AllPlanes, ZPixmap);
     CHECK(image);
     if (!image)
         return 0;
     const auto white = WhitePixel(app.dpy_, DefaultScreen(app.dpy_));
     std::size_t n = 0;
-    for (int y = 0; y < FindWindow::kHeight; ++y)
-        for (int x = 0; x < FindWindow::kWidth; ++x)
+    for (int y = 0; y < FindPlacesWindow::kHeight; ++y)
+        for (int x = 0; x < FindPlacesWindow::kWidth; ++x)
             n += XGetPixel(image, x, y) != white ? 1 : 0;
     XDestroyImage(image);
     return n;
