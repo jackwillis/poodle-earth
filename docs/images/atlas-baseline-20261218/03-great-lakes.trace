@@ -1,0 +1,40 @@
+tick 100
+down 200 500 350
+move 250 480.452312 374.434610
+up 300
+key 500 down
+key 600 down
+key 700 right
+key 800 right
+key 900 right
+key 1000 right
+key 1100 right
+key 1200 right
+key 1300 right
+key 1400 right
+key 1500 right
+key 1600 zoom_in
+key 1700 zoom_in
+key 1800 zoom_in
+key 1900 zoom_in
+key 2000 zoom_in
+key 2100 zoom_in
+key 2200 zoom_in
+key 2300 zoom_in
+key 2400 zoom_in
+key 2500 zoom_in
+key 2600 zoom_in
+key 2700 zoom_in
+key 2800 zoom_in
+key 2900 zoom_in
+key 3000 zoom_in
+key 3100 zoom_in
+key 3200 zoom_in
+key 3300 zoom_in
+key 3400 zoom_in
+key 3500 zoom_in
+key 3600 zoom_in
+key 3700 zoom_in
+key 3800 zoom_in
+key 3900 zoom_in
+tick 4500
