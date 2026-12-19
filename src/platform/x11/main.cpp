@@ -976,8 +976,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const bool placed = show_labels && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
-        tip_visible_ = false;
-        hover_.invalidate();
         // Labels leaving, labels replaced by a new placement, or a tooltip: wipe the whole window.
         // Otherwise only the given rows go up, and only the labels they cover are drawn again.
         const bool whole = (labels_shown_ && (!show_labels || placed)) || tip_over_rows;
@@ -991,9 +989,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             first_row = std::min(first_row, fb.height() - kProgressBarRows);
             end_row = fb.height();
         }
-        count_label_erasures(first_row, end_row); // before a new placement replaces the old one
-        if (placed)
-            place_map_labels();
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
@@ -1001,7 +996,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         // make_buffers() validated the format and sized the image and the frame together, so this
         // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
         // frame (a failed conversion writes nothing), nothing is put on the window, and the work
-        // stays marked as ahead of it.
+        // stays marked as ahead of it. The tooltip, hover and label state still describe the
+        // window, so they change only below, once the frame is going up.
         if (!convert_pixels(*shown, format_, reinterpret_cast<std::uint8_t*>(image_->data),
                             static_cast<std::size_t>(image_->bytes_per_line))) {
             shown_.end();
@@ -1010,6 +1006,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 std::fprintf(stderr, "poodle-earth: frame conversion failed; not shown\n");
             return;
         }
+        tip_visible_ = false;
+        hover_.invalidate();
+        count_label_erasures(first_row, end_row); // before a new placement replaces the old one
+        if (placed)
+            place_map_labels();
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         shown_frame_ = shown;

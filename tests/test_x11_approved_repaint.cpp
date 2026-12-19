@@ -693,6 +693,62 @@ struct AfTest {
         }
     }
 
+    // A toggle made while held before refinement starts (during the drag pause), released before
+    // the first band (#400 review). Starting the job must keep the toggle's mark: no band has been
+    // withheld yet, so the mark is the only record that the working frame is ahead.
+    static void toggle_before_refine(Display* display, const Scene& scene, ElevationPacks& packs,
+                                     What what, int depth) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".prestart." +
+                                (what == What::Night ? "night" : "names");
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        if (what == What::CountryNames && app.label_gc_ == nullptr) {
+            line((tag + ".skipped_no_label_font").c_str(), "1");
+            return;
+        }
+        render(app);
+        const std::uint64_t base = 100000;
+        app.apply(Tick{base});
+        app.apply(PointerDown{base + 1, 100.0, 75.0});
+        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        render(app); // the moving frame: approved
+        const Pixels r0 = window(app);
+        app.apply(Tick{base + 10 + kDragPauseMs}); // paused: Settle, no job yet
+        CHECK(presentation_held(app.model_) && !app.runner_.active());
+        if (what == What::Night)
+            send_key(app, XK_d);
+        else
+            click_country_names(app);
+        drain(app, Arm::P);
+        CHECK(app.upload_dirty_);
+        const auto jobs = app.refinement_jobs_;
+        const auto bands = app.refine_bands_;
+        app.apply(Tick{base + 10 + kDragPauseMs + kRefineDelayMs}); // the job starts, still held
+        CHECK(app.refinement_jobs_ == jobs + 1 && app.runner_.active());
+        CHECK(presentation_held(app.model_) && app.refine_bands_ == bands);
+        line((tag + ".mark_after_start").c_str(), n(app.upload_dirty_ ? 1 : 0));
+        CHECK(app.upload_dirty_); // still ahead of the approved image
+        CHECK(diff_count(window(app), r0) == 0);
+        const auto c0 = counts(app);
+        const auto renders = app.t_.render_ms.size();
+        const auto labels_before = app.labels_drawn_;
+        release(app, Arm::P);
+        const auto uploads = counts(app).uploads - c0.uploads;
+        line((tag + ".uploads_on_release").c_str(), n(uploads));
+        CHECK(app.refine_bands_ == bands); // released before the first band
+        CHECK(uploads == 1 && app.t_.render_ms.size() == renders);
+        if (what == What::Night) {
+            const Pixels released = window(app);
+            CHECK(diff_count(released, live(app, true)) == 0);
+            CHECK(diff_count(released, r0) > 0);
+        } else {
+            CHECK(app.labels_drawn_ > labels_before);
+        }
+    }
+
     // A conversion that fails leaves the approved image in place and is not counted as shown
     // (#263 review). Unreachable in production (make_buffers() validates the format and sizes the
     // image with the frame); injected here by making the format unsupported for one upload.
@@ -703,15 +759,29 @@ struct AfTest {
         App app(display, scene, packs, options);
         start_scene(app);
         render(app);
+        // Into Refine with country names on, so the next upload has a label placement due.
+        app.apply(Tick{100000});
+        app.apply(Tick{100000 + kSettleDelayMs});
+        app.apply(Tick{100000 + kSettleDelayMs + kRefineDelayMs});
+        CHECK(app.model_.stage == QualityStage::Refine);
+        render(app);
+        app.country_names_ = app.label_gc_ != nullptr;
+        const bool placement_due =
+            app.labels_wanted() && !app.placement_.valid_for(app.label_key());
+        CHECK(placement_due || app.label_gc_ == nullptr);
         const Pixels w0 = window(app);
         const Pixels n0 = native(app);
         const auto c0 = counts(app);
         app.overlays_.toggle_night(); // the next good upload must look different
         const PixelFormat good = app.format_;
         app.format_.bits_per_pixel = 0;
+        app.tip_visible_ = true; // as if a tooltip were on the window: it still is after a failure
+        const auto placements = app.label_placements_;
         app.upload(0, app.fb_->height());
         app.format_ = good;
         CHECK(app.convert_failures_ == 1);
+        CHECK(app.tip_visible_ && app.label_placements_ == placements);
+        app.tip_visible_ = false;
         CHECK(app.upload_dirty_); // the work is still ahead of what is shown
         CHECK(counts(app).uploads == c0.uploads && counts(app).presents == c0.presents);
         CHECK(diff_count(window(app), w0) == 0);
@@ -720,6 +790,7 @@ struct AfTest {
         app.upload(0, app.fb_->height());
         CHECK(!app.upload_dirty_ && app.convert_failures_ == 1);
         CHECK(counts(app).uploads == c0.uploads + 1);
+        CHECK(app.label_placements_ == placements + (placement_due ? 1U : 0U));
         CHECK(diff_count(window(app), w0) > 0);
     }
 
@@ -802,6 +873,8 @@ int main(int argc, char** argv) {
         }
         for (const S stage : {S::Start, S::Mid, S::Tail})
             AfTest::lifecycle(display, *scene, packs, W::Night, stage, T::Convert, depth);
+        for (const W what : {W::Night, W::CountryNames})
+            AfTest::toggle_before_refine(display, *scene, packs, what, depth);
         XCloseDisplay(display);
         return TEST_MAIN_RESULT();
     }
