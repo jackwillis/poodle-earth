@@ -1267,9 +1267,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 const bool quit = apply(PointerUp{now});
                 // Work withheld while the button was down (refinement, finished or not, and
                 // deferred overlays or names): show it now.
-                if (retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
-                                                upload_dirty_, need_redraw_,
-                                                fb_.has_value() && frame_valid_))
+                if (fb_ &&
+                    retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
+                                                upload_dirty_, need_redraw_, frame_valid_))
                     upload(0, fb_->height());
                 return quit;
             }
