@@ -67,6 +67,7 @@
 #include "info_window.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
+#include "retained_frame.hpp"
 #include "role_fonts.hpp"
 #include "style_window.hpp"
 #include "xlfd.hpp"
@@ -432,21 +433,38 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (result.measured)
             reshow();
     }
-    // Shows the current frame again (an overlay changed); no render, no refine.
+    // Shows the current frame again (an overlay or the names changed); no render, no refine.
+    // While a drag holds presentation the setting is kept and the frame marked ahead, so the
+    // approved image stays on screen and release publishes the change (#263).
     void reshow() {
-        if (frame_valid_ && !need_redraw_ && fb_)
-            upload(0, fb_->height());
+        switch (retained_reshow(presentation_held(model_), need_redraw_)) {
+        case RetainedReshow::Defer:
+            upload_dirty_ = true;
+            break;
+        case RetainedReshow::AwaitRedraw:
+            break;
+        case RetainedReshow::Convert:
+            if (frame_valid_ && fb_)
+                upload(0, fb_->height());
+            break;
+        }
     }
     bool apply(const Msg& msg) {
         // Repaint is a presentation request. Keep the cached frame and any in-flight job. While a
         // drag holds presentation, the frame being refined is not approved: show the packed image
         // from the last upload again instead of converting the live frame over it.
         if (std::holds_alternative<Repaint>(msg)) {
-            if (!need_redraw_ && fb_) {
-                if (!presentation_held(model_))
-                    upload(0, fb_->height());
-                else if (frame_valid_)
-                    resend();
+            if (need_redraw_ || !fb_)
+                return false; // the pending render presents
+            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
+            case RetainedRepaint::Convert:
+                upload(0, fb_->height());
+                break;
+            case RetainedRepaint::Replay:
+                resend();
+                break;
+            case RetainedRepaint::LeaveBackground:
+                break;
             }
             return false;
         }
@@ -468,7 +486,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (fx.refine) {
             ++refinement_jobs_;
             next_upload_ms_ = 0;
-            upload_dirty_ = false;
+            // A held drag keeps its mark: a deferred overlay is still ahead of the approved image.
+            if (!presentation_held(model_))
+                upload_dirty_ = false;
             runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_));
         }
         if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
@@ -1161,16 +1181,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
                     country_names_ = !country_names_;
-                    if (frame_valid_ && fb_ && !presentation_held(model_))
-                        upload(0, fb_->height());
+                    reshow();
                     draw_toolbar();
                     return false;
                 }
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight + 28 && ev.xbutton.y <= kToolbarHeight + 50) {
                     city_names_ = !city_names_;
-                    if (frame_valid_ && fb_ && !presentation_held(model_))
-                        upload(0, fb_->height());
+                    reshow();
                     draw_toolbar();
                     return false;
                 }
@@ -1245,9 +1263,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         case ButtonRelease:
             if (ev.xbutton.button == Button1) {
+                const bool was_held = presentation_held(model_);
                 const bool quit = apply(PointerUp{now});
-                // A refinement finished (or advanced) while the button was down: show it now.
-                if (upload_dirty_ && fb_ && !need_redraw_ && model_.stage != QualityStage::Moving)
+                // Work withheld while the button was down (refinement, finished or not, and
+                // deferred overlays or names): show it now.
+                if (retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
+                                                upload_dirty_, need_redraw_,
+                                                fb_.has_value() && frame_valid_))
                     upload(0, fb_->height());
                 return quit;
             }
