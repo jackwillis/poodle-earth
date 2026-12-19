@@ -591,6 +591,10 @@ class Application {
         title.put("us, draw ");
         title.number(names_us_);
         title.put("us");
+        if (terrain_refusals_ != 0) {
+            title.put(", grid refused ");
+            title.number(terrain_refusals_);
+        }
         if (unknown_count_ != 0) {
             title.put(", ev ");
             title.number(last_unknown_);
@@ -806,7 +810,8 @@ class Application {
             titled_ = false;
         }
         if (fx.refine) {
-            runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_);
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_))
+                ++terrain_refusals_; // shown in timing builds' title; no alert for a wiring fault
         }
         if (std::holds_alternative<Resize>(msg))
             fx.wake_after_ms = update(model_, Tick{now_ms()}).wake_after_ms;
@@ -1055,6 +1060,7 @@ class Application {
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each conversion
     bool bar_shown_ = false;
     unsigned last_unknown_ = 0, unknown_count_ = 0;
+    unsigned terrain_refusals_ = 0; // refinements refused for a pack of the wrong size (#266)
     std::uint64_t settled_ms_ = 0;
     ClassicPresentation presentation_;
     unsigned present_bands_ = 0;

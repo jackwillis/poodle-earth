@@ -3,8 +3,9 @@
 #include "globe/refine_runner.hpp"
 #include "globe/terrain.hpp"
 namespace globe {
-// A terrain job draws the grid the model chose its level for. Both front ends register what they
-// can supply through RegisterElevation; a level with nothing registered draws vectors only.
+// A terrain job draws a grid with the dimensions the model chose its level for. Both front ends
+// register what they can supply through RegisterElevation; a level with nothing registered draws
+// vectors only. Dimensions are what the model chose by; two packs of one size are not told apart.
 static bool grid_matches(const Model& model, const RenderQuality& quality,
                          const TerrainScene* terrain) {
     if (!quality.terrain)
@@ -17,7 +18,7 @@ static bool grid_matches(const Model& model, const RenderQuality& quality,
         return wanted.width == 0;
     return terrain->grid().width() == wanted.width && terrain->grid().height() == wanted.height;
 }
-void RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terrain) {
+bool RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terrain) {
     auto quality = quality_for(model);
     grid_mismatch_ = !grid_matches(model, quality, terrain);
     if (grid_mismatch_) {
@@ -28,7 +29,7 @@ void RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terr
         job_->cancel();
         job_level_ = model.refine_level;
         outcome_taken_ = false;
-        return;
+        return false;
     }
     // A zoom preview is on screen: refine over it instead of clearing to the ocean.
     quality.preserve_bitmap = quality.preserve_bitmap || preview_shown_;
@@ -42,6 +43,7 @@ void RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terr
                 zoom_.begin_job(model.camera, model.terrain_style, fb->width(), fb->height()))
             job_->set_snapshot(snapshot);
     }
+    return true;
 }
 void RefineRunner::cancel(const Framebuffer* fb, const Camera& now) {
     if (fb != nullptr && preview_enabled_)

@@ -313,7 +313,7 @@ std::vector<Job> replay(const Scene& scene, std::vector<TerrainScene*> grids, un
     std::vector<Job> jobs;
     for (unsigned guard = 0; fx.refine && guard < 8; ++guard) {
         Job job{m.refine_level, m.elevations[m.refine_level].width, refine_progress(m, 0.0), -1.0};
-        runner.start(m, &*fb, supply(m.refine_level));
+        CHECK(runner.start(m, &*fb, supply(m.refine_level)));
         while (runner.active())
             runner.step(*fb, m, budget);
         const auto outcome = runner.take_outcome();
@@ -359,7 +359,7 @@ void test_registered_grids(const Scene& scene, TerrainScene& coarse, TerrainScen
         fb->clear(rgb565(1, 2, 3));
         const auto before = pixels(*fb);
         RefineRunner runner(scene);
-        runner.start(m, &*fb, terrain);
+        CHECK(!runner.start(m, &*fb, terrain)); // the caller learns of the refusal at once
         CHECK(!runner.active() && runner.unfinished());
         runner.step(*fb, m, 4096);
         const auto outcome = runner.take_outcome();
@@ -385,15 +385,22 @@ void test_registered_grids(const Scene& scene, TerrainScene& coarse, TerrainScen
     // A refused start does not poison the runner: the right grid then finishes normally.
     {
         Model m = settled_model({{360, 180}});
-        RefineRunner runner(scene);
-        runner.start(m, &*fb, &fine);
-        const auto refusal = runner.take_outcome();
-        CHECK(refusal && refusal->grid_mismatch);
-        runner.start(m, &*fb, &coarse);
-        while (runner.active())
-            runner.step(*fb, m, 4096);
-        const auto outcome = runner.take_outcome();
-        CHECK(outcome && outcome->finished() && !outcome->grid_mismatch);
+        // Taken, as a test reads it; and left untaken, as the front ends leave it (they poll only
+        // while the runner is active and learn of the refusal from start()).
+        for (const bool take : {true, false}) {
+            RefineRunner runner(scene);
+            CHECK(!runner.start(m, &*fb, &fine));
+            if (take) {
+                const auto refusal = runner.take_outcome();
+                CHECK(refusal && refusal->grid_mismatch);
+            }
+            CHECK(runner.start(m, &*fb, &coarse));
+            CHECK(runner.active());
+            while (runner.active())
+                runner.step(*fb, m, 4096);
+            const auto outcome = runner.take_outcome();
+            CHECK(outcome && outcome->finished() && !outcome->grid_mismatch);
+        }
     }
 }
 } // namespace
