@@ -20,6 +20,13 @@ struct RefineOutcome {
     std::uint64_t generation = 0;
     unsigned level = 0;
     bool finished() const { return end == JobEnd::Finished; }
+    // The job aborted while the model still waits for exactly this job: nothing changed the view,
+    // so no input will restart it. An abort caused by input has an older generation by the time
+    // the outcome is read, and does not count.
+    bool stalled(const Model& model) const {
+        return end == JobEnd::Aborted && model.refine_active && generation == model.generation &&
+               level == model.refine_level;
+    }
 };
 class RefineRunner {
   public:

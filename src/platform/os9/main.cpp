@@ -259,6 +259,8 @@ class Application {
                     // Only a finished job reports, with its own identity; an aborted one
                     // leaves its frame unfinished and unreported (#268).
                     if (const auto outcome = runner_.take_outcome()) {
+                        if (outcome->stalled(model_))
+                            ++refine_aborts_;
                         finished = outcome->finished();
                         if (finished)
                             apply(RefinementFinished{outcome->generation, outcome->level});
@@ -588,6 +590,10 @@ class Application {
         title.put("us, draw ");
         title.number(names_us_);
         title.put("us");
+        if (refine_aborts_ != 0) {
+            title.put(", abort ");
+            title.number(refine_aborts_);
+        }
         if (unknown_count_ != 0) {
             title.put(", ev ");
             title.number(last_unknown_);
@@ -1052,6 +1058,7 @@ class Application {
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each conversion
     bool bar_shown_ = false;
     unsigned last_unknown_ = 0, unknown_count_ = 0;
+    unsigned refine_aborts_ = 0; // jobs that aborted while the model still waited for them
     std::uint64_t settled_ms_ = 0;
     ClassicPresentation presentation_;
     unsigned present_bands_ = 0;

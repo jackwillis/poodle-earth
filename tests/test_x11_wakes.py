@@ -11,6 +11,8 @@ stats = json.loads(result.stdout)
 assert stats["quality_stage"] == 2, stats  # Refine
 assert stats["wake_ticks"] == 2, stats  # Settle and Refine; the lines are a layer now, no reveal wakes
 assert stats["refine_bands"] > 0, stats
+# An ordinary run never leaves the model waiting for an aborted job (#402 counts these).
+assert stats["refine_aborts"] == 0, stats
 assert stats["verified_frames"] == stats["presentations"], stats
 assert stats["idle_frames"] == 0, stats
 # No turn of the event loop while refining may keep input waiting long: refinement is bounded
