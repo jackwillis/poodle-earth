@@ -810,8 +810,14 @@ class Application {
             titled_ = false;
         }
         if (fx.refine) {
-            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_))
-                ++terrain_refusals_; // shown in timing builds' title; no alert for a wiring fault
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_)) {
+                ++terrain_refusals_; // a wiring fault: counted in timing builds' title, no alert
+#ifdef GLOBE_TIMING_TITLE
+                // A refused job never settles, so nothing else would refresh the title. Once per
+                // refused start; the bands and times it shows are the refused job's (none).
+                show_timing();
+#endif
+            }
         }
         if (std::holds_alternative<Resize>(msg))
             fx.wake_after_ms = update(model_, Tick{now_ms()}).wake_after_ms;

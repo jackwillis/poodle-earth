@@ -263,6 +263,30 @@ void test_refine_runner() {
     while (direct.active())
         direct.step(*reference, 99, 256);
     CHECK(pixels(*fb) == pixels(*reference));
+    // A refused start over a zoom preview (#266 review): the preview stays on screen untouched and
+    // the runner stops claiming it. The next start always follows a moving render (new input, or a
+    // registration that changes a grid), which decides again whether the frame holds a preview, so
+    // the next job still refines over it and ends on the pixels of a render from scratch.
+    update(m, Wheel{1500, 2});
+    CHECK(runner.render_moving(*fb, m, &*terrain));
+    const auto previewed = pixels(*fb);
+    fx = settle(1500);
+    CHECK(fx.refine.has_value());
+    CHECK(!runner.start(m, &*fb, nullptr)); // level 0 is registered, so no terrain is a mismatch
+    CHECK(!runner.active() && pixels(*fb) == previewed);
+    update(m, Wheel{1600, 1}); // new input: a new generation, Moving again
+    CHECK(runner.render_moving(*fb, m, &*terrain));
+    fx = settle(1600);
+    CHECK(fx.refine.has_value());
+    CHECK(runner.start(m, &*fb, &*terrain));
+    finish();
+    {
+        RefinementJob fresh(m.camera, *scene, kDefaultPalette, effective_layers(m), quality_for(m),
+                            99, &*terrain);
+        while (fresh.active())
+            fresh.step(*reference, 99, 256);
+        CHECK(pixels(*fb) == pixels(*reference));
+    }
     // Input part-way through a job stops it.
     update(m, Wheel{2000, 1});
     fx = settle(2000);
