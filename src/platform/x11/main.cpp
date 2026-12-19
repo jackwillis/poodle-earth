@@ -740,7 +740,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return;
         if ((upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
             upload(0, fb_->height()); // the last throttled frame is always shown
-            upload_dirty_ = false;
         }
         apply(RefinementFinished{outcome->generation, outcome->level});
         // a successor owns a fresh continuation and its own pacing
@@ -755,8 +754,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             upload_dirty_ = true;
             return;
         }
-        upload(first, end);
-        upload_dirty_ = false;
+        upload(first, end); // clears the mark, or keeps it if the frame could not be shown
         next_upload_ms_ = start + 4 * (monotonic_ns() / 1000000ULL - start);
     }
 
@@ -1000,11 +998,21 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
                                                  settled, progress, model_.selection);
+        // make_buffers() validated the format and sized the image and the frame together, so this
+        // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
+        // frame (a failed conversion writes nothing), nothing is put on the window, and the work
+        // stays marked as ahead of it.
+        if (!convert_pixels(*shown, format_, reinterpret_cast<std::uint8_t*>(image_->data),
+                            static_cast<std::size_t>(image_->bytes_per_line))) {
+            shown_.end();
+            upload_dirty_ = true;
+            if (convert_failures_++ == 0)
+                std::fprintf(stderr, "poodle-earth: frame conversion failed; not shown\n");
+            return;
+        }
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         shown_frame_ = shown;
-        convert_pixels(*shown, format_, reinterpret_cast<std::uint8_t*>(image_->data),
-                       static_cast<std::size_t>(image_->bytes_per_line));
         t_.pack_ms.push_back(ms_since(t));
         t = monotonic_ns();
         XPutImage(dpy_, win_, gc_, image_, 0, first_row, 0, first_row,
@@ -1494,6 +1502,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_turn_ms_ = 0;
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
+    unsigned convert_failures_ = 0; // upload() conversions refused (unreachable; see upload)
     std::size_t refine_bands_ = 0;
     std::uint64_t next_upload_ms_ = 0;
     bool upload_dirty_ = false;

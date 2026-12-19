@@ -124,6 +124,24 @@ struct AfTest {
         return out;
     }
     // The adapter's own native image (what resend() would send).
+    // The toolbar's Country Names box, read back from the server.
+    static Pixels toolbar_names_box(App& app) {
+        XSync(app.dpy_, False);
+        constexpr int kBoxW = 123, kBoxH = 23;
+        Pixels out(static_cast<std::size_t>(kBoxW) * kBoxH, 0);
+        XImage* img =
+            XGetImage(app.dpy_, app.toolbar_, 8, kToolbarHeight, kBoxW, kBoxH, AllPlanes, ZPixmap);
+        CHECK(img != nullptr);
+        if (img == nullptr)
+            return out;
+        const unsigned long m = mask(app);
+        for (int y = 0; y < kBoxH; ++y)
+            for (int x = 0; x < kBoxW; ++x)
+                out[static_cast<std::size_t>(y) * kBoxW + x] =
+                    static_cast<std::uint32_t>(XGetPixel(img, x, y) & m);
+        XDestroyImage(img);
+        return out;
+    }
     static Pixels native(const App& app) {
         Pixels out(static_cast<std::size_t>(kW) * kH, 0);
         const auto* base = reinterpret_cast<const std::uint8_t*>(app.image_->data);
@@ -560,6 +578,7 @@ struct AfTest {
         const auto labels0 = app.labels_drawn_;
         const auto c0 = counts(app);
 
+        const Pixels box0 = toolbar_names_box(app);
         // The toggle, while held. The requested setting changes at once in every arm.
         switch (toggle) {
         case Toggle::Real:
@@ -600,6 +619,16 @@ struct AfTest {
         }
         if (toggle == Toggle::Real)
             CHECK(app.upload_dirty_); // marked ahead of the approved image
+        // The toolbar shows the requested setting at once, while the globe keeps the approved
+        // image. Unmarked flips the flag without the handler, so its box must not change: the
+        // check can tell a redrawn toolbar from a stale one. Night has no toolbar box (#263
+        // review).
+        const auto d_box = diff_count(toolbar_names_box(app), box0);
+        line((tag + ".D_toolbar_names_box").c_str(), n(d_box));
+        if (what == What::CountryNames && toggle == Toggle::Real)
+            CHECK(d_box > 0);
+        if (what == What::Night || toggle == Toggle::Unmarked)
+            CHECK(d_box == 0);
 
         // Uncover while still held: the approved image again, not the toggle and not live work.
         clear_window(app);
@@ -643,8 +672,11 @@ struct AfTest {
         // At Start only the toggle is ahead (no band yet), so only there can a missing mark show.
         const bool discriminating = toggle == Toggle::Unmarked && stage == Stage::Start;
         if (toggle == Toggle::Real || (toggle == Toggle::Unmarked && !discriminating)) {
-            // Published at release, with the requested setting, even after the job finished.
-            CHECK(uploads_on_release + rerenders >= 1);
+            // Published at release, once, with the requested setting, even after the job
+            // finished. From a pause the publication is the retained frame's upload; from Moving
+            // it is the settle render's own upload, and the release adds none of its own.
+            CHECK(uploads_on_release == 1);
+            CHECK(rerenders == (stage == Stage::Moving ? 1U : 0U));
             if (what == What::Night) {
                 CHECK(diff_count(released, expected) == 0);
                 CHECK(diff_count(released, r0) > 0);
@@ -659,6 +691,36 @@ struct AfTest {
             if (what == What::CountryNames)
                 CHECK(names_drawn == 0);
         }
+    }
+
+    // A conversion that fails leaves the approved image in place and is not counted as shown
+    // (#263 review). Unreachable in production (make_buffers() validates the format and sizes the
+    // image with the frame); injected here by making the format unsupported for one upload.
+    static void convert_failure(Display* display, const Scene& scene, ElevationPacks& packs) {
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        render(app);
+        const Pixels w0 = window(app);
+        const Pixels n0 = native(app);
+        const auto c0 = counts(app);
+        app.overlays_.toggle_night(); // the next good upload must look different
+        const PixelFormat good = app.format_;
+        app.format_.bits_per_pixel = 0;
+        app.upload(0, app.fb_->height());
+        app.format_ = good;
+        CHECK(app.convert_failures_ == 1);
+        CHECK(app.upload_dirty_); // the work is still ahead of what is shown
+        CHECK(counts(app).uploads == c0.uploads && counts(app).presents == c0.presents);
+        CHECK(diff_count(window(app), w0) == 0);
+        CHECK(diff_count(native(app), n0) == 0);
+        // Control: the same upload with the real format publishes the change.
+        app.upload(0, app.fb_->height());
+        CHECK(!app.upload_dirty_ && app.convert_failures_ == 1);
+        CHECK(counts(app).uploads == c0.uploads + 1);
+        CHECK(diff_count(window(app), w0) > 0);
     }
 
     // OBSERVATIONS ONLY (no CHECK): related hazards the fix does not address.
@@ -753,6 +815,7 @@ int main(int argc, char** argv) {
         AfTest::no_approved(display, *scene, packs, arm, true, false, depth);
         AfTest::no_approved(display, *scene, packs, arm, true, true, depth);
     }
+    AfTest::convert_failure(display, *scene, packs);
     AfTest::observe(display, *scene, packs, depth);
     XCloseDisplay(display);
     return TEST_MAIN_RESULT();
