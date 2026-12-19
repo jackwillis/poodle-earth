@@ -1,9 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "globe/refine_runner.hpp"
+#include "globe/terrain.hpp"
 namespace globe {
+// A terrain job draws the grid the model chose its level for. Both front ends register what they
+// can supply through RegisterElevation; a level with nothing registered draws vectors only.
+static bool grid_matches(const Model& model, const RenderQuality& quality,
+                         const TerrainScene* terrain) {
+    if (!quality.terrain)
+        return true; // the job ignores terrain
+    const ElevationLevel none{};
+    const auto& wanted = quality.elevation_level < kElevationLevels
+                             ? model.elevations[quality.elevation_level]
+                             : none;
+    if (terrain == nullptr)
+        return wanted.width == 0;
+    return terrain->grid().width() == wanted.width && terrain->grid().height() == wanted.height;
+}
 void RefineRunner::start(const Model& model, Framebuffer* fb, TerrainScene* terrain) {
     auto quality = quality_for(model);
+    grid_mismatch_ = !grid_matches(model, quality, terrain);
+    if (grid_mismatch_) {
+        // Refused before drawing: the frame keeps what it shows, and the job stays unfinished.
+        preview_shown_ = false;
+        job_.emplace(model.camera, *scene_, kDefaultPalette, effective_layers(model), quality,
+                     model.generation, nullptr);
+        job_->cancel();
+        job_level_ = model.refine_level;
+        outcome_taken_ = false;
+        return;
+    }
     // A zoom preview is on screen: refine over it instead of clearing to the ocean.
     quality.preserve_bitmap = quality.preserve_bitmap || preview_shown_;
     preview_shown_ = false;
@@ -27,7 +53,7 @@ std::optional<RefineOutcome> RefineRunner::take_outcome() {
     if (!job_.has_value() || job_->active() || outcome_taken_)
         return std::nullopt;
     outcome_taken_ = true;
-    return RefineOutcome{job_->end(), job_->generation(), job_level_};
+    return RefineOutcome{job_->end(), job_->generation(), job_level_, grid_mismatch_};
 }
 RenderStep RefineRunner::step(Framebuffer& fb, const Model& model, unsigned max_work_units) {
     if (!job_.has_value())

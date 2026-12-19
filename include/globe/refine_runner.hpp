@@ -19,6 +19,9 @@ struct RefineOutcome {
     JobEnd end = JobEnd::Aborted;
     std::uint64_t generation = 0;
     unsigned level = 0;
+    // Aborted before drawing anything: the terrain passed to start() was not the grid the model
+    // registered for the job's level (#266). A level with nothing registered takes no terrain.
+    bool grid_mismatch = false;
     bool finished() const { return end == JobEnd::Finished; }
 };
 class RefineRunner {
@@ -32,7 +35,8 @@ class RefineRunner {
     void enable_preview(bool on) { preview_enabled_ = on; }
 
     // The model asked for a refinement (Effects::refine): build its job. `fb` is the frame it will
-    // paint into; `terrain` the elevation pack for the model's target level.
+    // paint into; `terrain` the elevation pack the model registered for the job's level, or null if
+    // it registered none. Any other terrain ends the job at once with a grid_mismatch outcome.
     void start(const Model& model, Framebuffer* fb, TerrainScene* terrain);
     // Input changed the model's generation: stop the job. `fb` holds the frame shown so far and
     // `now` is the model's camera after the input.
@@ -61,6 +65,7 @@ class RefineRunner {
     std::optional<RefinementJob> job_;
     unsigned job_level_ = 0;     // the model's refine_level when the job started
     bool outcome_taken_ = false; // take_outcome() already reported the job's end
+    bool grid_mismatch_ = false; // start() refused the job's terrain
     ZoomPreview zoom_;
     bool preview_enabled_ = true;
     bool preview_shown_ = false; // fb holds a zoom preview, not a cleared frame

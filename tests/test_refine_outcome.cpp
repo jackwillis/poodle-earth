@@ -26,6 +26,9 @@ std::vector<std::uint8_t> read_file(const char* path) {
     std::fclose(file);
     return raw;
 }
+std::vector<Rgb565> pixels(const Framebuffer& fb) {
+    return {fb.data(), fb.data() + static_cast<std::size_t>(fb.width()) * fb.height()};
+}
 bool same_view(const Camera& a, const Camera& b) {
     return a.forward.x == b.forward.x && a.forward.y == b.forward.y && a.forward.z == b.forward.z &&
            a.up.x == b.up.x && a.up.y == b.up.y && a.up.z == b.up.z && a.radius_px == b.radius_px;
@@ -280,6 +283,119 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         CHECK(!fx.refine && m.refine_active && m.refine_level == 1 && !m.has_settled);
     }
 }
+// #266: the model chooses levels only from the grids a front end registered, and the runner draws
+// only the grid registered for a job's level. `grids` are registered as levels 0, 1, ... in order,
+// the way X11 registers its packs and Classic its one embedded grid; supply() returns the grid
+// registered for a level, or null, as a front end that can supply exactly what it registered.
+struct Job {
+    unsigned level;
+    std::uint32_t width;
+    double progress_before, progress_after;
+    bool operator==(const Job&) const = default;
+};
+std::vector<Job> replay(const Scene& scene, std::vector<TerrainScene*> grids, unsigned budget) {
+    auto fb = Framebuffer::create(640, 480);
+    CHECK(fb.has_value());
+    if (!fb)
+        return {};
+    Model m = initial_model(640, 480);
+    for (unsigned i = 0; i < grids.size(); ++i)
+        update(m, RegisterElevation{i, grids[i]->grid().width(), grids[i]->grid().height()});
+    for (unsigned k = 0; k < 20; ++k)
+        update(m, Wheel{100 + k, 1});
+    const auto supply = [&](unsigned level) {
+        return level < grids.size() ? grids[level] : nullptr;
+    };
+    RefineRunner runner(scene);
+    update(m, Tick{450});
+    auto fx = update(m, Tick{451});
+    CHECK(fx.refine.has_value());
+    std::vector<Job> jobs;
+    for (unsigned guard = 0; fx.refine && guard < 8; ++guard) {
+        Job job{m.refine_level, m.elevations[m.refine_level].width, refine_progress(m, 0.0), -1.0};
+        runner.start(m, &*fb, supply(m.refine_level));
+        while (runner.active())
+            runner.step(*fb, m, budget);
+        const auto outcome = runner.take_outcome();
+        CHECK(outcome && outcome->finished() && !outcome->grid_mismatch);
+        if (!outcome || !outcome->finished())
+            break;
+        job.progress_after = refine_progress(m, 1.0);
+        jobs.push_back(job);
+        fx = update(m, RefinementFinished{outcome->generation, outcome->level});
+    }
+    CHECK(!m.refine_active && m.has_settled);
+    return jobs;
+}
+void test_registered_grids(const Scene& scene, TerrainScene& coarse, TerrainScene& fine) {
+    // Equal inputs with zero, one and two usable grids. The step budget stands in for how often a
+    // front end presents; it must not change which jobs run, in what order, or their progress.
+    const std::vector<Job> none{{0, 0, 0.0, 1.0}}; // vectors only
+    const std::vector<Job> one{{0, 360, 0.0, 1.0}};
+    const std::vector<Job> two{{0, 360, 0.0, 0.5}, {1, 720, 0.5, 1.0}};
+    for (const unsigned budget : {4096u, 7u}) {
+        CHECK(replay(scene, {}, budget) == none);
+        CHECK(replay(scene, {&coarse}, budget) == one);
+        CHECK(replay(scene, {&coarse, &fine}, budget) == two);
+    }
+
+    auto fb = Framebuffer::create(640, 480);
+    CHECK(fb.has_value());
+    if (!fb)
+        return;
+    const auto settled_model = [](std::vector<ElevationLevel> registered) {
+        Model m = initial_model(640, 480);
+        for (unsigned i = 0; i < registered.size(); ++i)
+            update(m, RegisterElevation{i, registered[i].width, registered[i].height});
+        for (unsigned k = 0; k < 20; ++k)
+            update(m, Wheel{100 + k, 1});
+        update(m, Tick{450});
+        CHECK(update(m, Tick{451}).refine.has_value());
+        return m;
+    };
+    // Each refused case: the job ends before drawing, reports the mismatch once with its own
+    // identity, stays unfinished, and leaves the frame and the model as they were.
+    const auto refused = [&](const Model& m, TerrainScene* terrain) {
+        fb->clear(rgb565(1, 2, 3));
+        const auto before = pixels(*fb);
+        RefineRunner runner(scene);
+        runner.start(m, &*fb, terrain);
+        CHECK(!runner.active() && runner.unfinished());
+        runner.step(*fb, m, 4096);
+        const auto outcome = runner.take_outcome();
+        CHECK(outcome && outcome->end == JobEnd::Aborted && outcome->grid_mismatch);
+        CHECK(outcome && outcome->generation == m.generation && outcome->level == m.refine_level);
+        CHECK(!runner.take_outcome());
+        CHECK(pixels(*fb) == before);
+        CHECK(!frame_settled(m, runner.unfinished()));
+    };
+    // Classic before #266: a grid drawn while the model has none registered.
+    refused(settled_model({}), &coarse);
+    // A grid the model did not choose: the fine one for the coarse level, and the reverse.
+    {
+        const Model m = settled_model({{360, 180}, {720, 360}});
+        CHECK(m.refine_level == 0 && m.refine_target == 1);
+        refused(m, &fine);
+        Model last = m;
+        CHECK(update(last, RefinementFinished{last.generation, 0}).refine.has_value());
+        refused(last, &coarse);
+    }
+    // A registered grid the front end does not supply.
+    refused(settled_model({{360, 180}}), nullptr);
+    // A refused start does not poison the runner: the right grid then finishes normally.
+    {
+        Model m = settled_model({{360, 180}});
+        RefineRunner runner(scene);
+        runner.start(m, &*fb, &fine);
+        const auto refusal = runner.take_outcome();
+        CHECK(refusal && refusal->grid_mismatch);
+        runner.start(m, &*fb, &coarse);
+        while (runner.active())
+            runner.step(*fb, m, 4096);
+        const auto outcome = runner.take_outcome();
+        CHECK(outcome && outcome->finished() && !outcome->grid_mismatch);
+    }
+}
 } // namespace
 int main() {
     auto ab =
@@ -304,5 +420,6 @@ int main() {
     test_job_end(*scene, *coarse);
     test_take_outcome(*scene);
     test_model_outcomes(*scene, *coarse, *fine);
+    test_registered_grids(*scene, *coarse, *fine);
     return TEST_MAIN_RESULT();
 }

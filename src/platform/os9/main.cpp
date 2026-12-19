@@ -183,6 +183,9 @@ class Application {
         terrain_ = TerrainScene::create(*elevation, &*classes_);
         if (!terrain_)
             return false;
+        // The model chooses refinement levels only from grids registered with it (#266), as the
+        // X11 front end registers its packs; the runner refuses any other terrain.
+        update(model_, RegisterElevation{0, terrain_->grid().width(), terrain_->grid().height()});
         // Picking data are optional: without them clicks do nothing and the overlays still work.
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
         if (countries_) {
