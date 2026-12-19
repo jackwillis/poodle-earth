@@ -300,6 +300,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"verify_skipped\": %zu,\n", verify_skipped_);
         std::printf("  \"refine_bands\": %zu,\n  \"refine_work_ms\": %.4f,\n", refine_bands_,
                     refine_work_ms_);
+        std::printf("  \"refine_aborts\": %u,\n", refine_aborts_);
         std::printf(
             "  \"refinement_jobs\": %u,\n  \"zoom_cache_valid\": %d,\n  \"zoom_previews\": %u,\n",
             refinement_jobs_, runner_.zoom().valid() ? 1 : 0, zoom_previews_);
@@ -716,6 +717,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         // An aborted job leaves its frame unfinished: neither show it nor report it (#268).
         const auto outcome = runner_.take_outcome();
+        if (outcome && outcome->stalled(model_))
+            ++refine_aborts_;
         if (!outcome || !outcome->finished())
             return;
         if ((upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
@@ -1473,6 +1476,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
     std::size_t refine_bands_ = 0;
+    unsigned refine_aborts_ = 0; // jobs that aborted while the model still waited for them
     std::uint64_t next_upload_ms_ = 0;
     bool upload_dirty_ = false;
     bool shown_quick_ = false; // the frame on screen has the cheap overlays; show the full ones

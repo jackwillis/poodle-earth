@@ -118,6 +118,26 @@ void test_take_outcome(const Scene& scene) {
     CHECK(!runner.take_outcome());
 }
 
+// stalled() needs all of: an abort, a model waiting for a job, and that job's generation and level.
+void test_stalled() {
+    Model m = initial_model(64, 48);
+    m.generation = 9;
+    m.refine_level = 1;
+    m.refine_active = true;
+    const RefineOutcome aborted{JobEnd::Aborted, 9, 1};
+    const RefineOutcome finished{JobEnd::Finished, 9, 1};
+    const RefineOutcome running{JobEnd::Running, 9, 1};
+    const RefineOutcome older{JobEnd::Aborted, 8, 1}; // an older job
+    const RefineOutcome other{JobEnd::Aborted, 9, 0}; // another level
+    CHECK(aborted.stalled(m));
+    CHECK(!finished.stalled(m));
+    CHECK(!running.stalled(m));
+    CHECK(!older.stalled(m));
+    CHECK(!other.stalled(m));
+    m.refine_active = false;
+    CHECK(!aborted.stalled(m)); // the model is not waiting
+}
+
 struct Packs {
     TerrainScene* level0;
     TerrainScene* level1;
@@ -127,7 +147,7 @@ struct Packs {
 };
 enum class Fault { None, TerrainToken, FramebufferSize, Cancel };
 struct Delivery {
-    unsigned finished = 0, aborted = 0;
+    unsigned finished = 0, aborted = 0, stalled = 0;
 };
 // Runs the runner as the front ends do until it stops without a successor. `fault` is injected
 // `after` steps into the job at `fault_level`.
@@ -154,6 +174,7 @@ Delivery drive(Model& m, RefineRunner& runner, Framebuffer& fb, Framebuffer& wro
         if (const auto outcome = runner.take_outcome()) {
             if (!outcome->finished()) {
                 ++d.aborted;
+                d.stalled += outcome->stalled(m) ? 1U : 0U;
                 break;
             }
             ++d.finished;
@@ -212,6 +233,7 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         settle_and_start(m, runner, *fb, packs, 200);
         const auto d = drive(m, runner, *fb, *wrong, packs, fault, 0);
         CHECK(d.finished == 0 && d.aborted == 1);
+        CHECK(d.stalled == 1); // no input changed the view: the model still waits for this job
         CHECK(m.refine_active && m.refine_level == 0 && !m.has_settled);
         CHECK(!runner.active() && !runner.take_outcome()); // nothing restarted it
         // #314: the bar shows where the coarse level stopped, not the level as complete.
@@ -223,6 +245,21 @@ void test_model_outcomes(const Scene& scene, TerrainScene& coarse, TerrainScene&
         const auto again = drive(m, runner, *fb, *wrong, packs);
         CHECK(again.finished == 2 && again.aborted == 0);
         CHECK(!m.refine_active && m.has_settled && same_view(m.settled_camera, m.camera));
+    }
+
+    // An abort that input caused is not stalled: the generation moved on before the outcome is
+    // read.
+    {
+        Model m = fresh();
+        RefineRunner runner(scene);
+        settle_and_start(m, runner, *fb, packs, 200);
+        runner.step(*fb, m, 1);
+        const auto before = m.generation;
+        update(m, Wheel{8000, 1}); // the front ends cancel the runner after a generation change
+        CHECK(m.generation != before);
+        runner.cancel(&*fb, m.camera);
+        const auto outcome = runner.take_outcome();
+        CHECK(outcome && outcome->end == JobEnd::Aborted && !outcome->stalled(m));
     }
 
     // An abort at the final level keeps the earlier settled view rather than recording this one.
@@ -303,6 +340,7 @@ int main() {
         return TEST_MAIN_RESULT();
     test_job_end(*scene, *coarse);
     test_take_outcome(*scene);
+    test_stalled();
     test_model_outcomes(*scene, *coarse, *fine);
     return TEST_MAIN_RESULT();
 }
