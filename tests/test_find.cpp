@@ -130,8 +130,10 @@ int main(int argc, char** argv) {
             CHECK(hits.size() >= 2 && is_country(hits[0]) && cat.name(hits[0]) == q);
             CHECK(!is_country(hits[1]) && cat.name(hits[1]) == std::string(q) + " City");
         }
-        const auto tanz = cat.find("Tanz"); // a word prefix inside the official long name
-        CHECK(tanz.size() == 1 && cat.name(tanz[0]) == "United Republic of Tanzania");
+        const auto tanz = cat.find("Tanz"); // the display name since #282, not the long source name
+        CHECK(tanz.size() == 1 && cat.name(tanz[0]) == "Tanzania");
+        const auto herz = cat.find("Herz"); // a word prefix inside a country's name
+        CHECK(herz.size() == 1 && cat.name(herz[0]) == "Bosnia and Herzegovina");
         const auto congo = cat.find("congo");
         CHECK(congo.size() >= 2);
         for (const auto& s : congo)

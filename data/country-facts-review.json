@@ -10,7 +10,7 @@
   "edition": {
     "pack": "data/countries.gpol",
     "count": 177,
-    "crc32": "0x0867e231"
+    "crc32": "0xa75888b7"
   },
   "fields": {
     "region": "SUBREGION of the source record: Natural Earth's world region for the whole record, which its README says roughly follows the United Nations setup. It is a classification of the record, not of every part of its territory."
