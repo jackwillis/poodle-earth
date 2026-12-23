@@ -10,6 +10,13 @@ remain under **Unreleased** until the release is published.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
+- The X11 edition settles in one pass, as the Classic edition does. It no
+  longer has built-in half-degree terrain; to see finer terrain when zoomed
+  in, load `--elevation data/elevation-0.5deg.gelv`.
+- On X11, a long information-card title wraps onto a second row instead of
+  being cut off at the card's edge.
+- On the Classic Mac, the information-card heading is set in Helvetica Bold
+  (Geneva if Helvetica is missing) instead of the bold system font.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.

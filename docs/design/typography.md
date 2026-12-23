@@ -97,8 +97,10 @@ Still to check, and not settled by this note:
 - Which bitmap sizes and true bold or italic faces the owner's G4 has installed (E1 in this note).
 - A tier-by-zoom rule for city sizes (9 versus 10 points) needs the G4 view to judge.
 - Implemented in #219: bold countries, 10 and 9 point cities, Helvetica-then-Geneva on Classic. Not
-  implemented: the capital marker (the city pack has no capital flag) and the info-card heading,
-  which has no font styling in code today.
+  implemented: the capital marker (the city pack has no capital flag). The info-card heading is
+  Helvetica Bold on X11 (#300) and on Classic (#370).
+- The missing-Helvetica (Geneva) fallback on the G4 is waived and will not be checked (owner,
+  2026-12-15).
 
 ![Map look with labels](images/labels-map-crisp.png)
 
@@ -109,12 +111,13 @@ judge layout, not Helvetica or Palatino; on a real Mac the text is Apple's own r
 
 ## Font roles v1 (proposal, #61)
 
-**Status:** proposal from the owner's decisions of 2026-11-28 and the
-[inventory](font-inventory-2026-11-28.md); architecture in [ADR 0007](../adr/0007-font-roles.md).
-Implementation status, 2026-12-14: the role table (`include/globe/font_roles.hpp`,
-`src/core/font_roles.cpp`) is implemented, and X11 resolves it for map labels (#293) and for the
-toolbar, information card and palettes (#300). Classic does not use it yet; the card heading is
-proposed as its first call site in #370. The remaining open items are listed in #367.
+**Status:** the shared roles and native font resolution are accepted (owner, 2026-12-15; [ADR
+0007](../adr/0007-font-roles.md)). Built from the owner's decisions of 2026-11-28 and the
+[inventory](font-inventory-2026-11-28.md). Implementation status, 2026-12-15: the role table
+(`include/globe/font_roles.hpp`, `src/core/font_roles.cpp`) is implemented. X11 resolves it for map
+labels (#293) and for the toolbar, information card and palettes (#300). Classic resolves it for the
+information-card heading (#370); its other call sites still choose fonts by hand. The remaining open
+items are listed in #367.
 Owner decisions this session: first pass has eight roles; the role table lives in the
 portable core and each adapter resolves it; the info-card heading is the first migrated call site; data
 names stay ASCII for now (UTF-8 may follow as an optional column); the owner wants tabular figures and
@@ -160,7 +163,7 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 | Chrome (palette rows, prefs, buttons) | Sans, system font on Classic | Normal; bold marks the current row | 12 | 12 | Proportional | Classic keeps `TextFont(0)`: native chrome is not overridden |
 | Card heading | Sans | Bold | 12 (About title 14) | 12 | Proportional | Owner 2026-11-19: Helvetica Bold. **First call site to migrate** |
 | Card body | Sans | Normal | 12 | 12 | Tabular in measurements | Coordinates, distances and populations line up |
-| Country name | Sans | Bold (capitals are an open alternative; see below) | 10 | 12 | Proportional | Halo; settled frame only |
+| Country name | Sans | Bold today; all capitals decided, after a comparison (see below) | 10 | 12 | Proportional | Halo; settled frame only |
 | Large city (tiers 0 and 1) | Sans | Normal | 10 | 12 | Proportional | |
 | Small city (tiers 2 and 3) | Sans | Normal | 9 | 10 | Proportional | X11 floor is 10 px: unhinted 9 px lost stems in the specimen |
 | Tooltip (X11, PR #288) | Sans | Normal | 10 (not built) | 12 | Proportional | Same face as large city |
@@ -180,19 +183,24 @@ Sizes are what the code uses today, so migration changes no pixels. Classic poin
 4. **Typographic punctuation in our own UI strings, never in data names.** Curly quotes, en and em dashes,
    the multiplication sign and the degree sign are used where the resolved character set has them. Mac Roman
    has all of them; ISO 8859-1 has the degree and multiplication signs but not curly quotes or the dashes.
-   X11 could use an `iso10646-1` face for the rest. **Open:** whether the substitution happens in the
-   adapter at draw time (source strings stay ASCII in `l10n/en.txt`) or the table stores them directly.
-   The first is the recommendation because the string table stays one portable ASCII file.
+   X11 could use an `iso10646-1` face for the rest. **Decided (owner, 2026-12-15):** the fallback
+   happens at the encoding boundary. Where a front end converts a UI string into its native character set,
+   it maps each typographic character that set has and substitutes plain ASCII for each one it lacks
+   (straight quotes, a hyphen for the dashes). Call sites and the role table never substitute
+   ([ADR 0007](../adr/0007-font-roles.md), decision 4).
 5. **Names are ASCII for now.** `Places::parse` rejects bytes outside 32 to 126, which matches the
    Latinized-names decision. A UTF-8 optional column is a separate, later format change (ADR 0007).
 6. **One native handle per role, resolved once at startup**, kept for the process lifetime. Missing
    families are reported, not silently replaced (see the inventory: today's Helvetica to `fixed` fallback is
    invisible).
 
-### Open question: country names in bold or in capitals
+### Country names in capitals (decided)
 
-**Status:** open; the recorded decision stays bold (owner, 2026-11-19) until the owner changes it. The owner
-asked on 2026-11-29 whether country names should be ALL CAPS instead of bold. The note already named capitals
+**Status:** decided: country names will be drawn in all capitals (owner, 2026-12-07 on #38, confirmed
+2026-12-15). Country labels stay bold until the owner has seen a matched bold-versus-capitals comparison
+(owner, 2026-12-15); the comparison checks how capitals render and wrap, and does not reopen the choice. The
+owner first asked on 2026-11-29 whether country names should be ALL CAPS instead of bold. The analysis below
+predates the decision and is kept for the wrapping evidence. The note already named capitals
 as a fallback "if bold is too heavy" (see the decisions list above). Claude's analysis, not a decision:
 
 **For capitals.** Capitals are the traditional cartographic form for countries and other areal features, and
