@@ -330,6 +330,18 @@ if(GLOBE_BUILD_TESTS)
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint> held-toggles)
         set_tests_properties(x11_held_toggles_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
+      # The X11 adapter counts a refused terrain job and recovers from it (#266).
+      add_executable(test_x11_terrain_refusal tests/test_x11_terrain_refusal.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+      add_dependencies(test_x11_terrain_refusal x11_build_revision)
+      target_include_directories(test_x11_terrain_refusal PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+      target_link_libraries(test_x11_terrain_refusal PRIVATE globe_embedded_places
+        globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+        globe_clock_posix ${X11_LIBRARIES})
+      target_compile_options(test_x11_terrain_refusal PRIVATE -Wall -Wextra -Wpedantic)
+      add_test(NAME x11_terrain_refusal
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_terrain_refusal>)
+      set_tests_properties(x11_terrain_refusal PROPERTIES TIMEOUT 120)
       # Failure injection is confined to this test executable, using linker wrapping.
       include(CheckLinkerFlag)
       check_linker_flag(CXX "LINKER:--wrap=XCreateImage,--wrap=malloc" GLOBE_LINKER_WRAP)

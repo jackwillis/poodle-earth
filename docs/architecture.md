@@ -83,6 +83,11 @@ what was on screen before. Antarctica and water classification precede palette l
 formats remain unchanged by these appearance choices. A finished refinement reports its own
 generation and level. Aborted work stays unfinished in presentation and does not advance the
 refinement level, mark a new settled camera or publish a final frame.
+Each front end registers the elevation grids it can supply with `RegisterElevation`, and the model
+chooses refinement levels only from those. A terrain job given a grid whose dimensions differ from
+those registered for its level (or a grid for a level with none) is refused before it draws:
+`RefineRunner::start` returns false and the outcome reports a grid mismatch. The check compares
+dimensions only. A level with nothing registered refines vectors only.
 
 X11 sleeps in select when idle; OS 9 uses WaitNextEvent with a long interruptible wait and a mouse
 region. A pending stage deadline or bounded refinement work wakes the loop. RGB565 converts to

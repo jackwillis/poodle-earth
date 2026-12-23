@@ -311,6 +311,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"presentations\": %zu,\n", t_.present_ms.size());
         std::printf("  \"elevation_pack_count\": %u,\n  \"terrain_cache_bytes\": %zu,\n",
                     packs_.count(), packs_.bytes());
+        std::printf("  \"terrain_refusals\": %u,\n", terrain_refusals_);
         std::printf("  \"toolbar_commands\": %zu,\n  \"cursor_changes\": %zu,\n", toolbar_commands_,
                     cursor_changes_);
         std::printf("  \"label_font\": \"%.*s\",\n  \"label_bold\": %s,\n  \"label_small\": %s,\n",
@@ -487,7 +488,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             // A held drag keeps its mark: a deferred overlay is still ahead of the approved image.
             if (!presentation_held(model_))
                 upload_dirty_ = false;
-            runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_));
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_)) &&
+                terrain_refusals_++ == 0) {
+                // A wiring fault, not a user error: the globe keeps its frame until the next input.
+                std::fprintf(stderr, "poodle-earth: elevation pack does not match the registered "
+                                     "grid; terrain not refined (#266)\n");
+            }
         }
         if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
                           std::holds_alternative<RegisterElevation>(msg))) {
@@ -1501,6 +1507,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_turn_ms_ = 0;
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
+    unsigned terrain_refusals_ = 0; // refinements refused for a pack of the wrong size (#266)
     unsigned convert_failures_ = 0; // upload() conversions refused (unreachable; see upload)
     std::size_t refine_bands_ = 0;
     std::uint64_t next_upload_ms_ = 0;
