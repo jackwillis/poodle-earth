@@ -9,7 +9,7 @@ binary, data = sys.argv[1], sys.argv[2]
 
 
 def run(trace, *extra):
-    out = subprocess.run([binary, '--size', '320x240', '--script', f'{data}/{trace}', '--exit-when-done',
+    out = subprocess.run([binary, '--size', '320x240', '--strict-script', '--script', f'{data}/{trace}', '--exit-when-done',
                           '--verify-pixels', '--stats', *extra], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 

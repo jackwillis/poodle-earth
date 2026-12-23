@@ -184,6 +184,17 @@ const char* command_name(Command command) {
     return "?";
 }
 
+TraceLine classify_trace_line(std::string_view line) {
+    std::size_t i = 0;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r'))
+        ++i;
+    if (i == line.size() || line[i] == '#')
+        return TraceLine{TraceLineKind::ignored, std::nullopt};
+    if (auto msg = parse_message(line))
+        return TraceLine{TraceLineKind::message, msg};
+    return TraceLine{TraceLineKind::invalid, std::nullopt};
+}
+
 std::optional<Msg> parse_message(std::string_view line) {
     if (line.empty() || line.size() > kTraceMaxLine) {
         return std::nullopt;

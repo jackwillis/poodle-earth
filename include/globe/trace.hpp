@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
@@ -33,6 +34,19 @@ namespace globe {
 // verb, missing or extra fields, non-finite or out-of-range numbers). Lines longer than
 // kTraceMaxLine bytes or with more than 6 tokens are rejected.
 std::optional<Msg> parse_message(std::string_view line);
+
+// What one trace line is. A replay that must not lose events (CI fixtures) treats `invalid` as an
+// error; parse_message alone cannot tell it apart from a comment.
+enum class TraceLineKind : std::uint8_t {
+    ignored, // blank (only spaces, tabs, carriage returns) or a first token starting with '#'
+    message, // parse_message accepts it
+    invalid, // anything else, including over-long or over-tokened lines
+};
+struct TraceLine {
+    TraceLineKind kind;
+    std::optional<Msg> msg; // set exactly when kind is message
+};
+TraceLine classify_trace_line(std::string_view line);
 
 // Longest line parse_message accepts, in bytes (excluding any newline or NUL).
 inline constexpr std::size_t kTraceMaxLine = 200;

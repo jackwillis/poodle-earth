@@ -71,6 +71,7 @@
 #include "retained_frame.hpp"
 #include "role_fonts.hpp"
 #include "style_window.hpp"
+#include "trace_script.hpp"
 #include "xlfd.hpp"
 
 using namespace globe;
@@ -82,6 +83,7 @@ struct Options {
     std::array<const char*, 3> elevation_paths{};
     unsigned elevation_count = 0;
     const char* script_path = nullptr;
+    bool strict_script = false; // fail on a malformed trace line instead of skipping it (#274)
     int width = 420;
     int height = 440;
     bool exit_when_done = false;
@@ -316,6 +318,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"presentations\": %zu,\n", t_.present_ms.size());
         std::printf("  \"elevation_pack_count\": %u,\n  \"terrain_cache_bytes\": %zu,\n",
                     packs_.count(), packs_.bytes());
+        std::printf("  \"terrain_refusals\": %u,\n", terrain_refusals_);
         std::printf("  \"toolbar_commands\": %zu,\n  \"cursor_changes\": %zu,\n", toolbar_commands_,
                     cursor_changes_);
         std::printf("  \"label_font\": \"%.*s\",\n  \"label_bold\": %s,\n  \"label_small\": %s,\n",
@@ -412,16 +415,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         }
         const std::string text(bytes.begin(), bytes.end());
-        std::size_t pos = 0;
-        while (pos < text.size()) {
-            std::size_t end = text.find('\n', pos);
-            if (end == std::string::npos) {
-                end = text.size();
-            }
-            if (const auto msg = parse_message(std::string_view(text).substr(pos, end - pos))) {
-                script_.push_back(*msg);
-            }
-            pos = end + 1;
+        const TraceLoad load = load_trace(text, script_, opt_.strict_script);
+        if (!load.ok) {
+            std::fprintf(stderr, "poodle-earth: %s:%zu: not a trace message: %.*s\n",
+                         opt_.script_path, load.bad_line, static_cast<int>(load.bad_text.size()),
+                         load.bad_text.data());
+            return false;
         }
         return true;
     }
@@ -516,7 +515,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             // A held drag keeps its mark: a deferred overlay is still ahead of the approved image.
             if (!presentation_held(model_))
                 upload_dirty_ = false;
-            runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_));
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_)) &&
+                terrain_refusals_++ == 0) {
+                // A wiring fault, not a user error: the globe keeps its frame until the next input.
+                std::fprintf(stderr, "poodle-earth: elevation pack does not match the registered "
+                                     "grid; terrain not refined (#266)\n");
+            }
         }
         if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
                           std::holds_alternative<RegisterElevation>(msg))) {
@@ -1541,6 +1545,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_turn_ms_ = 0;
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
+    unsigned terrain_refusals_ = 0; // refinements refused for a pack of the wrong size (#266)
     unsigned convert_failures_ = 0; // upload() conversions refused (unreachable; see upload)
     std::size_t refine_bands_ = 0;
     std::uint64_t next_upload_ms_ = 0;
@@ -1578,6 +1583,7 @@ Options:
 
 Diagnostics:
   --script TRACE       Replay a recorded interaction trace.
+  --strict-script      Fail on a malformed trace line instead of skipping it.
   --exit-when-done     Exit when trace replay is complete.
   --idle-seconds N     Measure idle time for N seconds after replay (0-3600).
   --verify-pixels      Check displayed pixels against the rendered frame.
@@ -1616,6 +1622,8 @@ Diagnostics:
             opt.elevation_paths[opt.elevation_count++] = argv[++i];
         } else if (a == "--script" && i + 1 < argc) {
             opt.script_path = argv[++i];
+        } else if (a == "--strict-script") {
+            opt.strict_script = true;
         } else if (a == "--exit-when-done") {
             opt.exit_when_done = true;
         } else if (a == "--finish-refinement") {

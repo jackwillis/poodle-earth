@@ -33,6 +33,7 @@
 #include "globe/terrain.hpp"
 #include "globe/trace.hpp"
 #include "pixel_format.hpp"
+#include "trace_script.hpp"
 
 using namespace globe;
 
@@ -88,6 +89,7 @@ int main(int argc, char** argv) {
     bool refine = false, refine_finest = false;
     bool reference_path = false;
     bool force_layers = false;
+    bool strict = false; // fail on a malformed trace line instead of skipping it (#274)
     Layers forced{};
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--atlas") == 0 && i + 1 < argc) {
@@ -132,13 +134,15 @@ int main(int argc, char** argv) {
                     return 2;
                 }
             }
+        } else if (std::strcmp(argv[i], "--strict") == 0) {
+            strict = true;
         } else if (argv[i][0] != '-' && trace_path == nullptr) {
             trace_path = argv[i];
         } else {
             std::fprintf(
                 stderr,
                 "usage: globe-bench [--atlas FILE] [--elevation FILE] [--size WxH] [--repeat N] "
-                "[--convert] [--layers gcb] TRACE\n");
+                "[--convert] [--layers gcb] [--strict] TRACE\n");
             return 2;
         }
     }
@@ -156,16 +160,11 @@ int main(int argc, char** argv) {
     std::vector<Msg> messages;
     {
         const std::string text(trace_bytes.begin(), trace_bytes.end());
-        std::size_t pos = 0;
-        while (pos < text.size()) {
-            std::size_t end = text.find('\n', pos);
-            if (end == std::string::npos) {
-                end = text.size();
-            }
-            if (const auto msg = parse_message(std::string_view(text).substr(pos, end - pos))) {
-                messages.push_back(*msg);
-            }
-            pos = end + 1;
+        const TraceLoad load = load_trace(text, messages, strict);
+        if (!load.ok) {
+            std::fprintf(stderr, "%s:%zu: not a trace message: %.*s\n", trace_path, load.bad_line,
+                         static_cast<int>(load.bad_text.size()), load.bad_text.data());
+            return 2;
         }
     }
 
