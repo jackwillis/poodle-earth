@@ -675,8 +675,8 @@ class Application {
         // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
         PascalTitle title;
         timing_title(title, {present_bands_, settle_.settled_ms(), copy_ms_, max_turn_ms_,
-                             max_step_ms_, last_label_count_, last_city_count_,
-                             label_placements_, max_place_us_, names_us_, settle_.last_unknown(),
+                             max_step_ms_, last_label_count_, last_city_count_, label_placements_,
+                             max_place_us_, names_us_, settle_.last_unknown(),
                              settle_.unknown_count(), log_file_.on(), terrain_refusals_});
         SetWTitle(window_, title.str255());
 #endif
