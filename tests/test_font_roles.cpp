@@ -94,5 +94,29 @@ int main() {
     // No probe, no family.
     CHECK(!first_available(families, nullptr, nullptr, false, 12));
     CHECK(!first_available({}, probe, &both, false, 12));
+
+    // Classic roles: the card heading asks for bold Helvetica at 12 points, then Geneva.
+    FakeServer mac{{{"Helvetica", true}, {"Geneva", true}}, {}, {}};
+    CHECK(classic_role_family(FontRole::card_heading, probe, &mac) ==
+          std::string_view("Helvetica"));
+    CHECK(mac.asked.size() == 1 && mac.sizes[0] == 12);
+    FakeServer geneva_only{{{"Geneva", true}}, {}, {}};
+    CHECK(classic_role_family(FontRole::card_heading, probe, &geneva_only) ==
+          std::string_view("Geneva"));
+    CHECK(geneva_only.asked.size() == 2 && geneva_only.asked[0] == "Helvetica");
+    // Nothing installed: the adapter keeps the system font.
+    FakeServer bare;
+    CHECK(!classic_role_family(FontRole::card_heading, probe, &bare));
+    CHECK(bare.asked.size() == classic_families(FontClass::sans).size());
+    // A system-font role never probes: font number 0 is the system font, not a missing family.
+    FakeServer untouched{{{"Helvetica", false}}, {}, {}};
+    CHECK(!classic_role_family(FontRole::chrome, probe, &untouched));
+    CHECK(untouched.asked.empty());
+    // The face and size come from the role: a city name asks for plain Helvetica at 9 points.
+    FakeServer sized{{{"Helvetica", false}}, {}, {}};
+    CHECK(classic_role_family(FontRole::city_small, probe, &sized) ==
+          std::string_view("Helvetica"));
+    CHECK(sized.sizes.size() == 1 && sized.sizes[0] == 9);
+    CHECK(!classic_role_family(FontRole::card_heading, probe, &sized)); // no bold face listed
     return TEST_MAIN_RESULT();
 }

@@ -89,6 +89,11 @@ bool same_view(const Camera& a, const Camera& b) {
            a.forward.x == b.forward.x && a.forward.y == b.forward.y && a.forward.z == b.forward.z;
 }
 
+bool needs_north_alignment(const Camera& cam) {
+    // World north is +Y. Its screen projection must point up, with no sideways component.
+    return std::fabs(cam.right.y) > 1e-12 || cam.up.y < 0.0;
+}
+
 // Applies a new camera and reports whether anything visible changed.
 Effects set_camera(Model& model, const Camera& next) {
     Effects fx;
@@ -120,7 +125,9 @@ Effects on_command(Model& model, Command command) {
         return set_camera(model, turntable ? turntable_step(cam, 0.0, kArrowStepDegrees)
                                            : drag_rotate(cam, c, {c.x, c.y + d}));
     case Command::AlignNorth:
-        return set_camera(model, north_up_camera(cam, center_of(cam)));
+        if (needs_north_alignment(cam))
+            return set_camera(model, north_up_camera(cam, center_of(cam)));
+        return fx;
     case Command::ToggleDragMode:
         model.drag_mode = turntable ? DragMode::Trackball : DragMode::Turntable;
         return fx;
@@ -303,9 +310,7 @@ ToolbarState toolbar_state(const Model& model) {
     state[index(Command::ToggleBorders)].checked = model.layers.borders;
     state[index(Command::ToggleDragMode)].checked = model.drag_mode == DragMode::Trackball;
     state[index(Command::CycleStyle)].checked = model.terrain_style == TerrainStyle::Relief;
-    // World north is +Y. Its screen projection must point up, with no sideways component.
-    state[index(Command::AlignNorth)].enabled =
-        std::fabs(model.camera.right.y) > 1e-12 || model.camera.up.y < 0.0;
+    state[index(Command::AlignNorth)].enabled = needs_north_alignment(model.camera);
     state[index(Command::ZoomIn)].enabled =
         model.camera.radius_px < max_radius_px(model.camera.width, model.camera.height);
     state[index(Command::ZoomOut)].enabled =
@@ -426,12 +431,13 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         }
     } else if constexpr (std::is_same_v<Message, Wheel>) {
         fx = set_camera(model, zoom_camera(model.camera, message.steps));
-        input = true;
+        input = fx.redraw;
         input_ms = message.time_ms;
         model.last_input_ms = message.time_ms;
     } else if constexpr (std::is_same_v<Message, CommandIssued>) {
         fx = on_command(model, message.command);
-        input = true;
+        // Core commands request a redraw for camera, layer or style changes.
+        input = fx.redraw;
         input_ms = message.time_ms;
         model.last_input_ms = message.time_ms;
     } else if constexpr (std::is_same_v<Message, Resize>) {
