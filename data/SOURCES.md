@@ -205,7 +205,7 @@ unmodified as `data/wikidata-cities-large-20261102.json`: 352,844 bytes, SHA-256
 Selection (in the builder, not the query): population at least 1,000,000, at most 30 cities per
 country by population (cap chosen because China has 252 of the 534 rows; with the cap the pack has
 304 cities in 94 countries). Generated `data/cities.gplc`: 9,641 bytes, SHA-256
-`89b154930fa6017cf31c765f038dbcb8fdfd8e66ffadbfc16356c0dcebc95089` (v1; regenerated 2026-11-19 as GPLC v2 with a population tier per city, same 9,641 bytes, SHA-256 `2cd7ce0828794e858e941b526ceabb30333628579cec857592f9bfdab7ee322d`, tier floors 10M, 5M and 2.5M; regenerated 2026-12-06 without the duplicate items Q7473516 Tokyo and Q23696223 Cali, which the snapshot returns alongside Q1490 and Q51103 for the same settlements: 302 cities in 94 countries, tiers 27, 42, 43 and 190, 9,584 bytes, SHA-256 `a0e3f0c337e3447159ea89509888b59341854f9f5ef507ed979299560309f03f`), replacing the 19-city starter
+`89b154930fa6017cf31c765f038dbcb8fdfd8e66ffadbfc16356c0dcebc95089` (v1; regenerated 2026-11-19 as GPLC v2 with a population tier per city, same 9,641 bytes, SHA-256 `2cd7ce0828794e858e941b526ceabb30333628579cec857592f9bfdab7ee322d`, tier floors 10M, 5M and 2.5M; regenerated 2026-12-06 without the duplicate items Q7473516 Tokyo and Q23696223 Cali, which the snapshot returns alongside Q1490 and Q51103 for the same settlements: 302 cities in 94 countries, tiers 27, 42, 43 and 190, 9,584 bytes, SHA-256 `a0e3f0c337e3447159ea89509888b59341854f9f5ef507ed979299560309f03f`; regenerated 2026-12-14 with one reviewed display name, Q116170766 "Madrid city" shown as Madrid, same item, coordinates and tier: 302 cities, 9,579 bytes, SHA-256 `12c27045452de47e2c21df98b2869052cc94ae07404c7e11d6c7aba588162fc9`), replacing the 19-city starter
 (613 bytes, SHA-256 `6dec1b1d5251ca86a3e353147b2cc6e553d7e8d24df02181beb9581f7afc06e4`, kept as
 `tests/data/cities-starter19.gplc`). Regenerate:
 
@@ -216,6 +216,22 @@ python3 tools/places-builder/build_places.py --large data/wikidata-cities-large-
 Not verified: Wikidata population and coordinates are community data and may be wrong or outdated for
 individual cities; no city was checked by hand beyond the label transliteration. Population is each
 item's largest statement, so figures mix definitions. Not a complete gazetteer and not a ranking.
+
+## Reviewed city additions (retrieved 2026-12-06)
+
+Wikidata Query Service (`https://query.wikidata.org/sparql`), structured data under CC0, as above.
+Exact query: `tools/places-builder/cities-include.sparql`, the projection and aggregation of
+`cities-large.sparql` with the items listed explicitly. Purpose: replace the large response's Q56037
+East Berlin (dissolved 1990-10-02; 1989 population; country the German Democratic Republic) with Q64
+Berlin, a different entity, rather than relabelling the historical record. One POST request, HTTP 200,
+no retry; response retained unmodified as `data/wikidata-cities-include-20261206.json`: 786 bytes,
+SHA-256 `b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663`, 1 row (Q64, "Berlin",
+`Point(13.383333333 52.516666666)`, population 3,700,577, country Q183). Regenerated
+`data/cities.gplc` (2026-12-14, with the Tokyo and Cali exclusions and the Madrid display name):
+302 cities, tiers 27, 42, 44 and 189, 9,574 bytes, SHA-256
+`beda7b6ad31d5f3c6a851b1f14c472f27e24b6484fb7f9eb81b9dab0d7d2d475`. The same caveats apply: the
+population is the item's largest best-rank statement, and `SAMPLE()` makes re-running the query
+non-reproducible; the retained response is the pin.
 
 ## GL-34 land classes — source check, 2026-11-02
 

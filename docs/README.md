@@ -19,7 +19,7 @@
 
 - [Architecture](architecture.md) · [backlog](backlog.md) · [toolchains](toolchain.md)
 - [Product direction](design/product-direction-2026-11-10.md) · [entity/navigation contract](design/entity-navigation-contract.md) · [draft ADR 0005](adr/0005-entity-identity-and-navigation.md) · [workstation and scripting ideas](design/geographic-workstation-and-scripting.md)
-- [Typography](design/typography.md) · [font inventory, 2026-11-28](design/font-inventory-2026-11-28.md) · [draft ADR 0007: font roles](adr/0007-font-roles.md)
+- [Typography](design/typography.md) · [font inventory, 2026-11-28](design/font-inventory-2026-11-28.md) · [ADR 0007: font roles](adr/0007-font-roles.md)
 - [Classic Mac acceptance](ux-acceptance.md) · [OS 9 proof](os9-proof.md)
 - [Release checklist](release-checklist.md) · [packaging notes](release-packaging-notes.md)
 - [Python tooling](python-tooling.md) · [atlas production](../atlas/README.md)
@@ -50,6 +50,6 @@
 
 ## Historical work records
 
-[Archived handoff](history/handoff.md), [restart notes](history/agent-restart-2026-11-08.md) and [history](history/) can be stale. Current code/issues and release acceptance override old agent notes. Keep private machine operations outside public docs.
+[Archived handoff](history/handoff.md), [restart notes](history/agent-restart-2026-11-08.md), [project notes](history/project-notes.md), [overnight record](history/overnight-progress.md), [M1 plan](history/m1-plan.md), [CI issue #7 record](history/ci-issue-7.md) and [history](history/) can be stale. Current code/issues and release acceptance override old agent notes. Keep private machine operations outside public docs.
 
 [AGENTS.md](../AGENTS.md) defines the current agent operating contract.

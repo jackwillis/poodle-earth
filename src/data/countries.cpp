@@ -97,6 +97,12 @@ std::vector<LabelCandidate> Countries::label_candidates() const {
     }
     return labels;
 }
+std::optional<LatLon> Countries::label_anchor(std::uint32_t id) const {
+    if (id >= count_ || count_ != std::size(kCountryAnchors) ||
+        load_le32(data_ + 28) != kLabelEdition)
+        return std::nullopt;
+    return LatLon{kCountryAnchors[id].lat / 1e4, kCountryAnchors[id].lon / 1e4};
+}
 std::optional<CountryFacts> Countries::facts(std::uint32_t id) const {
     if (id >= count_ || count_ != kFactsCountryCount || load_le32(data_ + 28) != kFactsEdition)
         return std::nullopt;

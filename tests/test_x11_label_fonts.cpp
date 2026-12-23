@@ -66,8 +66,8 @@ int main(int argc, char** argv) {
         dup2(out[1], 1);
         close(out[0]);
         const std::string script = std::string(argv[2]) + "/tests/data/click_expose.txt";
-        execl(argv[1], argv[1], "--size", "160x120", "--script", script.c_str(), "--exit-when-done",
-              "--stats", static_cast<char*>(nullptr));
+        execl(argv[1], argv[1], "--size", "160x120", "--strict-script", "--script", script.c_str(),
+              "--exit-when-done", "--stats", static_cast<char*>(nullptr));
         _exit(127);
     }
     close(out[1]);

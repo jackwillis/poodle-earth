@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Jack Willis
+// Find and Index on X11 (#393): the real adapter's event handler, driven with real X key, button
+// and close events sent to the Find window. Opening, typing, the filter, choosing by Return and by
+// double-click (selection, card, centring at the same zoom), Escape, and the close box (closes
+// Find, does not quit). The adapter is compiled in-process as in test_x11_approved_repaint; the
+// private members are opened with a test-only `#define private public`.
+#include <X11/Xatom.h>
+
+#define main x11_program_main
+#define private public
+// NOLINTNEXTLINE(bugprone-suspicious-include)
+#include "../src/platform/x11/main.cpp"
+#undef private
+#undef main
+#include "check.hpp"
+
+// The harness reads members only after init() created them.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
+namespace {
+
+// Delivers every queued event through the application, as its loop does; none may quit.
+void drain(App& app) {
+    XSync(app.dpy_, False);
+    while (XPending(app.dpy_) > 0) {
+        XEvent ev{};
+        XNextEvent(app.dpy_, &ev);
+        CHECK(!app.handle(ev));
+    }
+}
+void key(App& app, Window w, KeySym sym, unsigned state = 0) {
+    XEvent e{};
+    e.xkey.type = KeyPress;
+    e.xkey.display = app.dpy_;
+    e.xkey.window = w;
+    e.xkey.state = state;
+    e.xkey.keycode = XKeysymToKeycode(app.dpy_, sym);
+    XSendEvent(app.dpy_, w, False, KeyPressMask, &e);
+    drain(app);
+}
+void type(App& app, Window w, const char* text) {
+    for (const char* c = text; *c; ++c) {
+        if (*c == ' ')
+            key(app, w, XK_space);
+        else
+            key(app, w, static_cast<KeySym>(*c));
+    }
+}
+void click(App& app, Window w, int x, int y, Time time) {
+    XEvent e{};
+    e.xbutton.type = ButtonPress;
+    e.xbutton.display = app.dpy_;
+    e.xbutton.window = w;
+    e.xbutton.button = Button1;
+    e.xbutton.x = x;
+    e.xbutton.y = y;
+    e.xbutton.time = time;
+    XSendEvent(app.dpy_, w, False, ButtonPressMask, &e);
+    drain(app);
+}
+std::string_view name_of(const App& app, Selection s) {
+    return s.kind == Selection::Kind::Country ? app.countries_->name(s.index)
+                                              : app.places_->name(s.index);
+}
+// Pixels of the Find window that are not white: something was drawn there.
+std::size_t inked(App& app) {
+    XSync(app.dpy_, False);
+    auto* image = XGetImage(app.dpy_, app.find_->window(), 0, 0, FindPlacesWindow::kWidth,
+                            FindPlacesWindow::kHeight, AllPlanes, ZPixmap);
+    CHECK(image);
+    if (!image)
+        return 0;
+    const auto white = WhitePixel(app.dpy_, DefaultScreen(app.dpy_));
+    std::size_t n = 0;
+    for (int y = 0; y < FindPlacesWindow::kHeight; ++y)
+        for (int x = 0; x < FindPlacesWindow::kWidth; ++x)
+            n += XGetPixel(image, x, y) != white ? 1 : 0;
+    XDestroyImage(image);
+    return n;
+}
+
+} // namespace
+
+int main() {
+    auto* display = XOpenDisplay(nullptr);
+    if (display == nullptr)
+        return 2;
+    const auto atlas = Atlas::parse(kEmbeddedAtlasData, kEmbeddedAtlasSize);
+    const auto scene = atlas ? Scene::create(*atlas) : std::nullopt;
+    ElevationPacks packs;
+    if (!scene || !packs.initialize(kEmbeddedElevationData, kEmbeddedElevationSize))
+        return 2;
+    Options options;
+    options.width = 320;
+    options.height = 240;
+    {
+        App app(display, *scene, packs, options);
+        CHECK(app.init());
+        drain(app);
+        CHECK(app.find_ && !app.find_->is_open());
+
+        // `f` on the globe window opens Find, showing the index.
+        key(app, app.win_, XK_f);
+        CHECK(app.find_->is_open());
+        const Window find = app.find_->window();
+        XWindowAttributes attributes{};
+        XGetWindowAttributes(app.dpy_, find, &attributes);
+        CHECK(attributes.map_state == IsViewable);
+        CHECK(app.find_->list().results().size() == 479);
+        const auto index_ink = inked(app);
+        CHECK(index_ink > 0);
+
+        // Typing narrows the list; the window shows it.
+        type(app, find, "mexico");
+        CHECK(app.find_->list().query() == "mexico");
+        CHECK(name_of(app, *app.find_->list().current()) == "Mexico");
+        key(app, find, XK_Down);
+        CHECK(name_of(app, *app.find_->list().current()) == "Mexico City");
+        CHECK(inked(app) > 0 && inked(app) != index_ink);
+
+        // Return chooses: selected, card shown, centred at the same zoom, a new view to settle.
+        const auto radius = app.model_.camera.radius_px;
+        const auto generation = app.model_.generation;
+        const auto city = *app.find_->list().current();
+        key(app, find, XK_Return);
+        CHECK(app.model_.selection == city);
+        CHECK(app.info_.card().title == "Mexico City");
+        CHECK(app.model_.camera.radius_px == radius);
+        CHECK(app.model_.generation == generation + 1);
+        const auto anchor = app.places_->point(city.index);
+        const auto centre = center_of(app.model_.camera);
+        CHECK(std::fabs(centre.lat_deg - anchor.lat_deg) < 1e-9);
+        CHECK(std::fabs(centre.lon_deg - anchor.lon_deg) < 1e-9);
+        CHECK(app.finds_chosen_ == 1);
+        CHECK(app.find_->is_open()); // Find stays open for the next search
+
+        // The filter: Tab cycles to Countries; Mexico City is gone, Mexico stays.
+        key(app, find, XK_Tab);
+        CHECK(app.find_->list().filter() == FindFilter::Countries);
+        for (const auto& s : app.find_->list().results())
+            CHECK(s.kind == Selection::Kind::Country);
+        key(app, find, XK_Tab);
+        key(app, find, XK_Tab);
+        CHECK(app.find_->list().filter() == FindFilter::All);
+
+        // Erasing and a fresh query; a double-click on the first row chooses a country.
+        for (int i = 0; i < 6; ++i)
+            key(app, find, XK_BackSpace);
+        CHECK(app.find_->list().query().empty());
+        type(app, find, "peru");
+        const int first_row_y = app.find_->list_top() + 4;
+        const Time t = 100000;
+        click(app, find, 30, first_row_y, t);
+        CHECK(app.model_.selection == city); // one click only highlights
+        click(app, find, 30, first_row_y, t + 200);
+        CHECK(app.model_.selection.kind == Selection::Kind::Country);
+        CHECK(name_of(app, app.model_.selection) == "Peru");
+        CHECK(app.info_.card().title == "Peru");
+        CHECK(focused_country(app.model_.selection).has_value());
+
+        // An absent name shows the plain message, and Return chooses nothing.
+        for (int i = 0; i < 4; ++i)
+            key(app, find, XK_BackSpace);
+        type(app, find, "madison");
+        CHECK(app.find_->list().results().empty());
+        const auto selection = app.model_.selection;
+        key(app, find, XK_Return);
+        CHECK(app.model_.selection == selection);
+        CHECK(inked(app) > 0); // the message is drawn
+
+        // Escape closes Find; `/` reopens it with the last query.
+        key(app, find, XK_Escape);
+        CHECK(!app.find_->is_open());
+        key(app, app.win_, XK_slash);
+        CHECK(app.find_->is_open() && app.find_->list().query() == "madison");
+
+        // The window manager's close box closes Find and does not quit the program.
+        XEvent close{};
+        close.xclient.type = ClientMessage;
+        close.xclient.display = app.dpy_;
+        close.xclient.window = find;
+        close.xclient.message_type = XInternAtom(app.dpy_, "WM_PROTOCOLS", False);
+        close.xclient.format = 32;
+        close.xclient.data.l[0] = static_cast<long>(app.wm_delete_);
+        XSendEvent(app.dpy_, find, False, NoEventMask, &close);
+        drain(app); // CHECKs that handle() did not ask to quit
+        CHECK(!app.find_->is_open());
+    } // the App and its windows go before the display
+
+    XCloseDisplay(display);
+    std::printf("x11 find: %d failures\n", test::failures());
+    return test::failures() ? 1 : 0;
+}
+// NOLINTEND(bugprone-unchecked-optional-access)

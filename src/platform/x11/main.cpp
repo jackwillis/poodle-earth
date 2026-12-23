@@ -42,6 +42,7 @@
 #include "cli.hpp"
 #include "clock.hpp"
 #include "elevation_packs.hpp"
+#include "find_window.hpp"
 #include "frame_stats.hpp"
 #include "globe/app.hpp"
 #include "globe/atlas.hpp"
@@ -70,6 +71,7 @@
 #include "retained_frame.hpp"
 #include "role_fonts.hpp"
 #include "style_window.hpp"
+#include "trace_script.hpp"
 #include "xlfd.hpp"
 
 using namespace globe;
@@ -81,6 +83,7 @@ struct Options {
     std::array<const char*, 3> elevation_paths{};
     unsigned elevation_count = 0;
     const char* script_path = nullptr;
+    bool strict_script = false; // fail on a malformed trace line instead of skipping it (#274)
     int width = 420;
     int height = 440;
     bool exit_when_done = false;
@@ -147,6 +150,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             country_scene_ = CountryScene::create(*countries_);
             country_labels_ = countries_->label_candidates();
         }
+        find_.emplace(dpy_, countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         overlays_.attach(countries_ ? &*countries_ : nullptr,
                          country_scene_ ? &*country_scene_ : nullptr, places_ ? &*places_ : nullptr,
                          place_scene_ ? &*place_scene_ : nullptr);
@@ -215,6 +219,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                         32, PropModeReplace, reinterpret_cast<const unsigned char*>(&kind), 1);
         XSetWMProtocols(dpy_, toolbar_, &wm_delete_, 1);
         XSelectInput(dpy_, toolbar_, ExposureMask | ButtonPressMask | KeyPressMask);
+        // Find (#393): a separate utility window, placed provisionally beside the toolbar (#148).
+        if (find_) {
+            find_->set_font(fonts_.font(FontRole::chrome));
+            find_->attach(win_, wm_delete_, kToolbarWidth + 30, opt_.height + 20);
+        }
         cursors_ = {XCreateFontCursor(dpy_, XC_left_ptr), XCreateFontCursor(dpy_, XC_hand2),
                     XCreateFontCursor(dpy_, XC_fleur), XCreateFontCursor(dpy_, XC_hand2)};
         XDefineCursor(dpy_, win_, cursors_[0]);
@@ -309,6 +318,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"presentations\": %zu,\n", t_.present_ms.size());
         std::printf("  \"elevation_pack_count\": %u,\n  \"terrain_cache_bytes\": %zu,\n",
                     packs_.count(), packs_.bytes());
+        std::printf("  \"terrain_refusals\": %u,\n", terrain_refusals_);
         std::printf("  \"toolbar_commands\": %zu,\n  \"cursor_changes\": %zu,\n", toolbar_commands_,
                     cursor_changes_);
         std::printf("  \"label_font\": \"%.*s\",\n  \"label_bold\": %s,\n  \"label_small\": %s,\n",
@@ -405,16 +415,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         }
         const std::string text(bytes.begin(), bytes.end());
-        std::size_t pos = 0;
-        while (pos < text.size()) {
-            std::size_t end = text.find('\n', pos);
-            if (end == std::string::npos) {
-                end = text.size();
-            }
-            if (const auto msg = parse_message(std::string_view(text).substr(pos, end - pos))) {
-                script_.push_back(*msg);
-            }
-            pos = end + 1;
+        const TraceLoad load = load_trace(text, script_, opt_.strict_script);
+        if (!load.ok) {
+            std::fprintf(stderr, "poodle-earth: %s:%zu: not a trace message: %.*s\n",
+                         opt_.script_path, load.bad_line, static_cast<int>(load.bad_text.size()),
+                         load.bad_text.data());
+            return false;
         }
         return true;
     }
@@ -432,6 +438,26 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             apply(PickResolved{*result.picked}); // redraws when the country focus changed
         if (result.measured)
             reshow();
+    }
+    void open_find() {
+        if (find_)
+            find_->open();
+    }
+    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
+    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    bool choose_found(Selection chosen, std::uint64_t now) {
+        const Countries* countries = countries_ ? &*countries_ : nullptr;
+        const Places* places = places_ ? &*places_ : nullptr;
+        if (chosen.kind == Selection::Kind::Country && countries)
+            info_.show(country_card(*countries, chosen.index, find_card_lines_));
+        else if (chosen.kind == Selection::Kind::Place && places)
+            info_.show(place_card(*places, chosen.index, find_card_lines_));
+        else
+            return false;
+        help_shown_ = false;
+        ++info_cards_;
+        ++finds_chosen_;
+        return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
     }
     // Shows the current frame again (an overlay or the names changed); no render, no refine.
     // While a drag holds presentation the setting is kept and the frame marked ahead, so the
@@ -489,7 +515,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             // A held drag keeps its mark: a deferred overlay is still ahead of the approved image.
             if (!presentation_held(model_))
                 upload_dirty_ = false;
-            runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_));
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_)) &&
+                terrain_refusals_++ == 0) {
+                // A wiring fault, not a user error: the globe keeps its frame until the next input.
+                std::fprintf(stderr, "poodle-earth: elevation pack does not match the registered "
+                                     "grid; terrain not refined (#266)\n");
+            }
         }
         if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
                           std::holds_alternative<RegisterElevation>(msg))) {
@@ -1179,6 +1210,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 return apply(CommandIssued{now, *pick});
             return false;
         }
+        // Before the globe window's cases: closing Find closes Find, not the program.
+        if (find_) {
+            if (const auto r = find_->handle(ev); r.handled)
+                return r.chosen ? choose_found(*r.chosen, now) : false;
+        }
         if (ev.xany.window == toolbar_) {
             if (ev.type == Expose && ev.xexpose.count == 0)
                 draw_toolbar();
@@ -1393,6 +1429,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             ch = sym < 0x80 ? static_cast<int>(sym) : 0;
             break;
         }
+        if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
+            open_find();
+            return false;
+        }
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
@@ -1436,6 +1476,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
+    CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections
@@ -1444,6 +1485,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     std::optional<Countries> countries_;
+    std::optional<FindPlacesWindow> find_; // after the catalogs it points at
+    std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
     bool country_names_ = true;
@@ -1503,6 +1546,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_turn_ms_ = 0;
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
+    unsigned terrain_refusals_ = 0; // refinements refused for a pack of the wrong size (#266)
     unsigned convert_failures_ = 0; // upload() conversions refused (unreachable; see upload)
     std::size_t refine_bands_ = 0;
     std::uint64_t next_upload_ms_ = 0;
@@ -1540,6 +1584,7 @@ Options:
 
 Diagnostics:
   --script TRACE       Replay a recorded interaction trace.
+  --strict-script      Fail on a malformed trace line instead of skipping it.
   --exit-when-done     Exit when trace replay is complete.
   --idle-seconds N     Measure idle time for N seconds after replay (0-3600).
   --verify-pixels      Check displayed pixels against the rendered frame.
@@ -1578,6 +1623,8 @@ Diagnostics:
             opt.elevation_paths[opt.elevation_count++] = argv[++i];
         } else if (a == "--script" && i + 1 < argc) {
             opt.script_path = argv[++i];
+        } else if (a == "--strict-script") {
+            opt.strict_script = true;
         } else if (a == "--exit-when-done") {
             opt.exit_when_done = true;
         } else if (a == "--finish-refinement") {
