@@ -26,6 +26,13 @@ int main() {
                           "cities 7, placed 8/9us, draw 10us");
     }
     {
+        // A refused terrain start (#266) is noted after the drawing time, before the event note.
+        PascalTitle t;
+        timing_title(t, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 3, true, 2});
+        CHECK(t.text() == "Poodle Earth 1 bands, 2 ms, copy 3 ms, turn 4 ms, step 5 ms, names 6, "
+                          "cities 7, placed 8/9us, draw 10us, grid refused 2, ev 15x3");
+    }
+    {
         // Longer than the old 128-byte buffer: every number whole (12 digits, past the old 11-digit
         // cut), both notes at the end, and the length byte right.
         PascalTitle t;

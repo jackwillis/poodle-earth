@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+# Reviewed additions to the GPLC city pack: items the large query's class filter cannot return.
+# Same projection and aggregation as cities-large.sparql (largest best-rank population, SAMPLE()
+# coordinates and country, English label), with the items listed explicitly instead of selected by
+# class. Q64 Berlin replaces the large response's Q56037 East Berlin. The retained response is the pin.
+SELECT ?item (SAMPLE(?label) AS ?itemLabel) (SAMPLE(?c) AS ?coord) (MAX(?p) AS ?pop) (SAMPLE(?country) AS ?country) WHERE {
+  VALUES ?item { wd:Q64 }
+  ?item wdt:P1082 ?p; wdt:P625 ?c.
+  ?item rdfs:label ?label. FILTER(LANG(?label) = "en")
+  OPTIONAL { ?item wdt:P17 ?country. }
+} GROUP BY ?item
+ORDER BY ?item

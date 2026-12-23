@@ -6,6 +6,7 @@
 #include "classic_wait.hpp"
 #include "classic_window_fit.hpp"
 #include "clock.hpp"
+#include "find_window.hpp"
 #include "globe/app.hpp"
 #include "globe/card_text.hpp"
 #include "globe/controls.hpp"
@@ -192,6 +193,9 @@ class Application {
         terrain_ = TerrainScene::create(*elevation, &*classes_);
         if (!terrain_)
             return false;
+        // The model chooses refinement levels only from grids registered with it (#266), as the
+        // X11 front end registers its packs; the runner refuses any other terrain.
+        update(model_, RegisterElevation{0, terrain_->grid().width(), terrain_->grid().height()});
         // Picking data are optional: without them clicks do nothing and the overlays still work.
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
         if (countries_) {
@@ -199,6 +203,7 @@ class Application {
             country_labels_ = countries_->label_candidates();
         }
         places_ = Places::parse(kEmbeddedPlacesData, kEmbeddedPlacesSize);
+        find_.emplace(countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         if (places_) {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
@@ -397,6 +402,25 @@ class Application {
                         }
                     }
                     SetPortWindowPort(window_);
+                } else if (hit && find_ && hit == find_->window()) {
+                    if (part == inGoAway) {
+                        if (TrackGoAway(hit, event.where))
+                            find_->close();
+                    } else if (part == inDrag) {
+                        Rect limit{20, -32000, 32000, 32000};
+                        DragWindow(hit, event.where, &limit);
+                    } else if (part == inContent) {
+                        if (FrontWindow() != hit)
+                            SelectWindow(hit);
+                        else {
+                            SetPortWindowPort(hit);
+                            Point inside = event.where;
+                            GlobalToLocal(&inside);
+                            if (const auto chosen = find_->mouse_down(inside, event.when))
+                                quit = choose_found(*chosen, time);
+                        }
+                    }
+                    SetPortWindowPort(window_);
                 } else if (hit && hit == about_.window()) {
                     if (part == inGoAway) {
                         if (TrackGoAway(hit, event.where))
@@ -433,6 +457,12 @@ class Application {
                     BeginUpdate(prefs_window_.window());
                     prefs_window_.draw();
                     EndUpdate(prefs_window_.window());
+                    SetPortWindowPort(window_);
+                } else if (find_ && find_->window() &&
+                           reinterpret_cast<WindowPtr>(event.message) == find_->window()) {
+                    BeginUpdate(find_->window());
+                    find_->draw();
+                    EndUpdate(find_->window());
                     SetPortWindowPort(window_);
                 } else if (about_.window() &&
                            reinterpret_cast<WindowPtr>(event.message) == about_.window()) {
@@ -647,7 +677,7 @@ class Application {
         timing_title(title, {present_bands_, settle_.settled_ms(), copy_ms_, max_turn_ms_,
                              max_step_ms_, last_label_count_, last_city_count_,
                              label_placements_, max_place_us_, names_us_, settle_.last_unknown(),
-                             settle_.unknown_count(), log_file_.on()});
+                             settle_.unknown_count(), log_file_.on(), terrain_refusals_});
         SetWTitle(window_, title.str255());
 #endif
     }
@@ -856,7 +886,14 @@ class Application {
             dirty_ = false;
         }
         if (fx.refine) {
-            runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_);
+            if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_)) {
+                ++terrain_refusals_; // a wiring fault: counted in timing builds' title, no alert
+#ifdef GLOBE_TIMING_TITLE
+                // A refused job never settles, so nothing else would refresh the title. Once per
+                // refused start; the bands and times it shows are the refused job's (none).
+                show_timing();
+#endif
+            }
         }
         if (std::holds_alternative<Resize>(msg))
             fx.wake_after_ms = update(model_, Tick{now_ms()}).wake_after_ms;
@@ -879,6 +916,21 @@ class Application {
             apply(PickResolved{*result.picked}); // redraws when the country focus changed
         if (result.measured)
             reshow();
+    }
+    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
+    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    bool choose_found(Selection chosen, std::uint64_t time) {
+        const Countries* countries = countries_ ? &*countries_ : nullptr;
+        const Places* places = places_ ? &*places_ : nullptr;
+        if (chosen.kind == Selection::Kind::Country && countries)
+            sidebar_.show(country_card(*countries, chosen.index));
+        else if (chosen.kind == Selection::Kind::Place && places)
+            sidebar_.show(place_card(*places, chosen.index));
+        else
+            return false;
+        help_shown_ = false;
+        SetPortWindowPort(window_);
+        return apply(FindChosen{time, chosen, find_anchor(chosen, countries, places)});
     }
     // Shows the current frame again (an overlay changed); no render, no refine.
     void reshow() {
@@ -957,6 +1009,10 @@ class Application {
             GetMenuItemText(GetMenuHandle(kAppleMenu), item, name);
             OpenDeskAcc(name);
             SetPortWindowPort(window_);
+        } else if (menu == kEditMenu && item == kFindItem) {
+            if (find_)
+                find_->open();
+            SetPortWindowPort(window_);
         } else if (menu == kEditMenu && item == kPreferencesItem) {
             prefs_window_.open(model_.prefs);
             SetPortWindowPort(window_);
@@ -999,6 +1055,8 @@ class Application {
             about_.close();
         else if (front == prefs_window_.window())
             prefs_window_.close();
+        else if (find_ && front == find_->window())
+            find_->close();
         else if (GetWindowKind(front) < 0)
             CloseDeskAcc(GetWindowKind(front));
         SetPortWindowPort(window_);
@@ -1031,6 +1089,12 @@ class Application {
         SetPortWindowPort(window_);
     }
     bool key(unsigned long message, std::uint64_t time) {
+        // Find in front takes the typing (#393).
+        if (find_ && FrontWindow() == find_->window()) {
+            const auto chosen = find_->key(message);
+            SetPortWindowPort(window_);
+            return chosen ? choose_found(*chosen, time) : false;
+        }
         // The About and Preferences windows take no globe shortcuts, and a bare Q or Escape must
         // not quit: Quit is Command-Q.
         if (FrontWindow() != window_)
@@ -1097,6 +1161,7 @@ class Application {
     AboutWindow about_;
     ScaleLabel scale_label_; // the scale's label in Monaco
     PrefsWindow prefs_window_;
+    std::optional<FindPlacesWindow> find_; // points at countries_ and places_, declared above
     std::optional<Framebuffer> fb_;
     RefineRunner runner_; // the refinement job, the zoom preview and the markers
     std::uint64_t wake_ = 0;
@@ -1105,6 +1170,7 @@ class Application {
     bool dirty_ = false, shown_quick_ = false;
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each conversion
     bool bar_shown_ = false;
+    unsigned terrain_refusals_ = 0; // refinements refused for a pack of the wrong size (#266)
     ClassicPresentation presentation_;
     unsigned present_bands_ = 0;
     bool foreground_ = true;

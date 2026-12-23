@@ -15,7 +15,8 @@ constexpr short kHelpItem = 2;  // Apple: shows the same controls list as the H 
 constexpr short kCloseItem = 1; // File: closes the About or Preferences window in front
 constexpr short kQuitItem = 3;  // File: Close, divider, Quit
 constexpr short kCopyItem = 4;  // Edit: copies the information card (or goes to a desk accessory)
-constexpr short kPreferencesItem = 8; // Edit: Undo, divider, Cut, Copy, Paste, Clear, divider
+constexpr short kFindItem = 8;  // Edit: Undo, divider, Cut, Copy, Paste, Clear, divider, Find
+constexpr short kPreferencesItem = 10; // Edit: ..., Find, divider, Preferences
 enum ViewItem : short {
     kZoomInItem = 1,
     kZoomOutItem,

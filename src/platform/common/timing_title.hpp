@@ -14,6 +14,7 @@ struct TimingTitleCounts {
     std::uint64_t placements = 0, max_place_us = 0, draw_us = 0; // name placement and drawing
     unsigned last_unknown = 0, unknown_count = 0;
     bool log_on = true;
+    unsigned terrain_refusals = 0; // refused refinement starts (#266); last, so it may be omitted
 };
 
 inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
@@ -38,6 +39,10 @@ inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
     title.put("us, draw ");
     title.number(c.draw_us);
     title.put("us");
+    if (c.terrain_refusals != 0) {
+        title.put(", grid refused ");
+        title.number(c.terrain_refusals);
+    }
     if (c.unknown_count != 0) {
         title.put(", ev ");
         title.number(c.last_unknown);
