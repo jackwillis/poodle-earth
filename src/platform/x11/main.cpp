@@ -93,12 +93,17 @@ struct Options {
     bool no_zoom_preview = false;
     bool finish_refinement =
         false; // script: run each refinement to its end before the next message
+    // #346 experiment: select drag-frame country names every N frames; reattach between.
+    int drag_label_cadence = 4;
 };
 
 struct Timings {
     std::vector<double> render_ms;
     std::vector<double> pack_ms;
     std::vector<double> present_ms;
+    // Held-drag frames only: render, then the whole upload (pack, label placement or reattach,
+    // XPutImage, label drawing and XSync).
+    std::vector<double> drag_frame_ms;
 };
 
 bool read_file(const char* path, std::vector<std::uint8_t>& out) {
@@ -334,6 +339,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     "  \"drag_label_draws\": %zu,\n  \"drag_label_draw_ms\": %.4f,\n",
                     drag_label_placements_, drag_label_placement_ms_, drag_label_draws_,
                     drag_label_draw_ms_);
+        std::printf("  \"drag_label_cadence\": %d,\n  \"drag_label_reattaches\": %zu,\n"
+                    "  \"drag_label_reattach_ms\": %.4f,\n",
+                    opt_.drag_label_cadence, drag_label_reattaches_, drag_label_reattach_ms_);
+        print_summary("drag_frame_ms", summarize(t_.drag_frame_ms.data(), t_.drag_frame_ms.size()),
+                      false);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
         std::printf("  \"tooltips_shown\": %zu,\n  \"tooltips_suppressed\": %zu,\n"
@@ -837,11 +847,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         Framebuffer& fb = *fb_;
         std::uint64_t t = monotonic_ns();
+        const std::uint64_t frame_start = t;
         if (runner_.render_moving(fb, model_, packs_.for_model(model_)))
             ++zoom_previews_;
         t_.render_ms.push_back(ms_since(t));
         frame_valid_ = true;
         upload(0, fb.height());
+        if (presentation_held(model_))
+            t_.drag_frame_ms.push_back(ms_since(frame_start));
     }
 
     LabelPlacementKey label_key() const {
@@ -871,6 +884,23 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
+        // Cadence experiment (#346): between selections, the names chosen last follow the globe.
+        if (dragging && placement_in_drag_ && placement_.key &&
+            same_label_inputs(*placement_.key, key) && placement_.large_cities == 0 &&
+            placement_.small_cities == 0 &&
+            !drag_selection_due(drag_frames_since_selection_,
+                                static_cast<unsigned>(opt_.drag_label_cadence))) {
+            const std::span<PlacedLabel> countries =
+                std::span<PlacedLabel>(placed_labels_).first(placement_.countries);
+            placement_.countries =
+                reattach_labels(label_camera_, model_.camera, country_labels_, countries);
+            placement_.key = key;
+            label_camera_ = model_.camera;
+            ++drag_frames_since_selection_;
+            ++drag_label_reattaches_;
+            drag_label_reattach_ms_ += ms_since(place_start);
+            return true;
+        }
         // During a held drag, the country names the previous frame showed are placed first, so a
         // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
         const std::size_t kept =
@@ -920,6 +950,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
         }
         placement_.key = key;
+        label_camera_ = model_.camera;
+        placement_in_drag_ = dragging;
+        drag_frames_since_selection_ = 0;
         ++label_placements_;
         if (dragging) {
             ++drag_label_placements_;
@@ -1027,11 +1060,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
                   static_cast<unsigned>(fb.height()));
         // The whole window was replaced: every cached label goes back on, none is placed again.
-        labels_shown_ = labels_wanted();
-        if (labels_shown_) {
-            place_map_labels();
-            draw_map_labels(0, fb.height(), true);
+        // While a drag holds presentation the packed image is the approved one, so the names that
+        // went up with it come back as they were, whatever the toggles say now; release
+        // publishes the requested set (#346 with #263).
+        if (!presentation_held(model_)) {
+            labels_shown_ = labels_wanted();
+            if (labels_shown_)
+                place_map_labels();
         }
+        if (labels_shown_)
+            draw_map_labels(0, fb.height(), true);
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
@@ -1549,6 +1587,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
     ReleasedDragNames released_names_;
+    // Cadence experiment (#346): the camera the placed labels sit under, whether they were chosen
+    // during a held drag, and drag frames since that choice.
+    Camera label_camera_{};
+    bool placement_in_drag_ = false;
+    std::size_t drag_frames_since_selection_ = 0;
+    std::size_t drag_label_reattaches_ = 0;
+    double drag_label_reattach_ms_ = 0.0;
     XFontStruct* label_bold_font_ = nullptr;
     GC label_bold_gc_ = nullptr;
     XFontStruct* label_small_font_ = nullptr;
@@ -1646,6 +1691,8 @@ Diagnostics:
   --verify-pixels      Check displayed pixels against the rendered frame.
   --stats              Print JSON timing and frame statistics.
   --no-zoom-preview    Disable the quick zoom preview.
+  --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
+                       1 = every frame); between, the chosen names follow the globe.
   --finish-refinement  Finish each refinement before the next trace message.)");
         return 0;
     }
@@ -1696,6 +1743,11 @@ Diagnostics:
             opt.verify_pixels = true;
         } else if (a == "--stats") {
             opt.stats = true;
+        } else if (a == "--drag-label-cadence" && i + 1 < argc) {
+            if (!parse_int_arg(argv[++i], 1, 60, opt.drag_label_cadence)) {
+                std::fprintf(stderr, "bad --drag-label-cadence (1..60)\n");
+                return 2;
+            }
         } else {
             std::fprintf(stderr,
                          "poodle-earth: unknown or incomplete option '%s'\n"

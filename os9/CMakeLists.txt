@@ -67,6 +67,8 @@ target_compile_definitions(${APP} PRIVATE GLOBE_FLOPPY=1)
 # Measurement builds show the settle timing in the window title and append it to a log file beside
 # the application (#254); release builds keep "Poodle Earth" and do not compile the log's writer.
 option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title and log it beside the app" OFF)
+set(GLOBE_DRAG_LABEL_CADENCE "4" CACHE STRING "Drag frames per country-name selection (#346; 1 = every frame)")
+target_compile_definitions(${APP} PRIVATE GLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE})
 if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
   target_sources(${APP} PRIVATE ${ROOT}/src/platform/os9/timing_log_file.cpp)

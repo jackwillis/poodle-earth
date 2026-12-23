@@ -55,6 +55,21 @@ inline std::size_t previous_country_candidates(const LabelPlacement& placement,
     return count;
 }
 
+// Whether two keys differ only by camera generation: the same pane, name sets and fonts.
+constexpr bool same_label_inputs(const LabelPlacementKey& a, const LabelPlacementKey& b) {
+    return a.width == b.width && a.height == b.height && a.countries == b.countries &&
+           a.cities == b.cities && a.fonts == b.fonts;
+}
+
+// Drag-label cadence (#346 experiment). A held drag selects country names afresh (sticky
+// place_labels) on its first frame and then once every `cadence` frames; on the frames between,
+// the names selected last follow their anchors (reattach_labels). Cadence 0 or 1 selects on every
+// frame. `frames_since` counts the drag frames since the last selection, so the next frame is due
+// when it reaches cadence - 1.
+constexpr bool drag_selection_due(std::size_t frames_since, unsigned cadence) {
+    return cadence <= 1 || frames_since + 1 >= cadence;
+}
+
 // Re-points labels placed from a filtered `batch` at the caller's full candidate list, through
 // each candidate's `source`, so they stay drawable after the batch is refilled. Requires that
 // `source` is the candidate's index in that full list (Places::label_candidates does this).

@@ -794,7 +794,11 @@ struct AfTest {
             CHECK(rerenders == 0);
         }
         // At Start only the toggle is ahead (no band yet), so only there can a missing mark show.
-        const bool discriminating = toggle == Toggle::Unmarked && stage == Stage::Start;
+        // Names cannot discriminate since drag-frame country names (#346): every release of a
+        // drag that shows names publishes once to swap in the released view's set, so an
+        // unmarked names toggle is published too. Night still discriminates.
+        const bool discriminating =
+            toggle == Toggle::Unmarked && stage == Stage::Start && what == What::Night;
         if (toggle == Toggle::Real || (toggle == Toggle::Unmarked && !discriminating)) {
             // Published at release, once, with the requested setting, even after the job
             // finished. From a pause the publication is the retained frame's upload; from Moving
@@ -815,6 +819,58 @@ struct AfTest {
             if (what == What::CountryNames)
                 CHECK(names_drawn == 0);
         }
+    }
+
+    // Country names shown on the held drag's approved frame (#346), then turned off while held
+    // (#263 with #400): an uncover still shows the approved names, and release takes them away.
+    static void held_names_off(Display* display, const Scene& scene, ElevationPacks& packs,
+                               int depth) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".names_off";
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        if (app.label_gc_ == nullptr) {
+            line((tag + ".skipped_no_label_font").c_str(), "1");
+            return;
+        }
+        app.country_names_ = true;
+        Pixels r0, n0;
+        const std::uint64_t base = 100000;
+        render(app);
+        app.apply(Tick{base});
+        app.apply(PointerDown{base + 1, 100.0, 75.0});
+        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        CHECK(presentation_held(app.model_));
+        const auto drawn0 = app.labels_drawn_;
+        render(app); // the moving frame with its drag names: approved
+        r0 = window(app);
+        n0 = native(app); // the packed image, without the names drawn over it
+        const auto names_on_approved = app.labels_drawn_ - drawn0;
+        line((tag + ".names_on_approved").c_str(), n(names_on_approved));
+        CHECK(names_on_approved > 0);
+        CHECK(diff_count(r0, n0) > 0); // the names are on the window, not in the packed image
+
+        click_country_names(app); // off, while held
+        drain(app, Arm::P);
+        CHECK(!app.country_names_);
+        CHECK(diff_count(window(app), r0) == 0); // the toggle shows nothing yet
+
+        clear_window(app);
+        const auto before_uncover = app.labels_drawn_;
+        const auto cu = drain(app, Arm::P);
+        CHECK(cu.exposes == 1 && cu.uploads == 0);
+        const Pixels uncovered = window(app);
+        line((tag + ".D_uncover_vs_approved").c_str(), n(diff_count(uncovered, r0)));
+        CHECK(diff_count(uncovered, r0) == 0); // the approved names came back
+        CHECK(app.labels_drawn_ - before_uncover == names_on_approved);
+
+        release(app, Arm::P);
+        const Pixels released = window(app);
+        line((tag + ".D_release_vs_approved").c_str(), n(diff_count(released, r0)));
+        CHECK(diff_count(released, r0) > 0); // the names are gone
+        CHECK(!app.labels_shown_);
     }
 
     // A toggle made while held before refinement starts (during the drag pause), released before
@@ -999,6 +1055,7 @@ int main(int argc, char** argv) {
             AfTest::lifecycle(display, *scene, packs, W::Night, stage, T::Convert, depth);
         for (const W what : {W::Night, W::CountryNames})
             AfTest::toggle_before_refine(display, *scene, packs, what, depth);
+        AfTest::held_names_off(display, *scene, packs, depth);
         XCloseDisplay(display);
         return TEST_MAIN_RESULT();
     }

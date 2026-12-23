@@ -237,5 +237,25 @@ int main() {
         placement.clear();
         CHECK(previous_country_candidates(placement, placed, out) == 0);
     }
+
+    // Drag-label cadence (#346 experiment): select on every frame at 0 or 1; at 4, three drag
+    // frames follow the globe and the fourth selects again.
+    {
+        CHECK(drag_selection_due(0, 0) && drag_selection_due(0, 1) && drag_selection_due(9, 1));
+        CHECK(!drag_selection_due(0, 4) && !drag_selection_due(1, 4) && !drag_selection_due(2, 4));
+        CHECK(drag_selection_due(3, 4) && drag_selection_due(5, 4));
+        const LabelPlacementKey a{1, 640, 480, true, false, 3};
+        LabelPlacementKey b = a;
+        b.generation = 2;
+        CHECK(same_label_inputs(a, b));
+        b.cities = true;
+        CHECK(!same_label_inputs(a, b));
+        b = a;
+        b.width = 641;
+        CHECK(!same_label_inputs(a, b));
+        b = a;
+        b.fonts = 4;
+        CHECK(!same_label_inputs(a, b));
+    }
     return TEST_MAIN_RESULT();
 }

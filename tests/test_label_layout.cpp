@@ -252,5 +252,91 @@ int main() {
     CHECK(run_one(wrapping(64, 64, "aaaa bbbb", LabelRole::area, LabelSide::center, 0),
                   wrapped_label) == 1 &&
           wrapped_label.line_count == 0);
+
+    // reattach_labels (#346 cadence experiment). A pan of the globe centre by 6 pixels moves every
+    // label by exactly 6 pixels, wrapped lines and dot-clearing steps included.
+    {
+        Camera panned = camera;
+        panned.center_x += 6;
+        const auto shifted = [](PlacedLabel label, int dx) {
+            label.box.left += dx;
+            label.box.right += dx;
+            label.baseline_x += dx;
+            for (std::size_t i = 0; i < label.line_count; ++i)
+                label.lines[i].x = static_cast<std::int16_t>(label.lines[i].x + dx);
+            return label;
+        };
+        const std::array<LabelCandidate, 3> three{
+            at(40, 40, "aa", 5),
+            wrapping(64, 90, "aaaa bbbb cccc", LabelRole::area, LabelSide::center, 45),
+            at(64, 64, "map!", 1),
+        };
+        // A dot at the centre makes "map!" step away from it.
+        const std::array dot{PlacedLabel{0, 0, 0, {62, 62, 66, 66}}};
+        std::array<PlacedLabel, 3> out{};
+        CHECK(place_labels(camera, three, measure, &calls, out, dot) == 3);
+        // Placed in priority order: "aa", "map!", then the wrapped name.
+        CHECK(out[1].candidate == 2 && out[1].box.top != 60); // stepped off the dot
+        CHECK(out[2].candidate == 1 && out[2].line_count == 2);
+        const auto before = out;
+        CHECK(reattach_labels(camera, panned, three, out) == 3);
+        for (std::size_t i = 0; i < 3; ++i)
+            CHECK(out[i] == shifted(before[i], 6));
+
+        // Dropped: an anchor that leaves the pane, a box that leaves it, an index outside the
+        // batch. The rest close up in order.
+        Camera far = camera;
+        far.center_x += 50; // "aa" moves to 90 and its box still fits; the others leave the pane
+        auto moved = before;
+        moved[2].candidate = 7; // not in the batch
+        CHECK(reattach_labels(camera, far, three, moved) == 1);
+        CHECK(moved[0] == shifted(before[0], 50));
+        // Anchor still on the pane (x 98 of 100), box past its right edge: dropped.
+        Camera edge = camera;
+        edge.center_x += 58;
+        moved = before;
+        CHECK(reattach_labels(camera, edge, std::span(three), std::span(moved).first(1)) == 0);
+
+        // Turning the globe away hides every anchor on the near side.
+        Camera turned = camera;
+        turned.right = {-1, 0, 0};
+        turned.forward = {0, 0, -1};
+        moved = before;
+        CHECK(reattach_labels(camera, turned, three, moved) == 0);
+    }
+    // A small turn about the vertical axis: each reattached label lands where place_labels puts it
+    // under the new camera, so the anchor offset survives truncation to whole pixels.
+    {
+        const double a = 0.05;
+        Camera turned = camera;
+        turned.right = {std::cos(a), 0, -std::sin(a)};
+        turned.forward = {std::sin(a), 0, std::cos(a)};
+        for (const auto& c : {at(40, 50, "west", 1), at(64, 64, "map!", 1), at(80, 90, "ee", 1)}) {
+            const std::array one{c};
+            std::array<PlacedLabel, 1> moved{}, fresh{};
+            CHECK(place_labels(camera, one, measure, &calls, moved) == 1);
+            CHECK(reattach_labels(camera, turned, one, moved) == 1);
+            CHECK(place_labels(turned, one, measure, &calls, fresh) == 1);
+            CHECK(moved[0] == fresh[0]);
+        }
+    }
+    // Overlap after a move drops the later label: centred labels may touch, a label beside its
+    // marker keeps kNeighbourGap pixels from the ones kept before it.
+    {
+        const std::array<LabelCandidate, 3> pair{
+            at(40, 64, "a", 1),
+            at(60, 64, "b", 1),
+            LabelCandidate{anchor(camera, 60, 64), "c", LabelRole::point, 1, LabelSide::right},
+        };
+        std::array<PlacedLabel, 2> touching{PlacedLabel{0, 0, 0, {30, 60, 50, 68}},
+                                            PlacedLabel{1, 0, 0, {50, 60, 70, 68}}};
+        CHECK(reattach_labels(camera, camera, pair, touching) == 2);
+        std::array<PlacedLabel, 2> crossing{PlacedLabel{0, 0, 0, {30, 60, 50, 68}},
+                                            PlacedLabel{1, 0, 0, {49, 60, 69, 68}}};
+        CHECK(reattach_labels(camera, camera, pair, crossing) == 1 && crossing[0].candidate == 0);
+        std::array<PlacedLabel, 2> beside{PlacedLabel{0, 0, 0, {30, 60, 50, 68}},
+                                          PlacedLabel{2, 0, 0, {51, 60, 60, 68}}};
+        CHECK(reattach_labels(camera, camera, pair, beside) == 1);
+    }
     return TEST_MAIN_RESULT();
 }

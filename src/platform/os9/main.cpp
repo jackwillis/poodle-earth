@@ -60,6 +60,13 @@ static_assert(next_terrain_style(TerrainStyle::Relief) == TerrainStyle::Map);
 namespace {
 // Prefer short foreground turns to maximum settle throughput. Copy time counts in the slice.
 constexpr std::uint64_t kWorkSliceMs = 16;
+// Held drags choose country names every this many frames (#346; owner decision 2026-12-23: 4).
+// Between, the chosen names follow the globe. Override with cmake -DGLOBE_DRAG_LABEL_CADENCE=N;
+// 1 = every frame.
+#ifndef GLOBE_DRAG_LABEL_CADENCE
+#define GLOBE_DRAG_LABEL_CADENCE 4
+#endif
+constexpr unsigned kDragLabelCadence = GLOBE_DRAG_LABEL_CADENCE;
 constexpr unsigned kWorkUnitsPerStep = 64;
 // Aim each slice of a frame copied to the window at about this long, so a frame wipes in as fast as
 // the machine allows without holding up input (the work slice above is 16 ms).
@@ -252,9 +259,17 @@ class Application {
                 apply(Tick{before});
             }
             if (foreground_ && redraw_) {
+                const auto frame_t0 = monotonic_ns();
                 runner_.render_moving(*fb_, model_, &*terrain_);
                 copy(0, fb_->height());
                 redraw_ = false;
+                if (presentation_held(model_)) {
+                    // Held-drag frame: render, convert, names into the GWorld, CopyBits.
+                    const auto us = (monotonic_ns() - frame_t0) / 1000;
+                    ++drag_frames_;
+                    drag_frame_total_us_ += us;
+                    drag_frame_max_us_ = std::max(drag_frame_max_us_, us);
+                }
             }
             // Give presentation a bounded share before geometry can consume the whole turn.
             if (foreground_ && !presentation_held(model_) && now_ms() - turn_start < kWorkSliceMs)
@@ -672,12 +687,28 @@ class Application {
 #ifdef GLOBE_TIMING_TITLE
         // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
         PascalTitle title;
-        timing_title(title, {present_bands_, settle_.settled_ms(), copy_ms_, max_turn_ms_,
-                             max_step_ms_, last_label_count_, last_city_count_, label_placements_,
-                             max_place_us_, names_us_, settle_.last_unknown(),
-                             settle_.unknown_count(), log_file_.on(), terrain_refusals_,
-                             drag_label_frames_, drag_label_placements_, drag_label_placement_us_,
-                             drag_label_draw_us_});
+        timing_title(title, {present_bands_,
+                             settle_.settled_ms(),
+                             copy_ms_,
+                             max_turn_ms_,
+                             max_step_ms_,
+                             last_label_count_,
+                             last_city_count_,
+                             label_placements_,
+                             max_place_us_,
+                             names_us_,
+                             settle_.last_unknown(),
+                             settle_.unknown_count(),
+                             log_file_.on(),
+                             terrain_refusals_,
+                             drag_label_frames_,
+                             drag_label_placements_,
+                             drag_label_placement_us_,
+                             drag_label_draw_us_,
+                             drag_frames_,
+                             drag_frame_total_us_,
+                             drag_frame_max_us_,
+                             kDragLabelCadence});
         SetWTitle(window_, title.str255());
 #endif
     }
@@ -701,6 +732,23 @@ class Application {
             label_placement_key(model_, countries, cities, static_cast<std::uint16_t>(family));
         if (placement_.valid_for(key))
             return false;
+        reattached_ = false;
+        // Cadence experiment (#346): between selections, the names chosen last follow the globe.
+        if (country_labels_during_drag(model_) && placement_in_drag_ && placement_.key &&
+            same_label_inputs(*placement_.key, key) && placement_.large_cities == 0 &&
+            placement_.small_cities == 0 &&
+            !drag_selection_due(drag_frames_since_selection_, kDragLabelCadence)) {
+            const std::span<PlacedLabel> shown =
+                std::span<PlacedLabel>(placed_labels_).first(placement_.countries);
+            placement_.countries =
+                reattach_labels(label_camera_, model_.camera, country_labels_, shown);
+            placement_.key = key;
+            label_camera_ = model_.camera;
+            last_label_count_ = placement_.countries;
+            ++drag_frames_since_selection_;
+            reattached_ = true;
+            return true;
+        }
         // During a held drag, the country names the previous frame showed are placed first, so a
         // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
         const std::size_t kept =
@@ -753,6 +801,9 @@ class Application {
             }
         }
         placement_.key = key;
+        label_camera_ = model_.camera;
+        placement_in_drag_ = country_labels_during_drag(model_);
+        drag_frames_since_selection_ = 0;
         last_label_count_ = placement_.countries;
         last_city_count_ = placement_.large_cities + placement_.small_cities;
         ++label_placements_;
@@ -795,7 +846,9 @@ class Application {
             max_place_us_ =
                 std::max<std::uint64_t>(max_place_us_, (monotonic_ns() - place_t0) / 1000);
             if (drag) {
-                ++drag_label_placements_;
+                // Placement count: full selections only; reattached frames are F - P.
+                if (!reattached_)
+                    ++drag_label_placements_;
                 drag_label_placement_us_ += (monotonic_ns() - place_t0) / 1000;
             }
         }
@@ -893,6 +946,8 @@ class Application {
         if (std::holds_alternative<PointerDown>(msg)) {
             drag_label_frames_ = drag_label_placements_ = 0;
             drag_label_placement_us_ = drag_label_draw_us_ = 0;
+            drag_frames_ = 0;
+            drag_frame_total_us_ = drag_frame_max_us_ = 0;
         }
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool release_drag_labels = pointer_up && country_labels_during_drag(model_) &&
@@ -1189,6 +1244,12 @@ class Application {
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
     ReleasedDragNames released_names_;
+    // Cadence experiment (#346): the camera the placed labels sit under, whether they were chosen
+    // during a held drag, drag frames since that choice, and whether the last call reattached.
+    Camera label_camera_{};
+    bool placement_in_drag_ = false;
+    bool reattached_ = false;
+    std::size_t drag_frames_since_selection_ = 0;
     std::size_t last_label_count_ = 0;
     std::size_t last_city_count_ = 0;
     // The labels placed for the current view (#256): counts into placed_labels_ and their key.
@@ -1222,6 +1283,7 @@ class Application {
     std::uint64_t max_turn_ms_ = 0, max_step_ms_ = 0;
     std::size_t drag_label_frames_ = 0, drag_label_placements_ = 0;
     std::uint64_t drag_label_placement_us_ = 0, drag_label_draw_us_ = 0;
+    std::uint64_t drag_frames_ = 0, drag_frame_total_us_ = 0, drag_frame_max_us_ = 0;
     bool redraw_ = true;
     CursorIntent cursor_ = CursorIntent::Arrow;
     CursorTarget hover_;
