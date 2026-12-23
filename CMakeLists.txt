@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Jack Willis
 cmake_minimum_required(VERSION 3.20)
-project(poodle-earth VERSION 0.1.4 LANGUAGES CXX)
+project(poodle-earth VERSION 0.1.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -154,12 +154,6 @@ endif()
 
 find_package(X11)
 if(X11_FOUND AND TARGET globe_embedded_atlas)
-  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/embed_atlas.py
-      ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp FineElevation
-    DEPENDS data/elevation-0.5deg.gelv tools/embed_atlas.py)
-  add_library(globe_embedded_fineelevation ${CMAKE_BINARY_DIR}/embedded_fineelevation.cpp)
-  target_link_libraries(globe_embedded_fineelevation PUBLIC globe_core)
   add_executable(poodle-earth-x11 src/platform/x11/main.cpp src/platform/x11/info_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
   add_custom_target(x11_build_revision
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
@@ -169,7 +163,7 @@ if(X11_FOUND AND TARGET globe_embedded_atlas)
     VERBATIM)
   add_dependencies(poodle-earth-x11 x11_build_revision)
   target_include_directories(poodle-earth-x11 PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-  target_link_libraries(poodle-earth-x11 PRIVATE globe_embedded_fineelevation globe_embedded_places globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+  target_link_libraries(poodle-earth-x11 PRIVATE globe_embedded_places globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
                                           globe_clock_posix ${X11_LIBRARIES})
   target_compile_options(poodle-earth-x11 PRIVATE -Wall -Wextra -Wpedantic)
   # The Unix command is poodle-earth; the target keeps the -x11 suffix to name the frontend.
@@ -229,7 +223,7 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout font_roles hover_name steady_alloc)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -258,7 +252,7 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit wall_clock)
+  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -270,14 +264,18 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME progressive COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_progressive.py
       $<TARGET_FILE:globe-bench> ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
   endif()
+  # tests/run_checked.py requires exit status 0 before checking output; ctest's
+  # PASS_REGULAR_EXPRESSION would ignore the status (#277).
+  set(RUN_CHECKED ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_checked.py)
+  if(Python3_FOUND)
+    add_test(NAME run_checked COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_run_checked.py)
+  endif()
   if(TARGET poodle-earth-x11)
     add_test(NAME x11_version COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+             ${RUN_CHECKED} --regex "poodle-earth ${PROJECT_VERSION} [(]build " --
              $<TARGET_FILE:poodle-earth-x11> --version)
-    set_tests_properties(x11_version PROPERTIES PASS_REGULAR_EXPRESSION
-                         "^poodle-earth ${PROJECT_VERSION} [(]build ")
     add_test(NAME x11_help COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
-             $<TARGET_FILE:poodle-earth-x11> --help)
-    set_tests_properties(x11_help PROPERTIES PASS_REGULAR_EXPRESSION "^Usage: poodle-earth")
+             ${RUN_CHECKED} --regex "Usage: poodle-earth" -- $<TARGET_FILE:poodle-earth-x11> --help)
     # tests/xvfb_run.py gives every graphical test its own server, so they can run in parallel.
     find_program(XVFB Xvfb)
     find_program(XAUTH xauth)
@@ -300,12 +298,11 @@ if(GLOBE_BUILD_TESTS)
       # resize, so the buffer-recreation path runs too.
       foreach(depth 24 16)
         add_test(NAME x11_smoke_${depth}
-                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:poodle-earth-x11>
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
+                         ${RUN_CHECKED} --json-int frames 100 199 -- $<TARGET_FILE:poodle-earth-x11>
                          --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                          --exit-when-done --stats)
-        set_tests_properties(x11_smoke_${depth} PROPERTIES PASS_REGULAR_EXPRESSION
-                             "\"frames\": 1[0-9][0-9]"
-                             TIMEOUT 120)
+        set_tests_properties(x11_smoke_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       foreach(depth 24 16)
         add_test(NAME x11_pixels_${depth}
@@ -321,7 +318,7 @@ if(GLOBE_BUILD_TESTS)
       # It compiles main.cpp, which includes the generated build_revision.hpp (#289).
       add_dependencies(test_x11_approved_repaint x11_build_revision)
       target_include_directories(test_x11_approved_repaint PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-      target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_fineelevation globe_embedded_places
+      target_link_libraries(test_x11_approved_repaint PRIVATE globe_embedded_places
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
       target_compile_options(test_x11_approved_repaint PRIVATE -Wall -Wextra -Wpedantic)
@@ -329,6 +326,9 @@ if(GLOBE_BUILD_TESTS)
         add_test(NAME x11_approved_repaint_${depth}
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint>)
         set_tests_properties(x11_approved_repaint_${depth} PROPERTIES TIMEOUT 120)
+        add_test(NAME x11_held_toggles_${depth}
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint> held-toggles)
+        set_tests_properties(x11_held_toggles_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       # Failure injection is confined to this test executable, using linker wrapping.
       include(CheckLinkerFlag)
@@ -339,7 +339,7 @@ if(GLOBE_BUILD_TESTS)
           src/platform/x11/role_fonts.cpp)
         add_dependencies(test_x11_resize x11_build_revision)
         target_include_directories(test_x11_resize PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-        target_link_libraries(test_x11_resize PRIVATE globe_embedded_fineelevation globe_embedded_places
+        target_link_libraries(test_x11_resize PRIVATE globe_embedded_places
           globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
           globe_clock_posix ${X11_LIBRARIES})
         target_link_options(test_x11_resize PRIVATE "LINKER:--wrap=XCreateImage,--wrap=malloc")
@@ -387,7 +387,7 @@ if(GLOBE_BUILD_TESTS)
         src/platform/x11/role_fonts.cpp)
       add_dependencies(test_x11_hover_state x11_build_revision)
       target_include_directories(test_x11_hover_state PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
-      target_link_libraries(test_x11_hover_state PRIVATE globe_embedded_fineelevation globe_embedded_places
+      target_link_libraries(test_x11_hover_state PRIVATE globe_embedded_places
         globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
         globe_clock_posix ${X11_LIBRARIES})
       target_compile_options(test_x11_hover_state PRIVATE -Wall -Wextra -Wpedantic)
@@ -407,7 +407,8 @@ if(GLOBE_BUILD_TESTS)
         ${CMAKE_SOURCE_DIR}/tests/data)
       set_tests_properties(x11_zoom PROPERTIES TIMEOUT 120)
       add_test(NAME x11_progressive COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
-        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>)
+        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>
+        ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
       set_tests_properties(x11_progressive PROPERTIES TIMEOUT 120)
       # Nothing may be drawn while the window sits idle.
       add_test(NAME x11_idle

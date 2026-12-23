@@ -76,7 +76,7 @@ struct Model {
     Layers layers;
     DragMode drag_mode;
     QualityStage stage;
-    std::uint64_t generation; // invalidates in-flight screen-space work on accepted input/resize
+    std::uint64_t generation;     // invalidates obsolete in-flight screen-space work
     std::uint64_t stage_since_ms; // settle clock; separate from last user input for resize
     bool stage_needs_time;        // initial state or resize awaits its first timestamped message
     bool dragging;

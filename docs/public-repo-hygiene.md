@@ -13,3 +13,17 @@ Avoid rewriting historical shared commits merely to hide non-sensitive paths. Up
 ## Check before a release
 
 `python3 tools/check_public_hygiene.py --links` scans tracked files for private addresses, home paths, FTP URLs, personal email addresses, private-key headers and agent session files, and checks relative Markdown links. After building a source archive, run `python3 tools/check_public_hygiene.py --archive PATH.tar.gz` on the archive itself. It is a pattern scan, not a secret scanner, and does not look at Git history. It is run by hand and is not part of CI.
+
+## Check before posting
+
+Issues, PRs and comments are public too, and GitHub keeps every earlier version in the edit history, so a later edit does not remove a leak. Check a draft before posting it:
+
+```sh
+python3 tools/check_public_hygiene.py --stdin < draft.md
+```
+
+Command output is the usual source of leaks: `uname -a`, shell prompts, file owners, transfer URLs and mount or scratch paths name machines and people. Summarise it, or use placeholders such as `<G4>` and `<local scratch>`.
+
+Generic patterns cannot recognise a private host name on its own. List such names, one per line, in `.git/info/private-names`. Git never tracks that file, every worktree of the clone shares it, and every mode of the checker reports the names as whole words, ignoring case. `--names FILE` reads another list instead.
+
+If something private has already been posted, edit it out with a dated note that the evidence is unchanged, and ask the owner to delete the earlier revisions from the comment's edit history.

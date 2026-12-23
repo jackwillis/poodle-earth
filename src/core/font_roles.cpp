@@ -69,4 +69,16 @@ std::optional<std::size_t> first_available(std::span<const std::string_view> fam
     return std::nullopt;
 }
 
+std::optional<std::string_view> classic_role_family(FontRole role, FamilyProbe probe,
+                                                    void* context) {
+    const RoleSpec& spec = role_spec(role);
+    if (spec.classic_system_font || spec.classic_points == 0)
+        return std::nullopt;
+    const auto families = classic_families(spec.family);
+    const auto found = first_available(families, probe, context, spec.bold, spec.classic_points);
+    if (!found)
+        return std::nullopt;
+    return families[*found];
+}
+
 } // namespace globe

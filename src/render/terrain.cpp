@@ -142,6 +142,12 @@ std::optional<TerrainScene> TerrainScene::create(const Elevation& grid,
             scene.class_cells_[static_cast<std::size_t>(y) * grid.width() + x] =
                 static_cast<std::uint8_t>(classes ? classes->at(lat, lon) : LandClass::Unknown);
         }
+    // The latitude only grows with the row, so the rows below -60 degrees are a prefix.
+    while (scene.polar_rows_ < grid.height() &&
+           grid.south_deg() + (grid.north_deg() - grid.south_deg()) *
+                                  (static_cast<double>(scene.polar_rows_) + 0.5) / grid.height() <
+               -60)
+        ++scene.polar_rows_;
     const bool wrap = grid.west_deg() == -180 && grid.east_deg() == 180;
     for (std::uint32_t y = 0; y <= grid.height(); ++y)
         for (std::uint32_t x = 0; x <= grid.width(); ++x) {
@@ -287,10 +293,9 @@ void TerrainScene::draw_cell(Framebuffer& fb, std::size_t index, int band, int b
                           projected_[first + grid_.width() + 1]};
     const auto index_value = grid_.cells()[index];
     const auto meters = grid_.value(index_value);
-    const double latitude = grid_.south_deg() + (grid_.north_deg() - grid_.south_deg()) *
-                                                    (static_cast<double>(y) + 0.5) / grid_.height();
-    if (smooth && !(meters >= 0 && latitude < -60) && input[0].z >= 0 && input[1].z >= 0 &&
-        input[2].z >= 0 && input[3].z >= 0) {
+    const bool ice = meters >= 0 && y < polar_rows_;
+    if (smooth && !ice && input[0].z >= 0 && input[1].z >= 0 && input[2].z >= 0 &&
+        input[3].z >= 0) {
         const unsigned low = meters >= 0 ? first_land_ : 0;
         const unsigned high = meters >= 0 ? 255 : first_land_ - 1;
         const auto value = [&](std::size_t i) {
@@ -318,8 +323,7 @@ void TerrainScene::draw_cell(Framebuffer& fb, std::size_t index, int band, int b
         previous = current;
     }
     const auto color =
-        meters >= 0 && latitude < -60
-            ? rgb565(255, 255, 255)
+        ice ? rgb565(255, 255, 255)
             : this->color(index_value, style, static_cast<LandClass>(class_cells_[index]));
     fill_polygon(fb, clipped, count, color);
 }

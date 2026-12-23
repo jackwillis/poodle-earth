@@ -241,7 +241,7 @@ void test_refine_runner() {
             update(m, RefinementFinished{m.generation, m.refine_level});
     };
     // A first refinement from nothing: no preview yet, and the job hands over its snapshot.
-    update(m, Wheel{100, 0});
+    update(m, Tick{100}); // start the settle clock after registering elevation
     CHECK(!runner.render_moving(*fb, m, &*terrain));
     auto fx = settle(100);
     CHECK(fx.refine.has_value());

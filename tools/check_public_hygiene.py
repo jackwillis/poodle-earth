@@ -10,6 +10,11 @@ a release. Reads files only; never writes, never uses the network.
     tools/check_public_hygiene.py                 # tracked files in the working tree
     tools/check_public_hygiene.py --links         # also check relative links in tracked *.md
     tools/check_public_hygiene.py --archive X.tar.gz   # scan a built source archive instead
+    tools/check_public_hygiene.py --stdin < draft.md   # check text before posting it to GitHub
+
+Private names that no generic pattern can recognise, such as a machine's host name, can be
+listed one per line in the untracked file `.git/info/private-names` (lines starting with # are
+comments). Every mode also reports those names as whole words, ignoring case.
 
 Exit status is 0 when nothing is found and 1 otherwise.
 """
@@ -46,10 +51,40 @@ SESSION_FILE_ALLOWED = {
 }
 
 
-def scan_text(name, text):
+def read_private_names(path):
+    """Return the names listed in a private-names file, or none if it does not exist."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return ()
+    names = (line.strip() for line in lines)
+    return tuple(name for name in names if name and not name.startswith("#"))
+
+
+def private_names_path(root):
+    """Return where `.git/info/private-names` lives for this checkout (shared by worktrees)."""
+    out = subprocess.run(["git", "-C", str(root), "rev-parse", "--git-path", "info/private-names"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    return Path(root) / out.stdout.strip()
+
+
+def name_pattern(names):
+    if not names:
+        return None
+    alternatives = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    return re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w-])", re.IGNORECASE)
+
+
+def scan_text(name, text, names=()):
     """Return (line number, rule, excerpt) findings for one file's text."""
     found = []
+    private = name_pattern(names)
     for number, line in enumerate(text.splitlines(), 1):
+        if private:
+            for match in private.finditer(line):
+                found.append((number, "private-name", match.group(0)))
         for match in PRIVATE_IPV4.finditer(line):
             found.append((number, "private-ip", match.group(0)))
         for match in HOME_PATH.finditer(line):
@@ -92,7 +127,7 @@ def skipped(name):
     return name in SKIPPED_FILES or name.startswith(SKIPPED_PREFIXES)
 
 
-def scan_tree(root):
+def scan_tree(root, names=()):
     findings = []
     for name in tracked_files(root):
         if skipped(name):
@@ -103,11 +138,11 @@ def scan_tree(root):
             continue
         text = decode(path.read_bytes())
         if text is not None:
-            findings += [(name, n, rule, ex) for n, rule, ex in scan_text(name, text)]
+            findings += [(name, n, rule, ex) for n, rule, ex in scan_text(name, text, names)]
     return findings
 
 
-def scan_archive(archive):
+def scan_archive(archive, names=()):
     findings = []
     with tarfile.open(archive) as tar:
         for member in tar:
@@ -119,7 +154,7 @@ def scan_archive(archive):
             findings += [(name, 0, rule, why) for rule, why in check_name(name)]
             text = decode(tar.extractfile(member).read())
             if text is not None:
-                findings += [(name, n, rule, ex) for n, rule, ex in scan_text(name, text)]
+                findings += [(name, n, rule, ex) for n, rule, ex in scan_text(name, text, names)]
     return findings
 
 
@@ -150,10 +185,20 @@ def main(argv=None):
     parser.add_argument("--root", default=".", help="repository root (default: current directory)")
     parser.add_argument("--links", action="store_true", help="also check relative Markdown links")
     parser.add_argument("--archive", help="scan this .tar.gz source archive instead of the tree")
+    parser.add_argument("--stdin", action="store_true",
+                        help="scan text read from standard input, such as a draft GitHub comment")
+    parser.add_argument("--names", help="private-names file (default: .git/info/private-names)")
     args = parser.parse_args(argv)
 
-    findings = scan_archive(args.archive) if args.archive else scan_tree(args.root)
-    if args.links and not args.archive:
+    names_file = args.names or private_names_path(args.root)
+    names = read_private_names(names_file) if names_file else ()
+    if args.stdin:
+        findings = [("<stdin>", n, rule, ex) for n, rule, ex in scan_text("<stdin>", sys.stdin.read(), names)]
+    elif args.archive:
+        findings = scan_archive(args.archive, names)
+    else:
+        findings = scan_tree(args.root, names)
+    if args.links and not args.archive and not args.stdin:
         findings += scan_links(args.root)
     for name, line, rule, detail in findings:
         where = f"{name}:{line}" if line else name
