@@ -110,8 +110,12 @@ judge layout, not Helvetica or Palatino; on a real Mac the text is Apple's own r
 ## Font roles v1 (proposal, #61)
 
 **Status:** proposal from the owner's decisions of 2026-11-28 and the
-[inventory](font-inventory-2026-11-28.md); architecture in [ADR 0007](../adr/0007-font-roles.md). Nothing
-here is implemented. Owner decisions this session: first pass has eight roles; the role table lives in the
+[inventory](font-inventory-2026-11-28.md); architecture in [ADR 0007](../adr/0007-font-roles.md).
+Implementation status, 2026-12-14: the role table (`include/globe/font_roles.hpp`,
+`src/core/font_roles.cpp`) is implemented, and X11 resolves it for map labels (#293) and for the
+toolbar, information card and palettes (#300). Classic does not use it yet; the card heading is
+proposed as its first call site in #370. The remaining open items are listed in #367.
+Owner decisions this session: first pass has eight roles; the role table lives in the
 portable core and each adapter resolves it; the info-card heading is the first migrated call site; data
 names stay ASCII for now (UTF-8 may follow as an optional column); the owner wants tabular figures and
 proper punctuation. Everything else below is for the owner to accept or change.

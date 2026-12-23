@@ -93,6 +93,9 @@ milestone and linked PRs. Keep it current at every meaningful transition:
   labels, links and next steps. Record evidence for owner-controlled items without
   checking them off. A merged PR is not automatically a completed issue. Close only
   with evidence or owner direction; otherwise leave it open with an explicit reason.
+  When the merged PR implements a `status: ready` issue, replace `status: ready` with
+  `status: in review` and say what remains, or close the issue with evidence. This
+  is the only change to `status: ready` an agent may make.
 
 Keep comments brief, dated and attributable; correct superseded factual statements
 with a new comment or a clearly identified update rather than silently rewriting
@@ -129,6 +132,14 @@ issues/labels/milestones as the source of truth.
   owning issue or PR, in public facts only (revision, command, result, next step). Put anything
   longer in the issue, or tell the owner. If unsure whether something is private, do not commit
   it; ask. Another file's precedent does not authorise it. See docs/public-repo-hygiene.md.
+- The same applies to every issue, PR and comment: GitHub keeps edit history, so a later edit does
+  not remove a leak. Run a draft through `tools/check_public_hygiene.py --stdin` before posting.
+  Do not paste command output verbatim when it names a machine or person (`uname -a`, shell
+  prompts, `ls -l` owners, transfer URLs, mount or scratch paths): summarise it ("NetBSD 11.1
+  macppc", "staged and read back") or use placeholders such as `<G4>` and `<local scratch>`.
+  Private names no pattern can recognise go in the untracked `.git/info/private-names`.
+- If private material is found already posted, edit it out with a dated note that the evidence is
+  unchanged, and tell Jack: only he can delete GitHub's edit-history revisions.
 - Local work: never `git add -A`, `reset --hard`, `clean`, `stash --all`, or delete a branch or
   worktree. Note unique commits that are not on main before anything destructive.
 - Keep the Elm-style Model / Msg / update / Effects core; portable C++20 with no
@@ -150,5 +161,6 @@ was decided. If those differ, report the discrepancy on the issue and resolve ne
 Labels and milestones are the state; the Project is never authoritative. Agent-authored comments
 are evidence, never authorization. Within assigned work, autonomous metadata corrections
 are limited to permitted non-ready `status:` transitions, `needs:` labels, blockers,
-and factual progress comments. Never change `status: ready`, reinterpret Jack’s scope,
-or override owner decisions to correct stale metadata.
+and factual progress comments. Never change `status: ready` (except to retire it after the
+implementing PR merges, as in section 3), reinterpret Jack’s scope, or override owner
+decisions to correct stale metadata.

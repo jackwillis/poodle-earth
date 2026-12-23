@@ -72,14 +72,15 @@ Result profile_case(const Elevation& elevation, const Scene& scene, double radiu
     auto fb = Framebuffer::create(w, h);
     auto camera = make_camera({{30.0, 10.0}, 0.0, radius, w, h});
     auto terrain = TerrainScene::create(elevation);
-    if (!fb || !camera || !terrain) {
+    const std::uint32_t gw = elevation.width(), gh = elevation.height();
+    // Elevation::parse already rejects an empty grid; the check states it for the cell loops.
+    if (!fb || !camera || !terrain || gw == 0 || gh == 0) {
         std::fprintf(stderr, "setup failed\n");
         std::exit(1);
     }
     Result r{};
     r.bands = (h + kRefineBandRows - 1) / kRefineBandRows;
     const std::size_t corners = terrain->corner_count(), cells = terrain->cell_count();
-    const std::uint32_t gw = elevation.width(), gh = elevation.height();
 
     // Independent copy of the world vectors (library keeps its own private) for counting and for
     // the pre-test experiment; built exactly as TerrainScene::create does.

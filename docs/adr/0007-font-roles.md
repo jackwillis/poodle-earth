@@ -1,7 +1,8 @@
 # ADR 0007 — Font roles and lookup
 
 **Status:** Draft proposal, 2026-11-28 (#61). Not accepted; the owner decides. The number is provisional:
-0006 is claimed by three open branches. No runtime behavior is implemented by this ADR.
+0006 is claimed by three open branches. The role table it proposes is implemented in the portable core and used
+by X11 (#293, #300); Classic does not use it yet (#367). Acceptance of this ADR is still the owner's decision.
 
 ## Context
 

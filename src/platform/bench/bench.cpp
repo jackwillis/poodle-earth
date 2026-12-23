@@ -270,7 +270,6 @@ int main(int argc, char** argv) {
                 if (rep == 0 && render_ms.size() == 1) {
                     first_frame_ms = ms(t1 - t_start);
                 }
-                need_frame = false;
             }
             if (next >= messages.size()) {
                 break;

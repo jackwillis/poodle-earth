@@ -60,4 +60,11 @@ using FamilyProbe = bool (*)(void* context, std::string_view family, bool bold, 
 std::optional<std::size_t> first_available(std::span<const std::string_view> families,
                                            FamilyProbe probe, void* context, bool bold, int size);
 
+// The Classic family to draw a role in: the first name in the role's Classic list that the probe
+// accepts, asked with the role's face and point size. Nothing when the role uses the system font
+// (no probe is made) or when no listed family is installed; the adapter then keeps the system
+// font.
+std::optional<std::string_view> classic_role_family(FontRole role, FamilyProbe probe,
+                                                    void* context);
+
 } // namespace globe
