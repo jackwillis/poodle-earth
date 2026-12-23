@@ -12,6 +12,7 @@ on:
       - 'include/**'
       - 'data/**'
       - 'tests/data/trace1.txt'
+      - 'tests/xvfb_run.py'
       - 'LICENSE'
       - 'README.md'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
           GLOBE_RELEASE_STRICT: '1'
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          command -v xvfb-run
+          command -v Xvfb xauth
           tools/package-unix-archive.sh build-unix-archive
           cd build-unix-archive
           sha256sum -c SHA256SUMS

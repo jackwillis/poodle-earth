@@ -14,6 +14,7 @@
 #include "globe/embedded_elevation.hpp"
 #include "globe/embedded_landclasses.hpp"
 #include "globe/embedded_places.hpp"
+#include "globe/label_cache.hpp"
 #include "globe/looks.hpp"
 #include "globe/menus.hpp"
 #include "globe/overlays.hpp"
@@ -23,6 +24,7 @@
 #include "globe/terrain.hpp"
 #include "globe/zoom.hpp"
 #include "menu_bar.hpp"
+#include "pascal_title.hpp"
 #include "pixel_format.hpp"
 #include "prefs_window.hpp"
 #include "scale_label.hpp"
@@ -245,6 +247,7 @@ class Application {
                 const auto slice_end = turn_start + kWorkSliceMs;
                 auto step_start = now_ms();
                 unsigned steps = 0;
+                bool finished = false;
                 do {
                     const auto band = runner_.step(*fb_, model_, kWorkUnitsPerStep);
                     auto step_end = now_ms();
@@ -253,8 +256,12 @@ class Application {
                         present(band.first_row, band.end_row);
                         step_end = now_ms();
                     }
-                    if (!runner_.active() && model_.refine_active) {
-                        apply(RefinementFinished{model_.generation, model_.refine_level});
+                    // Only a finished job reports, with its own identity; an aborted one
+                    // leaves its frame unfinished and unreported (#268).
+                    if (const auto outcome = runner_.take_outcome()) {
+                        finished = outcome->finished();
+                        if (finished)
+                            apply(RefinementFinished{outcome->generation, outcome->level});
                         break;
                     }
                     step_start = step_end;
@@ -263,14 +270,14 @@ class Application {
                         break; // dispatch queued input before spending another geometry budget
                 } while (runner_.active() && step_start < slice_end);
                 // The final snapshot includes the full settled overlays.
-                if (!runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
+                if (finished && !runner_.active() && (dirty_ || shown_quick_ || bar_shown_) &&
                     !presentation_held(model_))
                     presentation_.request(model_.generation);
             }
             if (foreground_)
                 max_turn_ms_ = std::max(max_turn_ms_, now_ms() - turn_start);
             if (foreground_ && model_.stage == QualityStage::Refine && runner_.job() != nullptr &&
-                !runner_.active() && !titled_ && !presentation_.pending(model_.generation) &&
+                !runner_.unfinished() && !titled_ && !presentation_.pending(model_.generation) &&
                 !dirty_)
                 show_timing();
             Point pointer;
@@ -447,7 +454,7 @@ class Application {
                 apply(PointerMove{time, position.x, position.y});
             // Only the cheap hover test runs, and only when the pointer, view or selection moved:
             // the country pick that follows a click is the expensive one.
-            const bool selected = overlays_.focused().has_value();
+            const bool selected = focused_country(model_.selection).has_value();
             if (!hover_valid_ || position.x != hover_at_.x || position.y != hover_at_.y ||
                 selected != hover_.selection || generation_seen_ != model_.generation) {
                 hover_ = {selected, overlays_.clickable_at(model_.camera, position)};
@@ -533,17 +540,19 @@ class Application {
             return false;
         const PixelFormat format{16, 0x7c00, 0x03e0, 0x001f, true};
         const auto stride = static_cast<std::uint16_t>((**pix).rowBytes) & 0x3fffU;
-        const bool settled = frame_settled(model_, runner_.active());
+        const bool settled = frame_settled(model_, runner_.unfinished());
         scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
         shown_.set_scale_label(scale_label_.bitmap());
         shown_.set_scale_units(model_.prefs.units);
         const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
-                                         bar_progress(model_, runner_.job()));
+                                         bar_progress(model_, runner_.job()), model_.selection);
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         const bool ok = convert_pixels(
             shown, format, reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)), stride);
         shown_.end();
+        if (ok) // the names go into the snapshot, so its row slices carry them
+            draw_names_into_world(0, fb_->height());
         UnlockPixels(pix); // no locked handles survive a yield
         copy_ms_ += now_ms() - start;
         return ok;
@@ -556,44 +565,36 @@ class Application {
             settled_ms_ = now_ms() - refine_t0_;
         titled_ = true;
 #ifdef GLOBE_TIMING_TITLE
-        unsigned char title[128];
-        unsigned n = 0;
-        const auto put = [&](const char* text) {
-            while (*text && n < 127)
-                title[++n] = static_cast<unsigned char>(*text++);
-        };
-        const auto number = [&](std::uint64_t v) {
-            char digits[12];
-            int d = 0;
-            do {
-                digits[d++] = static_cast<char>('0' + v % 10);
-                v /= 10;
-            } while (v && d < 11);
-            while (d)
-                title[++n] = static_cast<unsigned char>(digits[--d]);
-        };
-        put("Poodle Earth ");
-        number(present_bands_);
-        put(" bands, ");
-        number(settled_ms_);
-        put(" ms, copy ");
-        number(copy_ms_);
-        put(" ms, turn ");
-        number(max_turn_ms_);
-        put(" ms, step ");
-        number(max_step_ms_);
-        put(" ms, names ");
-        number(last_label_count_);
-        put(", cities ");
-        number(last_city_count_);
+        // Bounded at 255 characters (pascal_title.hpp): a long title is cut, never overrun.
+        PascalTitle title;
+        title.put("Poodle Earth ");
+        title.number(present_bands_);
+        title.put(" bands, ");
+        title.number(settled_ms_);
+        title.put(" ms, copy ");
+        title.number(copy_ms_);
+        title.put(" ms, turn ");
+        title.number(max_turn_ms_);
+        title.put(" ms, step ");
+        title.number(max_step_ms_);
+        title.put(" ms, names ");
+        title.number(last_label_count_);
+        title.put(", cities ");
+        title.number(last_city_count_);
+        title.put(", placed ");
+        title.number(label_placements_);
+        title.put("/");
+        title.number(max_place_us_);
+        title.put("us, draw ");
+        title.number(names_us_);
+        title.put("us");
         if (unknown_count_ != 0) {
-            put(", ev ");
-            number(last_unknown_);
-            put("x");
-            number(unknown_count_);
+            title.put(", ev ");
+            title.number(last_unknown_);
+            title.put("x");
+            title.number(unknown_count_);
         }
-        title[0] = static_cast<unsigned char>(n);
-        SetWTitle(window_, title);
+        SetWTitle(window_, title.str255());
 #endif
     }
     // Resolve on use so menu availability and drawing share the installed-font policy.
@@ -608,32 +609,16 @@ class Application {
         return !country_labels_.empty() && country_name_font() != 0;
     }
     bool city_names_available() const { return !place_labels_.empty() && country_name_font() != 0; }
-    // Country names, then city names beside their dots in the same font, on a settled frame. Cities
-    // never cover a country label; both obey the placer's caps.
-    void draw_country_names() {
-        last_label_count_ = 0;
-        last_city_count_ = 0;
-        const bool countries = country_names_ && !country_labels_.empty();
-        const bool cities = city_names_ && places_ && !place_labels_.empty();
-        if ((!countries && !cities) || presentation_held(model_) ||
-            !frame_settled(model_, runner_.active()))
-            return;
-        const short family = country_name_font();
-        if (!family)
-            return;
-        const auto old_font = window_->txFont;
-        const auto old_size = window_->txSize;
-        const auto old_face = window_->txFace;
-        const auto old_mode = window_->txMode;
-        RGBColor old_color;
-        GetForeColor(&old_color);
-        TextFont(family);
-        TextSize(10);
-        TextMode(srcOr);
-        // Countries in bold, cities in the plain face; each pass measures with its own face.
-        TextFace(bold);
+    // Places the labels for the current view into placed_labels_ unless the cached placement has
+    // this key; returns true when it placed. The port's font must be `family`, srcOr; this sets
+    // the face and size for each pass. The font family number stands for the font roles.
+    bool place_map_labels(short family, bool countries, bool cities) {
+        const auto key =
+            label_placement_key(model_, countries, cities, static_cast<std::uint16_t>(family));
+        if (placement_.valid_for(key))
+            return false;
+        placement_.clear();
         FontInfo info;
-        GetFontInfo(&info);
         const auto measure = [](void* context, std::string_view text,
                                 LabelRole) -> std::optional<LabelMetrics> {
             const auto& metrics = *static_cast<const FontInfo*>(context);
@@ -642,10 +627,80 @@ class Application {
                 TextWidth(const_cast<char*>(text.data()), 0, static_cast<short>(text.size())) + 1,
                 metrics.ascent + 1, metrics.descent + 1};
         };
+        // One heap array holds every label placed for this view (countries, large cities, the
+        // rest), so later passes keep clear of earlier ones and the stack stays small.
+        const std::span<PlacedLabel> taken(placed_labels_);
+        std::size_t taken_count = 0;
+        if (countries) {
+            // Country names, bold 10, duck the city dots.
+            TextFace(bold);
+            TextSize(10);
+            GetFontInfo(&info);
+            if (place_scene_)
+                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+            taken_count = place_labels(model_.camera, country_labels_, measure, &info,
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+            placement_.countries = taken_count;
+        }
+        if (cities) {
+            // Large cities at 10 points, then the rest at 9; each pass keeps clear of the labels
+            // already placed.
+            TextFace(normal);
+            for (const bool large : {true, false}) {
+                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
+                                    large ? 0 : kLastLargeCityTier + 1,
+                                    large ? kLastLargeCityTier : kLastPlaceTier);
+                TextSize(large ? 10 : 9);
+                GetFontInfo(&info);
+                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
+                const auto city_count = place_labels(model_.camera, city_candidates_, measure,
+                                                     &info, out, taken.first(taken_count));
+                // city_candidates_ is refilled by the next pass: index the full list instead.
+                rebase_placed_labels(city_candidates_, out.first(city_count));
+                (large ? placement_.large_cities : placement_.small_cities) = city_count;
+                taken_count += city_count;
+            }
+        }
+        placement_.key = key;
+        last_label_count_ = placement_.countries;
+        last_city_count_ = placement_.large_cities + placement_.small_cities;
+        ++label_placements_;
+        return true;
+    }
+    // Country names, then city names beside their dots in the same font, from the first Refine
+    // frame after release. Cities never cover a country label; both obey the placer's caps.
+    // Drawn into the GWorld, clipped to rows [first, end) that were just converted into it, so
+    // every CopyBits slice and update event carries them and no copy erases them from the window
+    // (#256: drawing on the window flickered during refinement on the G4). Places once per view.
+    // The GWorld's pixels must be locked.
+    void draw_names_into_world(int first, int end) {
+        const bool countries = country_names_ && !country_labels_.empty();
+        const bool cities = city_names_ && places_ && !place_labels_.empty();
+        if ((!countries && !cities) || !labels_ready(model_) || first >= end)
+            return;
+        const short family = country_name_font();
+        if (!family)
+            return;
+        const auto t0 = monotonic_ns();
+        CGrafPtr old_port = nullptr;
+        GDHandle old_device = nullptr;
+        GetGWorld(&old_port, &old_device);
+        SetGWorld(world_, nullptr);
+        Rect rows{static_cast<short>(first), 0, static_cast<short>(end),
+                  static_cast<short>(fb_->width())};
+        ClipRect(&rows);
+        TextFont(family);
+        TextMode(srcOr);
+        const auto place_t0 = monotonic_ns();
+        if (place_map_labels(family, countries, cities))
+            max_place_us_ =
+                std::max<std::uint64_t>(max_place_us_, (monotonic_ns() - place_t0) / 1000);
         RGBColor white{0xffff, 0xffff, 0xffff}, black{0, 0, 0};
         const auto draw = [&](std::span<const PlacedLabel> labels,
                               std::span<const LabelCandidate> source) {
             for (const auto& label : labels) {
+                if (!label_meets_rows(label.box, first, end))
+                    continue;
                 std::array<LabelRun, kMaxLabelLines> runs;
                 const auto n = label_runs(label, source[label.candidate].text, runs);
                 for (std::size_t i = 0; i < n; ++i) {
@@ -660,43 +715,21 @@ class Application {
                 }
             }
         };
-        // One heap array holds every label placed this frame (countries, large cities, the rest),
-        // so later passes keep clear of earlier ones and the stack stays small.
-        const std::span<PlacedLabel> taken(placed_labels_);
-        std::size_t taken_count = 0;
-        if (countries) {
-            // Country names duck the city dots.
-            if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
-            const auto out = taken.subspan(0, kMaxPlacedLabels);
-            taken_count =
-                place_labels(model_.camera, country_labels_, measure, &info, out, dot_boxes_);
-            last_label_count_ = taken_count;
-            draw(out.first(taken_count), country_labels_);
-        }
-        if (cities) {
-            // Large cities at 10 points, then the rest at 9; each pass keeps clear of the labels
-            // already drawn.
-            TextFace(normal);
-            for (const bool large : {true, false}) {
-                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
-                                    large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier);
-                TextSize(large ? 10 : 9);
-                GetFontInfo(&info);
-                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
-                const auto city_count = place_labels(model_.camera, city_candidates_, measure,
-                                                     &info, out, taken.first(taken_count));
-                last_city_count_ += city_count;
-                draw(out.first(city_count), city_candidates_);
-                taken_count += city_count;
-            }
-        }
-        RGBForeColor(&old_color);
-        TextMode(old_mode);
-        TextFace(old_face);
-        TextSize(old_size);
-        TextFont(old_font);
+        // Countries in bold 10, large cities in plain 10, the rest in plain 9.
+        const std::span<const PlacedLabel> placed_labels(placed_labels_);
+        const auto large_at = placement_.countries;
+        const auto small_at = large_at + placement_.large_cities;
+        TextFace(bold);
+        TextSize(10);
+        draw(placed_labels.first(placement_.countries), country_labels_);
+        TextFace(normal);
+        draw(placed_labels.subspan(large_at, placement_.large_cities), place_labels_);
+        TextSize(9);
+        draw(placed_labels.subspan(small_at, placement_.small_cities), place_labels_);
+        Rect all{0, 0, static_cast<short>(fb_->height()), static_cast<short>(fb_->width())};
+        ClipRect(&all);
+        SetGWorld(old_port, old_device);
+        names_us_ += (monotonic_ns() - t0) / 1000;
     }
     bool copy(int first, int end, bool convert = true) {
         if (!world_ || !fb_)
@@ -719,18 +752,21 @@ class Application {
         // one the full.
         bool converted = true;
         if (convert) { // else the rows were converted by capture(); only submit them
-            const bool settled = frame_settled(model_, runner_.active());
+            const bool settled = frame_settled(model_, runner_.unfinished());
             scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
             shown_.set_scale_label(scale_label_.bitmap());
             shown_.set_scale_units(model_.prefs.units);
-            const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(),
-                                             settled, bar_progress(model_, runner_.job()));
+            const auto& shown =
+                shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
+                             bar_progress(model_, runner_.job()), model_.selection);
             shown_quick_ = shown_.quick();
             bar_shown_ = shown_.bar();
             converted = convert_pixel_rows(shown, format,
                                            reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)),
                                            stride, first, end);
             shown_.end();
+            if (converted)
+                draw_names_into_world(first, end);
         }
         if (converted) {
             SetPortWindowPort(window_);
@@ -738,8 +774,6 @@ class Application {
                       static_cast<short>(fb_->width())};
             CopyBits(reinterpret_cast<BitMap*>(*pix), &window_->portBits, &rect, &rect, srcCopy,
                      nullptr);
-            if (end == fb_->height())
-                draw_country_names();
             if (convert)
                 dirty_ = false;
         }
@@ -749,7 +783,10 @@ class Application {
     bool apply(const Msg& msg) {
         const auto generation = model_.generation;
         const auto stage = model_.stage;
+        const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
+        if (focused_country(model_.selection) != focus)
+            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -761,6 +798,7 @@ class Application {
             copy_ms_ = 0;
             present_bands_ = 0;
             max_turn_ms_ = max_step_ms_ = 0;
+            max_place_us_ = names_us_ = 0;
             dirty_ = false;
             titled_ = false;
         }
@@ -778,13 +816,15 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const bool changed = overlays_.click(model_.camera, at);
+        const auto result = overlays_.click(model_.camera, at, model_.selection);
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);
             SetPortWindowPort(window_);
         }
-        if (changed)
+        if (result.picked)
+            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+        if (result.measured)
             reshow();
     }
     // Shows the current frame again (an overlay changed); no render, no refine.
@@ -991,6 +1031,12 @@ class Application {
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
     std::size_t last_label_count_ = 0;
     std::size_t last_city_count_ = 0;
+    // The labels placed for the current view (#256): counts into placed_labels_ and their key.
+    LabelPlacement placement_;
+    std::size_t label_placements_ = 0;
+    // Timing title: slowest placement and total name drawing (placement included) since the last
+    // refinement began, in microseconds.
+    std::uint64_t max_place_us_ = 0, names_us_ = 0;
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     Overlays overlays_;

@@ -191,8 +191,9 @@ void test_align_north_and_mode_toggle() {
     CHECK(!north_is_up(m.camera)); // the roll the trackball allows
     const LatLon c = center_of(m.camera);
     const double r = m.camera.radius_px;
+    const auto tilted_generation = m.generation;
     Effects fx = update(m, CommandIssued{6, Command::AlignNorth});
-    CHECK(fx.redraw && north_is_up(m.camera));
+    CHECK(fx.redraw && north_is_up(m.camera) && m.generation == tilted_generation + 1);
     CHECK_NEAR(center_of(m.camera).lat_deg, c.lat_deg, 1e-9);
     CHECK_NEAR(center_of(m.camera).lon_deg, c.lon_deg, 1e-9);
     CHECK_NEAR(m.camera.radius_px, r, 0.0);
@@ -406,8 +407,9 @@ void test_keys() {
     update(m, CommandIssued{7, Command::Left});
     fx = update(m, CommandIssued{8, Command::Reset});
     CHECK(fx.redraw && same_camera(m.camera, fresh().camera));
+    const auto home_generation = m.generation;
     fx = update(m, CommandIssued{9, Command::Reset});
-    CHECK(!fx.redraw); // already home
+    CHECK(!fx.redraw && fx.wake_after_ms == 0 && m.generation == home_generation);
 
     CHECK(m.layers.graticule);
     fx = update(m, CommandIssued{10, Command::ToggleGraticule});
@@ -608,10 +610,9 @@ void test_key_bindings() {
 void test_refine_progress() {
     Model m = fresh();
     CHECK(refine_progress(m, 0.3) == 1.0); // nothing refining
-    update(m, RegisterElevation{0, 360, 180});
-    update(m, RegisterElevation{1, 720, 360});
-    m.camera.radius_px = 400; // finest level wanted: two jobs, coarse then fine
-    update(m, Wheel{100, 0});
+    update(m, RegisterElevation{0, 180, 90});
+    update(m, RegisterElevation{1, 360, 180});
+    update(m, Wheel{100, 12}); // finest level wanted: two jobs, coarse then fine
     update(m, Tick{250});
     update(m, Tick{251});
     CHECK(m.refine_active);
@@ -645,13 +646,11 @@ void test_refine_progress() {
     update(m, RefinementFinished{m.generation, m.refine_level});
     update(m, RefinementFinished{m.generation, m.refine_level});
     CHECK(!m.refine_active);
-    m.camera.radius_px =
-        std::min(m.camera.radius_px * 6, max_radius_px(m.camera.width, m.camera.height));
-    update(m, Wheel{3000, 0});
+    CHECK(update(m, Wheel{3000, 40}).redraw);
+    CHECK(m.camera.radius_px / m.settled_camera.radius_px > kZoomPreviewMax);
     update(m, Tick{3250});
     update(m, Tick{3251});
-    if (m.camera.radius_px / m.settled_camera.radius_px > kZoomPreviewMax)
-        CHECK(m.refine_level != m.refine_target);
+    CHECK(m.refine_active && m.refine_level != m.refine_target);
 }
 
 void test_quality_profile_and_generation() {
@@ -696,8 +695,8 @@ void test_quality_wakes() {
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0 && !fx.redraw);
     fx = update(m, Tick{999999});
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0);
-    // Every accepted input invalidates settled work, even a mode toggle with no redraw.
-    fx = update(m, CommandIssued{2000, Command::ToggleDragMode});
+    // A camera change invalidates the previous stage and starts a new settle interval.
+    fx = update(m, CommandIssued{2000, Command::ZoomOut});
     CHECK(m.stage == QualityStage::Moving && fx.wake_after_ms == kSettleDelayMs);
     fx = update(m, Tick{1999}); // obsolete timer from before the input
     CHECK(m.stage == QualityStage::Moving && fx.wake_after_ms == kSettleDelayMs);
@@ -757,6 +756,75 @@ void test_quality_wakes() {
     CHECK(m.stage == QualityStage::Refine);
     fx = update(m, Repaint{});
     CHECK(m.stage == QualityStage::Refine && fx.wake_after_ms == 0);
+}
+
+void test_render_neutral_input_preserves_refinement() {
+    for (const int direction : {-1, 1}) {
+        Model at_limit = fresh();
+        update(at_limit, Wheel{10, direction * 40});
+        // This north-up camera is beyond the turntable's latitude clamp. Align North should
+        // leave it alone, including its center.
+        const auto clamped = at_limit.camera;
+        at_limit.camera =
+            make_camera({{89.95, 30.0}, 0.0, clamped.radius_px, clamped.width, clamped.height})
+                .value();
+        const auto started = start_refinement(at_limit);
+        CHECK(started.refine.has_value());
+        const RefinementFinished finished{at_limit.generation, at_limit.refine_level};
+        const auto zoom = direction < 0 ? Command::ZoomOut : Command::ZoomIn;
+        for (const bool active : {true, false}) {
+            Model before = at_limit;
+            if (!active)
+                update(before, finished);
+            CHECK(before.refine_active == active && before.has_settled == !active);
+            update(before, PointerDown{100, 80.0, 60.0});
+            update(before, PointerUp{110});
+            CHECK(before.pick_pending);
+            for (const Msg& msg :
+                 {Msg{Wheel{120, direction}}, Msg{Wheel{121, 0}}, Msg{CommandIssued{122, zoom}},
+                  Msg{CommandIssued{123, Command::AlignNorth}},
+                  Msg{CommandIssued{124, Command::ToggleDragMode}},
+                  Msg{CommandIssued{125, Command::Quit}}}) {
+                Model m = before;
+                const auto fx = update(m, msg);
+                CHECK(!fx.redraw && !fx.present_only && !fx.refine && !fx.pick &&
+                      fx.wake_after_ms == 0);
+                CHECK(m.generation == before.generation && m.stage == QualityStage::Refine &&
+                      m.stage_since_ms == before.stage_since_ms && m.pick_pending);
+                CHECK(same_camera(m.camera, before.camera));
+                CHECK(m.refine_active == active && m.refine_level == before.refine_level &&
+                      m.has_settled == before.has_settled &&
+                      same_camera(m.settled_camera, before.settled_camera));
+                const auto* command = std::get_if<CommandIssued>(&msg);
+                CHECK(fx.quit == (command && command->command == Command::Quit));
+                const bool toggled = command && command->command == Command::ToggleDragMode;
+                CHECK(m.drag_mode == (toggled ? DragMode::Trackball : DragMode::Turntable));
+                if (active) {
+                    update(m, finished);
+                    CHECK(m.has_settled && !m.refine_active &&
+                          same_camera(m.settled_camera, m.camera));
+                }
+            }
+        }
+    }
+}
+
+void test_render_changes_cancel_refinement() {
+    for (const Msg& msg :
+         {Msg{Wheel{200, 1}}, Msg{CommandIssued{200, Command::ZoomOut}},
+          Msg{CommandIssued{200, Command::ToggleGraticule}},
+          Msg{CommandIssued{200, Command::ToggleBorders}},
+          Msg{CommandIssued{200, Command::CycleStyle}}, Msg{RegisterElevation{0, 360, 180}}}) {
+        Model m = fresh();
+        const auto started = start_refinement(m);
+        CHECK(started.refine.has_value());
+        const RefinementFinished stale{m.generation, m.refine_level};
+        const auto fx = update(m, msg);
+        CHECK(fx.redraw && !fx.refine && fx.wake_after_ms == kSettleDelayMs);
+        CHECK(m.generation == stale.generation + 1 && m.stage == QualityStage::Moving &&
+              !m.refine_active);
+        CHECK(!update(m, stale).refine && !m.has_settled);
+    }
 }
 
 // A click without dragging changes nothing: same model, no effects, settled stage kept.
@@ -912,6 +980,11 @@ void test_trace_text_round_trip() {
         Resize{640, 480},
         Repaint{},
         Tick{12345},
+        PickResolved{},
+        PickResolved{{Selection::Kind::Country, 0}},
+        PickResolved{{Selection::Kind::Country, 4294967295U}},
+        PickResolved{{Selection::Kind::Place, 7}},
+        PickResolved{{Selection::Kind::Place, 4294967295U}},
     };
     for (const Msg& msg : msgs) {
         char buf[200];
@@ -926,6 +999,10 @@ void test_trace_text_round_trip() {
             const auto* e = back ? std::get_if<PointerDown>(&*back) : nullptr;
             CHECK(e != nullptr && e->x == d->x && e->y == d->y && e->time_ms == d->time_ms);
         }
+        if (const auto* p = std::get_if<PickResolved>(&msg)) { // ids only, exact
+            const auto* q = back ? std::get_if<PickResolved>(&*back) : nullptr;
+            CHECK(q != nullptr && q->selection == p->selection);
+        }
     }
     char tiny[4];
     CHECK(format_message(Repaint{}, tiny, sizeof tiny) ==
@@ -939,7 +1016,144 @@ void test_trace_text_round_trip() {
     }
 }
 
+void test_trace_line_limits() {
+    // A maximum-length line (padded with spaces) parses, and its re-formatted text fits a buffer
+    // of kTraceMaxLine + 1 (output plus NUL).
+    std::string longest = "tick 12345";
+    longest.resize(kTraceMaxLine, ' ');
+    CHECK(longest.size() == kTraceMaxLine);
+    const auto msg = parse_message(longest);
+    CHECK(msg.has_value());
+    char buf[kTraceMaxLine + 1];
+    const std::size_t n = msg ? format_message(*msg, buf, sizeof buf) : 0;
+    CHECK(n == 10 && std::strcmp(buf, "tick 12345") == 0);
+    // The widest formatted line is well under the limit, and capacity is exact: output plus NUL.
+    const Msg wide =
+        PointerMove{9007199254740992ULL, -1.2345678901234567e-300, -1.2345678901234567e-300};
+    const std::size_t wn = format_message(wide, buf, sizeof buf);
+    CHECK(wn > 0 && wn <= kTraceMaxLine);
+    char exact[kTraceMaxLine + 1];
+    CHECK(format_message(wide, exact, wn + 1) == wn && parse_message(exact).has_value());
+    CHECK(format_message(wide, exact, wn) == 0);
+    // One byte over the limit is rejected; so are 7 tokens (6 is the most accepted).
+    CHECK(!parse_message(std::string(kTraceMaxLine + 1 - 6, ' ') + "tick 1"));
+    std::string over = "tick 12345";
+    over.resize(kTraceMaxLine + 1, ' ');
+    CHECK(over.size() == kTraceMaxLine + 1 && !parse_message(over));
+    CHECK(!parse_message("down 1 2 3 4 5 6"));
+    CHECK(!parse_message("a b c d e f g"));
+    CHECK(!parse_message("key 1 left 3 4 5 6"));
+    // SetPreferences has no trace form: reported as unrepresentable, never printed as another verb.
+    CHECK(format_message(SetPreferences{}, buf, sizeof buf) == 0);
+    // PickResolved: exact text, and the widest form fits with its NUL.
+    const auto text = [&](const Msg& m) {
+        const std::size_t len = format_message(m, buf, sizeof buf);
+        return std::string(buf, len);
+    };
+    CHECK(text(PickResolved{}) == "picked none");
+    CHECK(text(PickResolved{{Selection::Kind::Country, 12}}) == "picked country 12");
+    CHECK(text(PickResolved{{Selection::Kind::Place, 4294967295U}}) == "picked place 4294967295");
+    CHECK(format_message(PickResolved{}, exact, 12) == 11); // "picked none" plus NUL, exactly
+    CHECK(format_message(PickResolved{}, exact, 11) == 0);
+}
+
+// PickResolved replaces the selection and nothing else: no camera, stage, generation, drag, click
+// or refinement state moves, and no effect is requested.
+void test_pick_resolved_update() {
+    auto m = fresh();
+    update(m, Tick{0});
+    update(m, Tick{200});
+    CHECK(m.selection == Selection{} && m.selection.kind == Selection::Kind::Nothing);
+    const Model before = m;
+    for (const Selection sel :
+         {Selection{Selection::Kind::Country, 3}, Selection{Selection::Kind::Place, 41},
+          Selection{}, Selection{Selection::Kind::Country, 3}}) {
+        const Effects fx = update(m, PickResolved{sel});
+        CHECK(m.selection == sel);
+        CHECK(!fx.refine && !fx.redraw && !fx.quit && !fx.present_only && !fx.pick &&
+              fx.wake_after_ms == 0);
+        CHECK(m.generation == before.generation && m.stage == before.stage);
+        CHECK(same_camera(m.camera, before.camera) &&
+              m.layers.graticule == before.layers.graticule);
+        CHECK(m.refine_active == before.refine_active && m.refine_level == before.refine_level);
+        CHECK(m.stage_since_ms == before.stage_since_ms && m.dragging == before.dragging &&
+              m.pick_pending == before.pick_pending && m.last_input_ms == before.last_input_ms);
+    }
+    // A waiting pick is not cancelled by a resolved one (it is not input), and resizing or moving
+    // the globe leaves the selection alone (it is an identity, not a screen position).
+    update(m, PointerDown{1000, 80.0, 60.0});
+    update(m, PointerUp{1010});
+    CHECK(m.pick_pending);
+    update(m, PickResolved{{Selection::Kind::Place, 2}});
+    CHECK(m.pick_pending);
+    update(m, Wheel{1100, 2});
+    update(m, Resize{300, 200});
+    const Selection place2{Selection::Kind::Place, 2};
+    CHECK(m.selection == place2);
+}
+
+// The cursor target is true for a selection only when a COUNTRY is focused; a place is not one.
+void test_selection_cursor_semantics() {
+    auto m = fresh();
+    const ScreenPoint on_globe{m.camera.center_x, m.camera.center_y};
+    const auto target_for = [](const Selection& sel) {
+        return CursorTarget{focused_country(sel).has_value(), false};
+    };
+    CHECK(!focused_country(Selection{}).has_value());
+    CHECK(focused_country(Selection{Selection::Kind::Country, 0}) == 0u);
+    CHECK(focused_country(Selection{Selection::Kind::Country, 9}) == 9u);
+    CHECK(!focused_country(Selection{Selection::Kind::Place, 9}).has_value());
+    CHECK(cursor_for(m, on_globe, target_for(Selection{})) == CursorIntent::OpenHand);
+    CHECK(cursor_for(m, on_globe, target_for({Selection::Kind::Place, 5})) ==
+          CursorIntent::OpenHand);
+    CHECK(cursor_for(m, on_globe, target_for({Selection::Kind::Country, 5})) ==
+          CursorIntent::PointingHand);
+    CHECK(cursor_for(m, {0, 0}, target_for({Selection::Kind::Country, 5})) == CursorIntent::Arrow);
+}
+
+// pick -> PickResolved -> trace text -> parse -> replay reaches the same Model.
+void test_pick_replay_round_trip() {
+    std::vector<Msg> live;
+    auto m = fresh();
+    const auto send = [&](const Msg& msg) {
+        live.push_back(msg);
+        return update(m, msg);
+    };
+    send(Tick{0});
+    send(Tick{200});
+    send(PointerDown{1000, 80.0, 60.0});
+    send(PointerUp{1010});
+    const Effects fx = send(Tick{1010 + kPickDelayMs});
+    CHECK(fx.pick && fx.pick_at.x == 80.0);
+    send(PickResolved{{Selection::Kind::Country, 17}}); // what the front end resolved
+    send(Wheel{2000, 1});
+    send(PickResolved{{Selection::Kind::Place, 3}});
+    send(PickResolved{});
+    send(PickResolved{{Selection::Kind::Country, 17}});
+    Model replayed = fresh();
+    std::size_t lines = 0;
+    for (const Msg& msg : live) {
+        char buf[200];
+        const std::size_t n = format_message(msg, buf, sizeof buf);
+        CHECK(n > 0);
+        const auto back = parse_message(std::string_view(buf, n));
+        CHECK(back.has_value());
+        if (back) {
+            update(replayed, *back);
+            ++lines;
+        }
+    }
+    CHECK(lines == live.size());
+    const Selection country17{Selection::Kind::Country, 17};
+    CHECK(replayed.selection == m.selection && replayed.selection == country17);
+    CHECK(m.selection == country17);
+    CHECK(same_camera(replayed.camera, m.camera) && replayed.generation == m.generation &&
+          replayed.stage == m.stage);
+}
+
 void test_trace_parse_rejects_malformed() {
+    CHECK(!parse_message(std::string_view{}).has_value());
+    CHECK(!parse_message(std::string_view("", 0)).has_value());
     const char* bad[] = {
         "elevation 4 360 180",
         "elevation 1 361 180",
@@ -986,6 +1200,22 @@ void test_trace_parse_rejects_malformed() {
         "down 1x 2 3",
         "wheel 1x 2",
         "wheel 1 +",
+        "picked",
+        "picked 5",
+        "picked none 5",
+        "picked None",
+        "picked country",
+        "picked country none",
+        "picked country 1 2",
+        "picked place",
+        "picked place -1",
+        "picked place +1",
+        "picked place 1.5",
+        "picked place 1x",
+        "picked place 4294967296",
+        "picked country 99999999999999999999",
+        "picked region 1",
+        "picked 12 country 1",
     };
     for (const char* line : bad) {
         if (parse_message(line).has_value()) {
@@ -997,6 +1227,14 @@ void test_trace_parse_rejects_malformed() {
     CHECK(!parse_message(std::string_view("down 1 2\0 3", 11)).has_value()); // embedded NUL
     // Tabs, extra spaces and CR are tolerated.
     CHECK(parse_message("  down\t1   2 3\r").has_value());
+
+    // The largest portable timestamp survives as a value; one above it must fail closed.
+    const auto max_time = parse_message("tick 9007199254740992");
+    const auto* tick = max_time ? std::get_if<Tick>(&*max_time) : nullptr;
+    CHECK(tick && tick->time_ms == 9007199254740992ULL);
+    CHECK(!parse_message("tick 9007199254740993"));
+    // A valid first dimension must not hide an oversized second one.
+    CHECK(!parse_message("resize 160 5000"));
 }
 
 std::uint64_t fnv1a(const Framebuffer& fb) {
@@ -1152,9 +1390,31 @@ void test_resolution_protocol() {
     CHECK(!model.refine_active);
 }
 
+void test_register_elevation_leaves_active_job_alone_on_rejection() {
+    auto model = fresh();
+    update(model, RegisterElevation{0, 360, 180});
+    const auto started = start_refinement(model);
+    CHECK(started.refine && started.refine->level == 0);
+    const auto generation = model.generation;
+    const auto camera = model.camera;
+    for (const auto pack : {RegisterElevation{0, 360, 180}, RegisterElevation{0, 0, 0},
+                            RegisterElevation{0, 361, 180}, RegisterElevation{0, 8192, 4096},
+                            RegisterElevation{kElevationLevels, 360, 180}}) {
+        const auto effects = update(model, pack);
+        CHECK(!effects.redraw && !effects.refine && effects.wake_after_ms == 0);
+        CHECK(model.generation == generation && model.refine_active &&
+              model.stage == QualityStage::Refine);
+        CHECK(model.elevations[0].width == 360 && model.elevations[0].height == 180);
+        CHECK(same_camera(model.camera, camera));
+    }
+    update(model, RefinementFinished{generation, 0});
+    CHECK(model.has_settled && !model.refine_active && same_camera(model.settled_camera, camera));
+}
+
 int main(int argc, char** argv) {
     const std::string root = argc > 1 ? argv[1] : ".";
     test_resolution_protocol();
+    test_register_elevation_leaves_active_job_alone_on_rejection();
     test_refinement_focus();
     test_initial_model();
     test_drag();
@@ -1174,10 +1434,16 @@ int main(int argc, char** argv) {
     test_key_bindings();
     test_quality_profile_and_generation();
     test_quality_wakes();
+    test_render_neutral_input_preserves_refinement();
+    test_render_changes_cancel_refinement();
     test_stage_trace_replay();
     test_toolbar_state();
     test_trace_text_round_trip();
+    test_trace_line_limits();
     test_trace_parse_rejects_malformed();
+    test_pick_resolved_update();
+    test_selection_cursor_semantics();
+    test_pick_replay_round_trip();
     test_replay(root);
     return TEST_MAIN_RESULT();
 }

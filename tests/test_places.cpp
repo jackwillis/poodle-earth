@@ -72,6 +72,19 @@ int main(int argc, char** argv) {
     reject(40, 96);
     reject(44, 1);
     reject(48, 1);
+    // The checksum covers these malformed texts, so only semantic validation can reject them.
+    const auto reject_text = [](std::vector<std::uint8_t> pack) {
+        store_le32(pack.data() + 20,
+                   crc32_extend(crc32(pack.data(), 20), pack.data() + 24, pack.size() - 24));
+        CHECK(!Places::parse(pack.data(), pack.size()));
+    };
+    auto control_text = b;
+    control_text[24 + data->count() * 24] = '\n'; // first byte of the string table
+    reject_text(control_text);
+    auto unowned_text = b;
+    unowned_text.push_back('X');
+    store_le32(unowned_text.data() + 12, load_le32(b.data() + 12) + 1);
+    reject_text(unowned_text); // a declared byte that belongs to no row
     // v1 places carry no tier; v2 places report the stored one, and it must be 0..3.
     CHECK(data->tier(0) == kLastPlaceTier && data->tier(1) == kLastPlaceTier);
     std::ifstream file2(root + "/tests/data/places-v2.gplc", std::ios::binary);
