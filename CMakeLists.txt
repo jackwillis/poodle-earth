@@ -253,7 +253,7 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title wall_clock)
+  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -327,6 +327,9 @@ if(GLOBE_BUILD_TESTS)
         add_test(NAME x11_approved_repaint_${depth}
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint>)
         set_tests_properties(x11_approved_repaint_${depth} PROPERTIES TIMEOUT 120)
+        add_test(NAME x11_held_toggles_${depth}
+                 COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} -- $<TARGET_FILE:test_x11_approved_repaint> held-toggles)
+        set_tests_properties(x11_held_toggles_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
       add_executable(test_x11_find tests/test_x11_find.cpp
         src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)

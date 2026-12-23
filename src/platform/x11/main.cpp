@@ -68,6 +68,7 @@
 #include "info_window.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
+#include "retained_frame.hpp"
 #include "role_fonts.hpp"
 #include "style_window.hpp"
 #include "xlfd.hpp"
@@ -459,21 +460,38 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         ++finds_chosen_;
         return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
     }
-    // Shows the current frame again (an overlay changed); no render, no refine.
+    // Shows the current frame again (an overlay or the names changed); no render, no refine.
+    // While a drag holds presentation the setting is kept and the frame marked ahead, so the
+    // approved image stays on screen and release publishes the change (#263).
     void reshow() {
-        if (frame_valid_ && !need_redraw_ && fb_)
-            upload(0, fb_->height());
+        switch (retained_reshow(presentation_held(model_), need_redraw_)) {
+        case RetainedReshow::Defer:
+            upload_dirty_ = true;
+            break;
+        case RetainedReshow::AwaitRedraw:
+            break;
+        case RetainedReshow::Convert:
+            if (frame_valid_ && fb_)
+                upload(0, fb_->height());
+            break;
+        }
     }
     bool apply(const Msg& msg) {
         // Repaint is a presentation request. Keep the cached frame and any in-flight job. While a
         // drag holds presentation, the frame being refined is not approved: show the packed image
         // from the last upload again instead of converting the live frame over it.
         if (std::holds_alternative<Repaint>(msg)) {
-            if (!need_redraw_ && fb_) {
-                if (!presentation_held(model_))
-                    upload(0, fb_->height());
-                else if (frame_valid_)
-                    resend();
+            if (need_redraw_ || !fb_)
+                return false; // the pending render presents
+            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
+            case RetainedRepaint::Convert:
+                upload(0, fb_->height());
+                break;
+            case RetainedRepaint::Replay:
+                resend();
+                break;
+            case RetainedRepaint::LeaveBackground:
+                break;
             }
             return false;
         }
@@ -495,7 +513,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (fx.refine) {
             ++refinement_jobs_;
             next_upload_ms_ = 0;
-            upload_dirty_ = false;
+            // A held drag keeps its mark: a deferred overlay is still ahead of the approved image.
+            if (!presentation_held(model_))
+                upload_dirty_ = false;
             runner_.start(model_, fb_ ? &*fb_ : nullptr, packs_.for_model(model_));
         }
         if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
@@ -747,7 +767,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return;
         if ((upload_dirty_ || shown_quick_ || bar_shown_) && fb_ && !presentation_held(model_)) {
             upload(0, fb_->height()); // the last throttled frame is always shown
-            upload_dirty_ = false;
         }
         apply(RefinementFinished{outcome->generation, outcome->level});
         // a successor owns a fresh continuation and its own pacing
@@ -762,8 +781,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             upload_dirty_ = true;
             return;
         }
-        upload(first, end);
-        upload_dirty_ = false;
+        upload(first, end); // clears the mark, or keeps it if the frame could not be shown
         next_upload_ms_ = start + 4 * (monotonic_ns() / 1000000ULL - start);
     }
 
@@ -985,8 +1003,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const bool placed = show_labels && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
-        tip_visible_ = false;
-        hover_.invalidate();
         // Labels leaving, labels replaced by a new placement, or a tooltip: wipe the whole window.
         // Otherwise only the given rows go up, and only the labels they cover are drawn again.
         const bool whole = (labels_shown_ && (!show_labels || placed)) || tip_over_rows;
@@ -1000,18 +1016,31 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             first_row = std::min(first_row, fb.height() - kProgressBarRows);
             end_row = fb.height();
         }
-        count_label_erasures(first_row, end_row); // before a new placement replaces the old one
-        if (placed)
-            place_map_labels();
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
                                                  settled, progress, model_.selection);
+        // make_buffers() validated the format and sized the image and the frame together, so this
+        // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
+        // frame (a failed conversion writes nothing), nothing is put on the window, and the work
+        // stays marked as ahead of it. The tooltip, hover and label state still describe the
+        // window, so they change only below, once the frame is going up.
+        if (!convert_pixels(*shown, format_, reinterpret_cast<std::uint8_t*>(image_->data),
+                            static_cast<std::size_t>(image_->bytes_per_line))) {
+            shown_.end();
+            upload_dirty_ = true;
+            if (convert_failures_++ == 0)
+                std::fprintf(stderr, "poodle-earth: frame conversion failed; not shown\n");
+            return;
+        }
+        tip_visible_ = false;
+        hover_.invalidate();
+        count_label_erasures(first_row, end_row); // before a new placement replaces the old one
+        if (placed)
+            place_map_labels();
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         shown_frame_ = shown;
-        convert_pixels(*shown, format_, reinterpret_cast<std::uint8_t*>(image_->data),
-                       static_cast<std::size_t>(image_->bytes_per_line));
         t_.pack_ms.push_back(ms_since(t));
         t = monotonic_ns();
         XPutImage(dpy_, win_, gc_, image_, 0, first_row, 0, first_row,
@@ -1193,16 +1222,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
                     country_names_ = !country_names_;
-                    if (frame_valid_ && fb_ && !presentation_held(model_))
-                        upload(0, fb_->height());
+                    reshow();
                     draw_toolbar();
                     return false;
                 }
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight + 28 && ev.xbutton.y <= kToolbarHeight + 50) {
                     city_names_ = !city_names_;
-                    if (frame_valid_ && fb_ && !presentation_held(model_))
-                        upload(0, fb_->height());
+                    reshow();
                     draw_toolbar();
                     return false;
                 }
@@ -1277,9 +1304,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         case ButtonRelease:
             if (ev.xbutton.button == Button1) {
+                const bool was_held = presentation_held(model_);
                 const bool quit = apply(PointerUp{now});
-                // A refinement finished (or advanced) while the button was down: show it now.
-                if (upload_dirty_ && fb_ && !need_redraw_ && model_.stage != QualityStage::Moving)
+                // Work withheld while the button was down (refinement, finished or not, and
+                // deferred overlays or names): show it now.
+                if (fb_ &&
+                    retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
+                                                upload_dirty_, need_redraw_, frame_valid_))
                     upload(0, fb_->height());
                 return quit;
             }
@@ -1510,6 +1541,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     double max_turn_ms_ = 0;
     double max_refine_turn_ms_ = 0;
     unsigned refinement_jobs_ = 0;
+    unsigned convert_failures_ = 0; // upload() conversions refused (unreachable; see upload)
     std::size_t refine_bands_ = 0;
     std::uint64_t next_upload_ms_ = 0;
     bool upload_dirty_ = false;
