@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Jack Willis
+#include "find_window.hpp"
+#include "globe/strings.hpp"
+#include <X11/Xatom.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
+#include <algorithm>
+#include <array>
+#include <cstring>
+namespace globe {
+namespace {
+constexpr int kTabHeight = 22, kFieldTop = 26, kFieldHeight = 22, kPad = 6;
+constexpr std::array<Str, 3> kTabs = {Str::FindAll, Str::FindCountries, Str::FindCities};
+constexpr std::array<FindFilter, 3> kFilters = {FindFilter::All, FindFilter::Countries,
+                                                FindFilter::Cities};
+} // namespace
+
+FindPlacesWindow::FindPlacesWindow(Display* display, const Countries* countries,
+                                   const Places* places)
+    : display_(display), countries_(countries), places_(places),
+      storage_(find_capacity(countries, places)), list_(countries, places, storage_) {}
+
+FindPlacesWindow::~FindPlacesWindow() {
+    if (gc_)
+        XFreeGC(display_, gc_);
+    if (window_)
+        XDestroyWindow(display_, window_);
+}
+
+void FindPlacesWindow::attach(Window owner, Atom wm_delete, int x, int y) {
+    if (window_)
+        return;
+    wm_delete_ = wm_delete;
+    const auto screen = DefaultScreen(display_);
+    window_ = XCreateSimpleWindow(display_, RootWindow(display_, screen), x, y, kWidth, kHeight, 1,
+                                  BlackPixel(display_, screen), WhitePixel(display_, screen));
+    XStoreName(display_, window_, "Poodle Earth find");
+    XSetTransientForHint(display_, window_, owner);
+    const Atom kind = XInternAtom(display_, "_NET_WM_WINDOW_TYPE_UTILITY", False);
+    XChangeProperty(display_, window_, XInternAtom(display_, "_NET_WM_WINDOW_TYPE", False), XA_ATOM,
+                    32, PropModeReplace, reinterpret_cast<const unsigned char*>(&kind), 1);
+    XSetWMProtocols(display_, window_, &wm_delete_, 1);
+    XSelectInput(display_, window_, ExposureMask | ButtonPressMask | KeyPressMask);
+    gc_ = XCreateGC(display_, window_, 0, nullptr);
+    if (font_)
+        XSetFont(display_, gc_, font_->fid);
+}
+
+void FindPlacesWindow::open() {
+    if (!window_)
+        return;
+    XMapRaised(display_, window_);
+    open_ = true;
+    draw();
+}
+
+void FindPlacesWindow::close() {
+    if (!window_ || !open_)
+        return;
+    XUnmapWindow(display_, window_);
+    open_ = false;
+}
+
+void FindPlacesWindow::set_font(XFontStruct* font) {
+    font_ = font;
+    if (gc_ && font_) {
+        XSetFont(display_, gc_, font_->fid);
+        if (open_)
+            draw();
+    }
+}
+
+int FindPlacesWindow::row_height() const {
+    return font_ ? font_->ascent + font_->descent + 4 : 16;
+}
+int FindPlacesWindow::list_top() const {
+    return kFieldTop + kFieldHeight + 6;
+}
+std::size_t FindPlacesWindow::visible_rows() const {
+    const int rows = (kHeight - list_top() - kPad) / row_height();
+    return rows > 0 ? static_cast<std::size_t>(rows) : 0;
+}
+
+void FindPlacesWindow::draw() {
+    if (!window_ || !open_)
+        return;
+    const auto screen = DefaultScreen(display_);
+    const auto black = BlackPixel(display_, screen), white = WhitePixel(display_, screen);
+    const int ascent = font_ ? font_->ascent : 11;
+    const auto text = [&](int x, int y, std::string_view s) {
+        XDrawString(display_, window_, gc_, x, y, s.data(), static_cast<int>(s.size()));
+    };
+    XSetForeground(display_, gc_, white);
+    XFillRectangle(display_, window_, gc_, 0, 0, kWidth, kHeight);
+    // The filter row: the current one is drawn inverted.
+    const int tab_width = kWidth / static_cast<int>(kTabs.size());
+    for (std::size_t i = 0; i < kTabs.size(); ++i) {
+        const int x = static_cast<int>(i) * tab_width;
+        const bool current = kFilters[i] == list_.filter();
+        XSetForeground(display_, gc_, current ? black : white);
+        XFillRectangle(display_, window_, gc_, x, 0, static_cast<unsigned>(tab_width), kTabHeight);
+        XSetForeground(display_, gc_, current ? white : black);
+        text(x + kPad, ascent + 4, tr(kTabs[i]));
+        XSetForeground(display_, gc_, black);
+        XDrawRectangle(display_, window_, gc_, x, 0, static_cast<unsigned>(tab_width - 1),
+                       kTabHeight);
+    }
+    // The query field, with a caret; the hint while it is empty.
+    XSetForeground(display_, gc_, black);
+    XDrawRectangle(display_, window_, gc_, kPad - 2, kFieldTop, kWidth - 2 * kPad + 3,
+                   kFieldHeight);
+    const int baseline = kFieldTop + kFieldHeight - 6;
+    const auto query = list_.query();
+    if (query.empty()) {
+        text(kPad + 2, baseline, tr(Str::FindHint));
+    } else {
+        text(kPad + 2, baseline, query);
+        const int caret = kPad + 2 +
+                          (font_ ? XTextWidth(font_, query.data(), static_cast<int>(query.size()))
+                                 : static_cast<int>(query.size()) * 6);
+        XDrawLine(display_, window_, gc_, caret + 1, kFieldTop + 3, caret + 1,
+                  kFieldTop + kFieldHeight - 3);
+    }
+    // The results, or the no-match message wrapped at spaces.
+    const auto results = list_.results();
+    const int step = row_height();
+    std::array<char, 128> row{};
+    if (results.empty()) {
+        const auto none = find_none_text(query, countries_, places_, row);
+        int y = list_top() + ascent;
+        std::size_t start = 0;
+        while (start < none.size() && y < kHeight - kPad) {
+            std::size_t fit = start;
+            for (std::size_t i = start; i <= none.size(); ++i) {
+                if (i != none.size() && none[i] != ' ')
+                    continue;
+                const auto width =
+                    font_ ? XTextWidth(font_, none.data() + start, static_cast<int>(i - start))
+                          : static_cast<int>(i - start) * 6;
+                if (width > kWidth - 2 * kPad && fit != start)
+                    break;
+                fit = i;
+            }
+            const std::size_t end = fit == start ? none.size() : fit;
+            text(kPad, y, none.substr(start, end - start));
+            start = end + 1;
+            y += step;
+        }
+        return;
+    }
+    const auto rows = visible_rows();
+    const auto top = list_.top(rows);
+    for (std::size_t i = 0; i < rows && top + i < results.size(); ++i) {
+        const int y = list_top() + static_cast<int>(i) * step;
+        const bool lit = top + i == list_.highlighted();
+        if (lit) {
+            XSetForeground(display_, gc_, black);
+            XFillRectangle(display_, window_, gc_, 2, y, kWidth - 4, static_cast<unsigned>(step));
+        }
+        XSetForeground(display_, gc_, lit ? white : black);
+        text(kPad, y + ascent + 2, find_row_text(results[top + i], countries_, places_, row));
+    }
+}
+
+FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
+    Result r;
+    if (!window_ || e.xany.window != window_)
+        return r;
+    r.handled = true;
+    if (e.type == Expose) {
+        if (e.xexpose.count == 0)
+            draw();
+    } else if (e.type == ClientMessage && static_cast<Atom>(e.xclient.data.l[0]) == wm_delete_) {
+        close();
+    } else if (e.type == KeyPress) {
+        XKeyEvent key = e.xkey;
+        char buf[8];
+        KeySym sym = NoSymbol;
+        const int n = XLookupString(&key, buf, sizeof buf, &sym, nullptr);
+        const auto rows = static_cast<int>(std::max<std::size_t>(visible_rows(), 1));
+        if (sym == XK_Return || sym == XK_KP_Enter) {
+            r.chosen = list_.current();
+        } else if (sym == XK_Escape) {
+            close();
+            return r;
+        } else if (sym == XK_Up || sym == XK_KP_Up) {
+            list_.move(-1);
+        } else if (sym == XK_Down || sym == XK_KP_Down) {
+            list_.move(1);
+        } else if (sym == XK_Prior || sym == XK_KP_Prior) {
+            list_.move(-rows);
+        } else if (sym == XK_Next || sym == XK_KP_Next) {
+            list_.move(rows);
+        } else if (sym == XK_Tab || sym == XK_ISO_Left_Tab) {
+            list_.next_filter();
+        } else if (sym == XK_BackSpace || sym == XK_Delete) {
+            list_.erase();
+        } else if (n == 1) {
+            list_.type(buf[0]);
+        }
+        draw();
+    } else if (e.type == ButtonPress) {
+        const int x = e.xbutton.x, y = e.xbutton.y;
+        if (e.xbutton.button == Button4 || e.xbutton.button == Button5) {
+            list_.scroll(e.xbutton.button == Button4 ? -3 : 3, visible_rows());
+        } else if (e.xbutton.button == Button1 && y < kTabHeight) {
+            const int tab = std::clamp(x / (kWidth / static_cast<int>(kTabs.size())), 0,
+                                       static_cast<int>(kTabs.size()) - 1);
+            list_.set_filter(kFilters[static_cast<std::size_t>(tab)]);
+        } else if (e.xbutton.button == Button1 && y >= list_top()) {
+            const auto row = list_.top(visible_rows()) +
+                             static_cast<std::size_t>((y - list_top()) / row_height());
+            if (row < list_.results().size()) {
+                const bool twice = row == last_row_ && e.xbutton.time - last_click_ <=
+                                                           static_cast<Time>(kDoubleClickMs);
+                list_.highlight(row);
+                last_row_ = row;
+                last_click_ = e.xbutton.time;
+                if (twice)
+                    r.chosen = list_.current();
+            }
+        }
+        draw();
+    }
+    return r;
+}
+} // namespace globe

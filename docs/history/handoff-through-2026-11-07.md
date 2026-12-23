@@ -3,9 +3,9 @@
 # Codex handoff — Globe
 
 Current operating instructions, refreshed 2026-11-02. This file is committed. Older notes and
-superseded branch/remote/test-count statements are [archived](history/handoff-20261101.md).
+superseded branch/remote/test-count statements are [archived](handoff-20261101.md).
 Latest continuation: see the final dated notes (2026-11-03); the ADR addenda hold the owner decisions.
-Read [backlog](backlog.md), [project notes](project-notes.md) and the [ADR](adr/0001-m2-to-m5-decisions.md).
+Read [backlog](../backlog.md), [project notes](../project-notes.md) and the [ADR](../adr/0001-m2-to-m5-decisions.md).
 Append a dated note at the bottom when a pass ends: changes, verification, failures and limits.
 
 ## Repository and authorization
@@ -34,14 +34,14 @@ must wait for source license/size checks.
 
 - Gray moving base from a coarse elevation mask; hypsometric/cel-shaded tables, S/CycleStyle and
   toolbar/trace integration; Antarctic land south of -60 is white; shared-corner shaded triangles
-  with clipped flat limb fallback. See [terrain](terrain.md) for costs and continuation limits.
+  with clipped flat limb fallback. See [terrain](../terrain.md) for costs and continuation limits.
 - Pinned 50m Natural Earth lakes use cell-center even-odd filling, including holes/date-line wrap.
-  Two complete builds reproduce the new one-degree pack. See [format](elevation-format.md) for the
+  Two complete builds reproduce the new one-degree pack. See [format](../elevation-format.md) for the
   explicit v1 shallow-water proxy and its loss of positive inland elevation.
-- [Fetch design](fetch-design.md): weather reuse and licenses, independent library/platform split,
+- [Fetch design](../fetch-design.md): weather reuse and licenses, independent library/platform split,
   seed provisioning, binary HTTP limits, validation/install policy and measured crypto link cost.
 - README, execution log, architecture, project/toolchain notes now distinguish current state from
-  historical measurements. [Backlog](backlog.md) is the next-scope authority.
+  historical measurements. [Backlog](../backlog.md) is the next-scope authority.
 
 ## Current validation and pins
 
@@ -104,7 +104,7 @@ no FAIL appears. Both edition reports describe builds, not runtime or CI accepta
 For a current headless NetBSD cross-build, embed **both** atlas and elevation, then use the local
 cross compiler/sysroot with `-std=c++20 -O2 -static -fno-exceptions -fno-rtti`, `-Iinclude` and
 `-Isrc/platform/common`, linking bench.cpp, common/*.cpp, core/*.cpp, data/*.cpp, render/*.cpp and
-the two generated resources. See [toolchain evidence](toolchain.md). Never compile on the target.
+the two generated resources. See [toolchain evidence](../toolchain.md). Never compile on the target.
 
 ## Dated pass notes
 
@@ -271,7 +271,7 @@ real display, OS 9 execution, CI.
 
 ### 2026-11-02 — Assignment for Codex: GL-34 land-class grid + GL-33 Map look (written by Claude)
 
-Authorized: GL-34 and GL-33 from [backlog](backlog.md); a build-time data pack feeds both looks.
+Authorized: GL-34 and GL-33 from [backlog](../backlog.md); a build-time data pack feeds both looks.
 Not authorized: fetch/networking, rivers (GL-35), thematic scheme (GL-36), satellite, antialiasing,
 smoothing tuning, surface/theme/pass refactors, any push/tag/merge to remote. Claude is working
 separately on the refinement *focus* (src/core/app.cpp, tests/test_app.cpp); avoid those files, and
@@ -518,7 +518,7 @@ code commit `a838974`, docs `a3a3aea`, then this note. Scratch builds: NetBSD `<
 on the G4 (lost on reboot); the OS 9 app at `MacOS9Lives/globe-tip9` on the G4's OS 9 volume. Tiger and
 OS 9 are shared with Codex, which had nothing in flight.
 
-Decided this session: see [ADR 0002](adr/0002-rendering-shared-code-and-usability.md). Direction is now
+Decided this session: see [ADR 0002](../adr/0002-rendering-shared-code-and-usability.md). Direction is now
 usability (umbrella #35). GitHub: created #34 (render tiers, moved to v0.2/P1), #35 (usability epic)
 and #36 to #46 (text foundation, pointer readout, labels, scale and degree labels, help overlay,
 animated zoom, remembered view, image export, Mac OS cursors with the owner's rule, looks palette,

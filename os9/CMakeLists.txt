@@ -30,17 +30,18 @@ foreach(kind atlas elevation landclasses countries places)
       ${CMAKE_BINARY_DIR}/embedded_${kind}.cpp ${TYPE}
     DEPENDS ${ROOT}/tools/embed_atlas.py ${ROOT}/data/${DATA})
 endforeach()
-# Floppy payload: atlas, one-degree elevation, land classes, country polygons and 304 cities.
+# Floppy payload: atlas, one-degree elevation, land classes, country polygons and 302 cities.
 add_application(${APP} CREATOR PdlE
   ${ROOT}/src/platform/os9/main.cpp ${ROOT}/src/platform/os9/clock_os9.cpp
   ${ROOT}/src/platform/os9/sidebar.cpp
+  ${ROOT}/src/platform/os9/role_fonts.cpp
   ${ROOT}/src/platform/os9/about_window.cpp
   ${ROOT}/src/platform/os9/scale_label.cpp
-  ${ROOT}/src/platform/os9/prefs_window.cpp
+  ${ROOT}/src/platform/os9/prefs_window.cpp ${ROOT}/src/platform/os9/find_window.cpp
   ${ROOT}/src/platform/os9/menu_bar.cpp
   ${ROOT}/src/platform/common/pixel_format.cpp
   ${ROOT}/src/core/geometry.cpp ${ROOT}/src/core/projection.cpp ${ROOT}/src/core/trackball.cpp
-  ${ROOT}/src/core/app.cpp ${ROOT}/src/core/controls.cpp ${ROOT}/src/core/countries.cpp ${ROOT}/src/core/places.cpp ${ROOT}/src/core/strings.cpp
+  ${ROOT}/src/core/app.cpp ${ROOT}/src/core/controls.cpp ${ROOT}/src/core/countries.cpp ${ROOT}/src/core/places.cpp ${ROOT}/src/core/strings.cpp ${ROOT}/src/core/font_roles.cpp ${ROOT}/src/core/find.cpp
   ${ROOT}/src/data/grid_codec.cpp ${ROOT}/src/data/landclasses.cpp
   ${ROOT}/src/data/atlas.cpp ${ROOT}/src/data/elevation.cpp ${ROOT}/src/data/crc32.cpp
   ${ROOT}/src/data/countries.cpp ${ROOT}/src/data/places.cpp
@@ -53,6 +54,15 @@ add_application(${APP} CREATOR PdlE
   ${CMAKE_BINARY_DIR}/embedded_places.cpp
   ${CMAKE_BINARY_DIR}/embedded_atlas.cpp ${CMAKE_BINARY_DIR}/embedded_elevation.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/globe.r)
+# Refresh the build hash even when rebuilding after HEAD moves without reconfiguring.
+add_custom_target(os9_build_revision
+  COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${ROOT}"
+    "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+    -P "${ROOT}/tools/write-build-revision.cmake"
+  BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/build_revision.hpp"
+  VERBATIM)
+add_dependencies(${APP} os9_build_revision)
+target_include_directories(${APP} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(${APP} PRIVATE GLOBE_FLOPPY=1)
 # Measurement builds show the settle timing in the window title; release builds keep "Poodle Earth".
 option(GLOBE_TIMING_TITLE "Show render timing in the OS 9 window title" OFF)

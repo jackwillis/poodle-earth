@@ -16,6 +16,11 @@ namespace globe {
 // Settled frames get the full overlays (night shading, country fill); frames that move or are still
 // refining get the cheap ones. `job_active`: a refinement job is still stepping.
 bool frame_settled(const Model& model, bool job_active);
+// Native labels may be drawn: the view has settled after release (the first Refine frame on), and
+// no drag holds presentation. It does not wait for refinement to finish, so names can sit over
+// still-coarse terrain (owner decision, #256, 2026-12-07). Labels only: overlays, hover and the
+// progress bar keep frame_settled.
+bool labels_ready(const Model& model);
 // Progress-bar fraction 0..1 while a refinement runs (between two levels too), or -1 for no bar.
 // `job` may be null.
 double bar_progress(const Model& model, const RefinementJob* job);
@@ -24,9 +29,11 @@ class ShownFrame {
   public:
     // The frame to convert for `fb`: an overlay copy if any overlay is active, else `fb` itself.
     // Map furniture and the progress bar go on the copy, or into `fb` with their rows stashed, so
-    // call end() once the frame has been converted. Valid until end().
+    // call end() once the frame has been converted. Valid until end(). `selection` is the Model's:
+    // a Country is highlighted; the default (Nothing) draws no highlight.
     const Framebuffer& begin(Overlays& overlays, Framebuffer& fb, const Camera& camera,
-                             std::int64_t unix_seconds, bool settled, double progress);
+                             std::int64_t unix_seconds, bool settled, double progress,
+                             const Selection& selection = {});
     // A label for the scale drawn by the front end with a system font, or null for the built-in
     // digits. Not owned; keep it alive while frames are built.
     void set_scale_label(const LabelBitmap* label) { label_ = label; }
@@ -40,6 +47,9 @@ class ShownFrame {
     bool bar() const { return bar_; }
 
   private:
+    // The stashed rows: resized in begin() to width x rows, so it allocates only the first time a
+    // frame needs more pixels than any before it (first bar, scale or compass at a size, or a
+    // wider window). A same-size or smaller frame reuses the capacity; it is never shrunk.
     std::vector<Rgb565> stash_;
     Rgb565* rows_ = nullptr; // where the stashed rows go back
     bool quick_ = false;

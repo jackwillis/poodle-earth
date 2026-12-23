@@ -10,6 +10,9 @@ bool frame_settled(const Model& model, bool job_active) {
     return model.stage == QualityStage::Refine &&
            (!model.refine_active || model.refine_level == model.refine_target) && !job_active;
 }
+bool labels_ready(const Model& model) {
+    return model.stage == QualityStage::Refine && !presentation_held(model);
+}
 double bar_progress(const Model& model, const RefinementJob* job) {
     if (!model.refine_active)
         return -1.0;
@@ -17,8 +20,9 @@ double bar_progress(const Model& model, const RefinementJob* job) {
     return now < 1.0 ? now : -1.0;
 }
 const Framebuffer& ShownFrame::begin(Overlays& overlays, Framebuffer& fb, const Camera& camera,
-                                     std::int64_t unix_seconds, bool settled, double progress) {
-    Framebuffer* shown = overlays.compose(fb, camera, unix_seconds, !settled);
+                                     std::int64_t unix_seconds, bool settled, double progress,
+                                     const Selection& selection) {
+    Framebuffer* shown = overlays.compose(fb, camera, unix_seconds, !settled, selection);
     quick_ = shown != nullptr && !settled;
     bar_ = progress >= 0.0 && fb.height() >= kProgressBarRows;
     rows_ = nullptr;

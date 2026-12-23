@@ -50,7 +50,7 @@ coarse grids with large cells, where horizon-clipped cells are big. It also chec
 slices disappear and that the preserve, flat and Relief paths skip nothing. Loosening the margin to
 -0.3 (skipping cells that touch the horizon) is caught by it.
 
-Host numbers (x86-64, GCC 13, -O2): [docs/perf/settle-20261109.md](perf/settle-20261109.md). G4
+Host numbers (x86-64, GCC 13, -O2): [docs/perf/settle-20261109.md](../perf/settle-20261109.md). G4
 numbers are not yet measured.
 
 ## Consequences

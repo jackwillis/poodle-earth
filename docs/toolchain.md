@@ -8,6 +8,22 @@
 | Mac OS 9 PowerPC | Retro68 GCC 16.1.0, -Os, classic non-Carbon Toolbox | Links and HFS packaging/fork checks pass; launch/render and scheduling smoke checks under Tiger Classic; native OS 9 acceptance open |
 | 68k | Retro68 GCC 16.1.0 | Portable core compile probe only; no application/runtime feasibility claim |
 
+## Compiler floor
+
+The portable core and the front ends must build as C++20 with **GCC 12 and libstdc++ 12**, the
+oldest toolchain here (the NetBSD/macppc cross GCC 12.5.0). The CI job "Host build with GCC 12
+(NetBSD/macppc floor)" builds everything with Ubuntu 24.04's `g++-12` and runs the suite on every
+pull request.
+
+- Library or language features that first appear in GCC 13 or later stay out, for example
+  `std::print`, `std::format`, `std::mdspan`, `std::flat_map`, deducing `this`, `static operator()`
+  and `[[assume]]`.
+- The C++23 features GCC 12 already has (`std::expected`, `std::to_underlying`, `std::unreachable`,
+  `std::byteswap`, `if consteval`, multi-argument `operator[]`) would need `-std=c++2b`. They are
+  deferred; adopting any of them is an owner decision, checked first with
+  `STD=-std=c++2b tools/probe-retro68.sh` and a NetBSD cross-build.
+- Raising the floor is an owner decision too, recorded here with the toolchain that needs it.
+
 The current suite is enumerated by `ctest --test-dir build -N`; avoid treating historical counts as
 current. The initial three-test bootstrap, original hardware runs and feature-probe history are
 [archived](history/toolchain-bootstrap-20261101.md). `tools/probe-retro68.sh` guards the C++20 subset
@@ -18,7 +34,7 @@ the portable stdio exception. Platform-specific sources use their actual cross-b
 Host checks use CMake/Ninja, clang-format 22.1.8 and clang-tidy 22.1.8. Host lint excludes OS 9-only
 sources; the actual Retro68 application build checks those against installed Multiversal interfaces.
 The CI workflow is configured for GCC, clang, portability and edition size reports. Historical
-run evidence is recorded in [docs/ci-issue-7.md](ci-issue-7.md); check GitHub Actions for the
+run evidence is recorded in [docs/history/ci-issue-7.md](history/ci-issue-7.md); check GitHub Actions for the
 current result rather than treating a dated report as a current status. Publishing is the owner's action.
 
 Never compile on the G4. Cross-build locally, push under a new name, restore its executable bit and

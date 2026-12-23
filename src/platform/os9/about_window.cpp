@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "about_window.hpp"
+#include "build_revision.hpp"
 #include "globe/countries.hpp"
 #include "globe/strings.hpp"
 #include "globe/version.hpp"
@@ -17,6 +18,14 @@ void pascal_draw(std::string_view text) {
     for (unsigned char i = 0; i < n; ++i)
         line[i + 1] = static_cast<unsigned char>(text[i]);
     DrawString(line);
+}
+std::string_view labelled_line(Str key, std::string_view value, char (&buffer)[255]) {
+    value = value.substr(0, sizeof(buffer) - 1);
+    const auto label = std::string_view(tr(key)).substr(0, sizeof(buffer) - 1 - value.size());
+    auto* value_start = std::copy(label.begin(), label.end(), buffer);
+    *value_start++ = ' ';
+    const auto* end = std::copy(value.begin(), value.end(), value_start);
+    return {buffer, static_cast<std::size_t>(end - buffer)};
 }
 } // namespace
 AboutWindow::~AboutWindow() {
@@ -65,23 +74,25 @@ void AboutWindow::draw() {
     TextSize(12);
     TextFace(normal);
     InfoCard card{};
-    // The card borrows this buffer through wrapping and drawing.
-    static_assert(kVersion.size() < 255);
-    constexpr std::size_t kMaxVersionLabel = 255 - 1 - kVersion.size();
-    const auto label = std::string_view(tr(Str::AboutVersion)).substr(0, kMaxVersionLabel);
+    // The card borrows these buffers through wrapping and drawing.
     char version_line[255];
-    auto* version_start = std::copy(label.begin(), label.end(), version_line);
-    *version_start++ = ' ';
-    const auto* version_end = std::copy(kVersion.begin(), kVersion.end(), version_start);
-    card.lines[0] =
-        std::string_view(version_line, static_cast<std::size_t>(version_end - version_line));
-    card.lines[1] = tr(Str::AboutLine1);
-    card.lines[2] = tr(Str::AboutLine2);
-    card.lines[3] = tr(Str::AboutLine3);
-    card.lines[4] = tr(Str::AboutLine4);
-    card.lines[5] = tr(Str::AboutLine5);
-    card.lines[6] = tr(Str::AboutLine6);
-    card.line_count = 7;
+    char build_line[255];
+    char date_line[255];
+    const auto revision =
+        kBuildRevision.empty() ? std::string_view(tr(Str::AboutBuildUnavailable)) : kBuildRevision;
+    card.lines[0] = labelled_line(Str::AboutVersion, kVersion, version_line);
+    card.lines[1] = labelled_line(Str::AboutBuild, revision, build_line);
+    card.line_count = 2;
+    if (!kBuildCommitDate.empty()) {
+        card.lines[card.line_count++] =
+            labelled_line(Str::AboutCommitDate, kBuildCommitDate, date_line);
+    }
+    card.lines[card.line_count++] = tr(Str::AboutLine1);
+    card.lines[card.line_count++] = tr(Str::AboutLine2);
+    card.lines[card.line_count++] = tr(Str::AboutLine3);
+    card.lines[card.line_count++] = tr(Str::AboutLine4);
+    card.lines[card.line_count++] = tr(Str::AboutLine5);
+    card.lines[card.line_count++] = tr(Str::AboutLine6);
     const auto rows = wrap_card(card, kWidth - 2 * kMargin, [](std::string_view text) {
         return static_cast<int>(
             TextWidth(const_cast<char*>(text.data()), 0, static_cast<short>(text.size())));

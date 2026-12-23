@@ -151,6 +151,11 @@ struct RenderStep {
 
 // One bounded continuation, no allocations. Scene must outlive the job. A work unit is one
 // background row, graticule/atlas arc, or polyline/table transition. Every step restores fb's clip.
+// How a RefinementJob stopped: by finishing its last band, or by giving up (cancel(), or a step
+// that found a generation, terrain-token or framebuffer-size mismatch). Only Finished may advance
+// the model; see RefineRunner::take_outcome().
+enum class JobEnd : std::uint8_t { Running, Finished, Aborted };
+
 class RefinementJob {
   public:
     RefinementJob(const Camera& camera, const Scene& scene, const Palette& palette, Layers layers,
@@ -161,9 +166,16 @@ class RefinementJob {
     void set_snapshot(Framebuffer* snapshot) { snapshot_ = snapshot; }
     bool snapshot_taken() const { return snapshot_taken_; }
     // How far along this job is, 0..1: monotonic, rough (set-up, line layer, the ring passes, the
-    // limb pass), meant for a progress bar.
+    // limb pass), meant for a progress bar. 1 only once Finished; an aborted job keeps its value.
     double progress() const;
-    void cancel() { active_ = false; }
+    // Gives up a running job; a job that already finished stays Finished.
+    void cancel() {
+        if (active_)
+            end_ = JobEnd::Aborted;
+        active_ = false;
+    }
+    JobEnd end() const { return end_; }
+    std::uint64_t generation() const { return generation_; }
     RenderStep step(Framebuffer& fb, std::uint64_t generation, unsigned max_work_units = 64);
     const RenderStats& stats() const { return stats_; }
 
@@ -180,6 +192,7 @@ class RefinementJob {
     RenderQuality quality_;
     std::uint64_t generation_;
     bool active_ = true;
+    JobEnd end_ = JobEnd::Running;
     PassPlan plan_{};
     unsigned pass_ = 0;
     int cell_band_ = -1;

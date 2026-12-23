@@ -87,5 +87,142 @@ int main() {
                        large_output) == kMaxPlacedLabels);
     CHECK(calls == static_cast<int>(kMaxPlacedLabels));
     CHECK(large_output.back() == PlacedLabel{});
+
+    // A label beside its marker sits to the right with a gap, keeps clear of neighbours and of
+    // labels an earlier call placed.
+    const auto beside = [&](int x, int y, std::string_view text, int priority) {
+        return LabelCandidate{anchor(camera, x, y), text, LabelRole::point, priority,
+                              LabelSide::right};
+    };
+    std::array<PlacedLabel, 4> side_out{};
+    const std::array lone{beside(64, 64, "dot", 0)};
+    CHECK(place_labels(camera, lone, measure, &calls, side_out) == 1);
+    CHECK(side_out[0] == (PlacedLabel{0, 70, 66, {68, 60, 77, 68}}));
+    // 77 is the first free column; a box starting at 78 is within the two pixel gap.
+    const std::array crowded{beside(64, 64, "dot", 2), beside(74, 64, "dot", 1),
+                             beside(75, 64, "dot", 0)};
+    side_out = {};
+    CHECK(place_labels(camera, crowded, measure, &calls, side_out) == 2);
+    CHECK(side_out[0].candidate == 0 && side_out[1].candidate == 2);
+    std::array<PlacedLabel, 4> first_pass{};
+    CHECK(place_labels(camera, std::span(candidates).first(2), measure, &calls, first_pass) == 1);
+    side_out = {};
+    CHECK(place_labels(camera, lone, measure, &calls, side_out, std::span(first_pass).first(1)) ==
+          0);
+    const std::array<PlacedLabel, 1> elsewhere{PlacedLabel{0, 0, 0, {0, 0, 4, 4}}};
+    CHECK(place_labels(camera, lone, measure, &calls, side_out, elsewhere) == 1);
+
+    // A centred label ducks the boxes in `avoid`: up first, then down, right, left; with nowhere
+    // clear it is dropped. Overlap with another label still drops it. "dot" is 7+2 wide, 8 high.
+    const auto centred = [&](int x, int y, std::string_view text, int priority) {
+        return LabelCandidate{anchor(camera, x, y), text, LabelRole::point, priority};
+    };
+    const std::array<PlacedLabel, 1> dot{PlacedLabel{0, 0, 0, {60, 60, 68, 68}}};
+    const std::array<LabelCandidate, 1> one{centred(64, 64, "dot", 0)};
+    std::array<PlacedLabel, 2> duck{};
+    CHECK(place_labels(camera, one, measure, &calls, duck, dot) == 1);
+    CHECK(duck[0].box == (LabelBox{60, 52, 69, 60})); // up by 4 + 4, touching the dot's top edge
+    const std::array<PlacedLabel, 2> up_taken{dot[0], PlacedLabel{0, 0, 0, {58, 50, 72, 61}}};
+    CHECK(place_labels(camera, one, measure, &calls, duck, up_taken) == 1);
+    CHECK(duck[0].box == (LabelBox{60, 68, 69, 76})); // up is taken, so down
+    const std::array<PlacedLabel, 3> boxed{dot[0], PlacedLabel{0, 0, 0, {58, 50, 72, 59}},
+                                           PlacedLabel{0, 0, 0, {58, 69, 72, 80}}};
+    CHECK(place_labels(camera, one, measure, &calls, duck, boxed) == 1);
+    CHECK(duck[0].box == (LabelBox{68, 60, 77, 68})); // up and down taken, so right
+    const std::array<PlacedLabel, 1> everywhere{PlacedLabel{0, 0, 0, {0, 0, 128, 128}}};
+    CHECK(place_labels(camera, one, measure, &calls, duck, everywhere) == 0);
+
+    // Steps are capped at kMaxLabelShift (#38). The view is 100 wide with a disc of radius 64. A
+    // 60-pixel area name has an uncapped sideways step of 34; left, that would put its box at
+    // 0..60, outside the disc. Capped, it moves 12 left and clears a dot near its right end (a step
+    // right would leave the view). Blockers above and below rule out the vertical steps.
+    const auto area = [&](int x, int y, std::string_view text, int max_width = 0) {
+        LabelCandidate candidate{anchor(camera, x, y), text, LabelRole::area, 0};
+        candidate.max_width = max_width;
+        return candidate;
+    };
+    const auto shift = [](const LabelBox& box, int x, int y) {
+        return std::hypot((box.left + box.right) / 2.0 - x, (box.top + box.bottom) / 2.0 - y);
+    };
+    const std::array<LabelCandidate, 1> wide{area(64, 64, "wwwwwwwwwwww")}; // box 34..94 x 60..68
+    const std::array<PlacedLabel, 3> right_dot{PlacedLabel{0, 0, 0, {88, 61, 92, 65}},
+                                               PlacedLabel{0, 0, 0, {20, 50, 98, 59}},
+                                               PlacedLabel{0, 0, 0, {20, 69, 98, 80}}};
+    CHECK(place_labels(camera, wide, measure, &calls, duck, right_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{22, 60, 82, 68}));
+    CHECK(shift(duck[0].box, 64, 64) <= kMaxLabelShift);
+    // A 40-pixel name with a dot under its anchor: the uncapped 24-pixel step left (box 20..60)
+    // would clear it, but no step of 12 does, so the name is omitted rather than moved further.
+    const std::array<LabelCandidate, 1> medium{area(64, 64, "wwwwwwww")}; // box 44..84 x 60..68
+    const std::array<PlacedLabel, 3> centre_dot{PlacedLabel{0, 0, 0, {62, 61, 66, 65}},
+                                                right_dot[1], right_dot[2]};
+    CHECK(place_labels(camera, medium, measure, &calls, duck, centre_dot) == 0);
+    // A three-line name is 24 high: the uncapped step up would be 16; capped, it is 12.
+    const std::array<LabelCandidate, 1> tall{area(64, 64, "aaaa bbbb cccc", 25)}; // 54..74 x 52..76
+    const std::array<PlacedLabel, 1> low_dot{PlacedLabel{0, 0, 0, {60, 70, 64, 74}}};
+    CHECK(place_labels(camera, tall, measure, &calls, duck, low_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{54, 40, 74, 64}));
+    CHECK(shift(duck[0].box, 64, 64) <= kMaxLabelShift);
+
+    // Each step must also clear labels placed earlier in the same call. "aaaa" (priority 1) is
+    // placed first at 54..74 x 48..56. "bbbb" covers the dot; its step up (52..60) is inside the
+    // disc and clear of the dot but overlaps "aaaa", so it takes the step down (68..76).
+    std::array<LabelCandidate, 2> stacked{area(64, 52, "aaaa"), area(64, 64, "bbbb")};
+    stacked[0].priority = 1;
+    const std::array<PlacedLabel, 1> mid_dot{PlacedLabel{0, 0, 0, {62, 61, 66, 65}}};
+    CHECK(place_labels(camera, stacked, measure, &calls, duck, mid_dot) == 2);
+    CHECK(duck[0].box == (LabelBox{54, 48, 74, 56}));
+    CHECK(duck[1].box == (LabelBox{54, 68, 74, 76}));
+    // Each step must stay inside the globe disc. Near the upper-left limb, "cccc" (24..44 x 20..28)
+    // covers a dot; its step up (24..44 x 12..20) is inside the view and clear of the dot, but its
+    // far corner is outside the disc, so it takes the step down.
+    const std::array<LabelCandidate, 1> near_limb{area(34, 24, "cccc")};
+    const std::array<PlacedLabel, 1> limb_dot{PlacedLabel{0, 0, 0, {32, 21, 36, 25}}};
+    CHECK(place_labels(camera, near_limb, measure, &calls, duck, limb_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{24, 28, 44, 36}));
+    // Each step must stay inside the view. "dddd" (74..94 x 60..68) has its vertical steps blocked;
+    // its step right (86..106) is inside the disc and clear of the dot but past the view's right
+    // edge at 100, and its step left still covers the dot, so it is omitted.
+    const std::array<LabelCandidate, 1> near_edge{area(84, 64, "dddd")};
+    const std::array<PlacedLabel, 3> edge_dot{PlacedLabel{0, 0, 0, {76, 61, 80, 65}},
+                                              PlacedLabel{0, 0, 0, {70, 50, 98, 59}},
+                                              PlacedLabel{0, 0, 0, {70, 69, 98, 80}}};
+    CHECK(place_labels(camera, near_edge, measure, &calls, duck, edge_dot) == 0);
+
+    // Wrapping: a name wider than max_width breaks at spaces, at most three lines; centred labels
+    // centre each line, labels beside a dot align left; a long single word stays whole.
+    const auto wrapping = [&](int x, int y, std::string_view text, LabelRole role, LabelSide side,
+                              int max_width) {
+        return LabelCandidate{anchor(camera, x, y), text, role, 0, side, max_width};
+    };
+    const auto run_one = [&](const LabelCandidate& candidate, PlacedLabel& result) {
+        const std::array one_label{candidate};
+        std::array<PlacedLabel, 1> out{};
+        const auto n = place_labels(camera, one_label, measure, &calls, out);
+        result = out[0];
+        return n;
+    };
+    PlacedLabel wrapped_label;
+    std::array<LabelRun, kMaxLabelLines> runs;
+    CHECK(run_one(wrapping(64, 64, "aaaa bbbb cccc", LabelRole::area, LabelSide::center, 45),
+                  wrapped_label) == 1);
+    CHECK(wrapped_label.box == (LabelBox{42, 56, 87, 72}));
+    CHECK(label_runs(wrapped_label, "aaaa bbbb cccc", runs) == 2);
+    CHECK(runs[0].text == "aaaa bbbb" && runs[0].x == 44 && runs[0].y == 62);
+    CHECK(runs[1].text == "cccc" && runs[1].x == 56 && runs[1].y == 70);
+    CHECK(run_one(wrapping(64, 64, "aa bb", LabelRole::point, LabelSide::right, 9),
+                  wrapped_label) == 1);
+    CHECK(label_runs(wrapped_label, "aa bb", runs) == 2);
+    CHECK(runs[0].text == "aa" && runs[1].text == "bb" && runs[0].x == 70 && runs[1].x == 70);
+    CHECK(run_one(wrapping(64, 64, "a b c d e f", LabelRole::point, LabelSide::center, 5),
+                  wrapped_label) == 1);
+    CHECK(label_runs(wrapped_label, "a b c d e f", runs) == 3);
+    CHECK(runs[0].text == "a" && runs[1].text == "b" && runs[2].text == "c d e f");
+    CHECK(run_one(wrapping(64, 64, "longword", LabelRole::area, LabelSide::center, 10),
+                  wrapped_label) == 1);
+    CHECK(label_runs(wrapped_label, "longword", runs) == 1 && runs[0].text == "longword");
+    CHECK(run_one(wrapping(64, 64, "aaaa bbbb", LabelRole::area, LabelSide::center, 0),
+                  wrapped_label) == 1 &&
+          wrapped_label.line_count == 0);
     return TEST_MAIN_RESULT();
 }

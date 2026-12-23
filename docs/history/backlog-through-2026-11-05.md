@@ -1,6 +1,6 @@
 # Globe — groomed backlog
 
-**As of 2026-11-03; checked against `main` at `dae1ef3`.** This is the **current planning index**, not a substitute for [design decisions](adr/0001-m2-to-m5-decisions.md), [architecture as built](architecture.md), [performance evidence](perf/README.md), or [agent handoff/safety rules](handoff.md). Historical plans and rejected experiments remain in the ADR and experiment notes, **not** as live instructions here. GL IDs are internal backlog identifiers, not GitHub issue numbers.
+**As of 2026-11-03; checked against `main` at `dae1ef3`.** This is the **current planning index**, not a substitute for [design decisions](../adr/0001-m2-to-m5-decisions.md), [architecture as built](../architecture.md), [performance evidence](../perf/README.md), or [agent handoff/safety rules](handoff.md). Historical plans and rejected experiments remain in the ADR and experiment notes, **not** as live instructions here. GL IDs are internal backlog identifiers, not GitHub issue numbers.
 
 ## Product and engineering policy
 

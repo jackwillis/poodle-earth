@@ -124,6 +124,24 @@ struct AfTest {
         return out;
     }
     // The adapter's own native image (what resend() would send).
+    // The toolbar's Country Names box, read back from the server.
+    static Pixels toolbar_names_box(App& app) {
+        XSync(app.dpy_, False);
+        constexpr int kBoxW = 123, kBoxH = 23;
+        Pixels out(static_cast<std::size_t>(kBoxW) * kBoxH, 0);
+        XImage* img =
+            XGetImage(app.dpy_, app.toolbar_, 8, kToolbarHeight, kBoxW, kBoxH, AllPlanes, ZPixmap);
+        CHECK(img != nullptr);
+        if (img == nullptr)
+            return out;
+        const unsigned long m = mask(app);
+        for (int y = 0; y < kBoxH; ++y)
+            for (int x = 0; x < kBoxW; ++x)
+                out[static_cast<std::size_t>(y) * kBoxW + x] =
+                    static_cast<std::uint32_t>(XGetPixel(img, x, y) & m);
+        XDestroyImage(img);
+        return out;
+    }
     static Pixels native(const App& app) {
         Pixels out(static_cast<std::size_t>(kW) * kH, 0);
         const auto* base = reinterpret_cast<const std::uint8_t*>(app.image_->data);
@@ -146,7 +164,7 @@ struct AfTest {
             const Framebuffer& shown =
                 probe.begin(app.overlays_, *app.fb_, app.model_.camera,
                             static_cast<std::int64_t>(std::time(nullptr)), settled,
-                            bar_progress(app.model_, app.runner_.job()));
+                            bar_progress(app.model_, app.runner_.job()), app.model_.selection);
             CHECK(convert_pixels_generic(shown, app.format_, bytes.data(), stride));
             probe.end();
         } else {
@@ -227,7 +245,8 @@ struct AfTest {
 
     static void start_scene(App& app) {
         CHECK(app.init());
-        app.country_names_ = false; // first experiment: no native label overlay
+        app.country_names_ = false; // The expected frame excludes native label overlays.
+        app.city_names_ = false;
         XMoveWindow(app.dpy_, app.win_, 0, 0);
         XMoveWindow(app.dpy_, app.toolbar_, 0, 400);
         drain(app, Arm::P); // map/configure/initial Expose; ignored while need_redraw_ is set
@@ -443,6 +462,338 @@ struct AfTest {
         }
     }
 
+    // --- #263 lifecycle: turn -> pause -> held toggle -> uncover -> release. ---
+    // `Stage` says how far the held drag got when the toggle arrives. Moving: no pause, nothing
+    // refined. Start: refinement started, no step yet, so only the toggle puts the working frame
+    // ahead. Mid: substantial unfinished refinement. Tail: refinement finished while held.
+    enum class Stage : std::uint8_t { Moving, Start, Mid, Tail };
+    // `Toggle` is how the setting changes. Real: the production event (a 'd' key press, a click on
+    // a toolbar name box). Convert: the pre-#263 reshow, which converted the live frame (negative
+    // control). Unmarked: the pre-fix name toggle, which changed the setting and nothing else
+    // (negative control).
+    enum class Toggle : std::uint8_t { Real, Convert, Unmarked };
+    enum class What : std::uint8_t { Night, CountryNames };
+    static const char* stage_name(Stage v) {
+        switch (v) {
+        case Stage::Moving:
+            return "moving";
+        case Stage::Start:
+            return "start";
+        case Stage::Mid:
+            return "mid";
+        case Stage::Tail:
+            return "tail";
+        }
+        return "?";
+    }
+    static const char* toggle_name(Toggle t) {
+        switch (t) {
+        case Toggle::Real:
+            return "real";
+        case Toggle::Convert:
+            return "ctl-convert";
+        case Toggle::Unmarked:
+            return "ctl-unmarked";
+        }
+        return "?";
+    }
+    static void send_key(App& app, KeySym sym) {
+        XEvent ev{};
+        ev.xkey.type = KeyPress;
+        ev.xkey.display = app.dpy_;
+        ev.xkey.window = app.win_;
+        ev.xkey.keycode = XKeysymToKeycode(app.dpy_, sym);
+        XSendEvent(app.dpy_, app.win_, False, KeyPressMask, &ev);
+    }
+    static void click_country_names(App& app) {
+        XEvent ev{};
+        ev.xbutton.type = ButtonPress;
+        ev.xbutton.display = app.dpy_;
+        ev.xbutton.window = app.toolbar_;
+        ev.xbutton.button = Button1;
+        ev.xbutton.x = 20;
+        ev.xbutton.y = kToolbarHeight + 10;
+        XSendEvent(app.dpy_, app.toolbar_, False, ButtonPressMask, &ev);
+    }
+    // Runs refinement while held as `stage` asks. Returns false if the state was not reached.
+    static bool hold_to(App& app, Stage stage, Pixels& r0, Pixels& n0) {
+        render(app);
+        const std::uint64_t base = 100000;
+        app.apply(Tick{base});
+        app.apply(PointerDown{base + 1, 100.0, 75.0});
+        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        CHECK(presentation_held(app.model_));
+        render(app); // the moving frame: approved
+        r0 = window(app);
+        n0 = native(app);
+        CHECK(diff_count(r0, n0) == 0);
+        if (stage == Stage::Moving)
+            return presentation_held(app.model_) && app.model_.stage == QualityStage::Moving;
+        app.apply(Tick{base + 10 + kDragPauseMs});
+        app.apply(Tick{base + 10 + kDragPauseMs + kRefineDelayMs});
+        if (!app.runner_.active() || !presentation_held(app.model_))
+            return false;
+        // Mid: at least six bands withheld, as in enter_hold, with the job still running.
+        const auto bands0 = app.refine_bands_;
+        for (std::size_t guard = 0; stage != Stage::Start && app.runner_.active(); ++guard) {
+            app.refine_step();
+            if (stage == Stage::Mid && app.refine_bands_ - bands0 >= 6)
+                break;
+            if (guard > 2000000)
+                return false;
+        }
+        if (stage == Stage::Mid) {
+            const std::size_t threshold =
+                std::max<std::size_t>(64, static_cast<std::size_t>(kW) * kH / 200);
+            CHECK(diff_count(live(app, true), n0) >= threshold); // substantially ahead
+        }
+        return stage == Stage::Tail ? !app.runner_.active() : app.runner_.active();
+    }
+
+    static void lifecycle(Display* display, const Scene& scene, ElevationPacks& packs, What what,
+                          Stage stage, Toggle toggle, int depth) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".life." +
+                                (what == What::Night ? "night." : "names.") + stage_name(stage) +
+                                "." + toggle_name(toggle);
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app); // both name layers off; Night off
+        if (what == What::CountryNames && app.label_gc_ == nullptr) {
+            line((tag + ".skipped_no_label_font").c_str(), "1");
+            return;
+        }
+        CHECK(!app.overlays_.night());
+        Pixels r0, n0;
+        const bool reached = hold_to(app, stage, r0, n0);
+        CHECK(reached);
+        if (!reached)
+            return;
+        const auto generation = app.model_.generation;
+        const auto* job = app.runner_.job();
+        const double progress = job != nullptr ? job->progress() : -1.0;
+        const auto f_before = fb_hash(app);
+        const auto renders = app.t_.render_ms.size();
+        const auto labels0 = app.labels_drawn_;
+        const auto c0 = counts(app);
+
+        const Pixels box0 = toolbar_names_box(app);
+        // The toggle, while held. The requested setting changes at once in every arm.
+        switch (toggle) {
+        case Toggle::Real:
+            if (what == What::Night)
+                send_key(app, XK_d);
+            else
+                click_country_names(app);
+            drain(app, Arm::P);
+            break;
+        case Toggle::Convert:
+        case Toggle::Unmarked:
+            if (what == What::Night)
+                app.overlays_.toggle_night();
+            else
+                app.country_names_ = !app.country_names_;
+            if (toggle == Toggle::Convert)
+                app.upload(0, app.fb_->height());
+            break;
+        }
+        CHECK(what == What::Night ? app.overlays_.night() : app.country_names_);
+        const Pixels after_toggle = window(app);
+        const auto c1 = counts(app);
+        line((tag + ".uploads_on_toggle").c_str(), n(c1.uploads - c0.uploads));
+        line((tag + ".D_toggle_vs_approved").c_str(), n(diff_count(after_toggle, r0)));
+        // The composed working frame with the new setting differs from the approved image, so the
+        // checks below cannot pass by coincidence (names: labels are not part of the composed
+        // frame; their draws are counted instead).
+        const Pixels live_now = live(app, true);
+        if (what == What::Night)
+            CHECK(diff_count(live_now, r0) > 0);
+        if (toggle == Toggle::Convert) {
+            if (what == What::Night)
+                CHECK(diff_count(after_toggle, r0) > 0); // the control shows unapproved pixels
+        } else {
+            CHECK(c1.uploads == c0.uploads);
+            CHECK(diff_count(after_toggle, r0) == 0);
+            CHECK(app.labels_drawn_ == labels0);
+        }
+        if (toggle == Toggle::Real)
+            CHECK(app.upload_dirty_); // marked ahead of the approved image
+        // The toolbar shows the requested setting at once, while the globe keeps the approved
+        // image. Unmarked flips the flag without the handler, so its box must not change: the
+        // check can tell a redrawn toolbar from a stale one. Night has no toolbar box (#263
+        // review).
+        const auto d_box = diff_count(toolbar_names_box(app), box0);
+        line((tag + ".D_toolbar_names_box").c_str(), n(d_box));
+        if (what == What::CountryNames && toggle == Toggle::Real)
+            CHECK(d_box > 0);
+        if (what == What::Night || toggle == Toggle::Unmarked)
+            CHECK(d_box == 0);
+
+        // Uncover while still held: the approved image again, not the toggle and not live work.
+        clear_window(app);
+        CHECK(all_background(window(app), background(app)));
+        const auto cu = drain(app, Arm::P);
+        CHECK(cu.exposes == 1 && cu.uploads == 0);
+        const Pixels uncovered = window(app);
+        line((tag + ".D_uncover_vs_approved").c_str(), n(diff_count(uncovered, r0)));
+        if (toggle != Toggle::Convert) {
+            CHECK(diff_count(uncovered, r0) == 0);
+            CHECK(app.labels_drawn_ == labels0); // held: no names over the approved image
+            if (what == What::Night)
+                CHECK(diff_count(uncovered, live_now) > 0);
+        }
+        // Nothing about the job or the view moved.
+        CHECK(app.model_.generation == generation && app.runner_.job() == job);
+        if (job != nullptr && stage != Stage::Tail)
+            CHECK(app.runner_.job()->progress() == progress);
+        CHECK(fb_hash(app) == f_before);
+        CHECK(app.t_.render_ms.size() == renders);
+
+        // Release.
+        const auto cr0 = counts(app);
+        const auto labels_before_release = app.labels_drawn_;
+        release(app, Arm::P);
+        const auto cr1 = counts(app);
+        const Pixels released = window(app);
+        const Pixels expected = live(app, true);
+        const auto uploads_on_release = cr1.uploads - cr0.uploads;
+        const auto rerenders = app.t_.render_ms.size() - renders;
+        const auto names_drawn = app.labels_drawn_ - labels_before_release;
+        line((tag + ".uploads_on_release").c_str(), n(uploads_on_release));
+        line((tag + ".renders_on_release").c_str(), n(rerenders));
+        line((tag + ".labels_drawn_on_release").c_str(), n(names_drawn));
+        line((tag + ".D_release_vs_expected").c_str(), n(diff_count(released, expected)));
+        if (stage != Stage::Moving) {
+            // A paused release keeps the generation and the job, and renders nothing.
+            CHECK(app.model_.generation == generation && app.runner_.job() == job);
+            CHECK(rerenders == 0);
+        }
+        // At Start only the toggle is ahead (no band yet), so only there can a missing mark show.
+        const bool discriminating = toggle == Toggle::Unmarked && stage == Stage::Start;
+        if (toggle == Toggle::Real || (toggle == Toggle::Unmarked && !discriminating)) {
+            // Published at release, once, with the requested setting, even after the job
+            // finished. From a pause the publication is the retained frame's upload; from Moving
+            // it is the settle render's own upload, and the release adds none of its own.
+            CHECK(uploads_on_release == 1);
+            CHECK(rerenders == (stage == Stage::Moving ? 1U : 0U));
+            if (what == What::Night) {
+                CHECK(diff_count(released, expected) == 0);
+                CHECK(diff_count(released, r0) > 0);
+            } else if (stage != Stage::Moving) {
+                CHECK(names_drawn > 0); // a release from Moving waits for Refine to show names
+            }
+        } else if (discriminating) {
+            // Negative control: without the mark nothing is ahead, so release publishes nothing
+            // and the requested setting is not on screen.
+            CHECK(uploads_on_release == 0 && rerenders == 0);
+            CHECK(diff_count(released, r0) == 0);
+            if (what == What::CountryNames)
+                CHECK(names_drawn == 0);
+        }
+    }
+
+    // A toggle made while held before refinement starts (during the drag pause), released before
+    // the first band (#400 review). Starting the job must keep the toggle's mark: no band has been
+    // withheld yet, so the mark is the only record that the working frame is ahead.
+    static void toggle_before_refine(Display* display, const Scene& scene, ElevationPacks& packs,
+                                     What what, int depth) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".prestart." +
+                                (what == What::Night ? "night" : "names");
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        if (what == What::CountryNames && app.label_gc_ == nullptr) {
+            line((tag + ".skipped_no_label_font").c_str(), "1");
+            return;
+        }
+        render(app);
+        const std::uint64_t base = 100000;
+        app.apply(Tick{base});
+        app.apply(PointerDown{base + 1, 100.0, 75.0});
+        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        render(app); // the moving frame: approved
+        const Pixels r0 = window(app);
+        app.apply(Tick{base + 10 + kDragPauseMs}); // paused: Settle, no job yet
+        CHECK(presentation_held(app.model_) && !app.runner_.active());
+        if (what == What::Night)
+            send_key(app, XK_d);
+        else
+            click_country_names(app);
+        drain(app, Arm::P);
+        CHECK(app.upload_dirty_);
+        const auto jobs = app.refinement_jobs_;
+        const auto bands = app.refine_bands_;
+        app.apply(Tick{base + 10 + kDragPauseMs + kRefineDelayMs}); // the job starts, still held
+        CHECK(app.refinement_jobs_ == jobs + 1 && app.runner_.active());
+        CHECK(presentation_held(app.model_) && app.refine_bands_ == bands);
+        line((tag + ".mark_after_start").c_str(), n(app.upload_dirty_ ? 1 : 0));
+        CHECK(app.upload_dirty_); // still ahead of the approved image
+        CHECK(diff_count(window(app), r0) == 0);
+        const auto c0 = counts(app);
+        const auto renders = app.t_.render_ms.size();
+        const auto labels_before = app.labels_drawn_;
+        release(app, Arm::P);
+        const auto uploads = counts(app).uploads - c0.uploads;
+        line((tag + ".uploads_on_release").c_str(), n(uploads));
+        CHECK(app.refine_bands_ == bands); // released before the first band
+        CHECK(uploads == 1 && app.t_.render_ms.size() == renders);
+        if (what == What::Night) {
+            const Pixels released = window(app);
+            CHECK(diff_count(released, live(app, true)) == 0);
+            CHECK(diff_count(released, r0) > 0);
+        } else {
+            CHECK(app.labels_drawn_ > labels_before);
+        }
+    }
+
+    // A conversion that fails leaves the approved image in place and is not counted as shown
+    // (#263 review). Unreachable in production (make_buffers() validates the format and sizes the
+    // image with the frame); injected here by making the format unsupported for one upload.
+    static void convert_failure(Display* display, const Scene& scene, ElevationPacks& packs) {
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        render(app);
+        // Into Refine with country names on, so the next upload has a label placement due.
+        app.apply(Tick{100000});
+        app.apply(Tick{100000 + kSettleDelayMs});
+        app.apply(Tick{100000 + kSettleDelayMs + kRefineDelayMs});
+        CHECK(app.model_.stage == QualityStage::Refine);
+        render(app);
+        app.country_names_ = app.label_gc_ != nullptr;
+        const bool placement_due =
+            app.labels_wanted() && !app.placement_.valid_for(app.label_key());
+        CHECK(placement_due || app.label_gc_ == nullptr);
+        const Pixels w0 = window(app);
+        const Pixels n0 = native(app);
+        const auto c0 = counts(app);
+        app.overlays_.toggle_night(); // the next good upload must look different
+        const PixelFormat good = app.format_;
+        app.format_.bits_per_pixel = 0;
+        app.tip_visible_ = true; // as if a tooltip were on the window: it still is after a failure
+        const auto placements = app.label_placements_;
+        app.upload(0, app.fb_->height());
+        app.format_ = good;
+        CHECK(app.convert_failures_ == 1);
+        CHECK(app.tip_visible_ && app.label_placements_ == placements);
+        app.tip_visible_ = false;
+        CHECK(app.upload_dirty_); // the work is still ahead of what is shown
+        CHECK(counts(app).uploads == c0.uploads && counts(app).presents == c0.presents);
+        CHECK(diff_count(window(app), w0) == 0);
+        CHECK(diff_count(native(app), n0) == 0);
+        // Control: the same upload with the real format publishes the change.
+        app.upload(0, app.fb_->height());
+        CHECK(!app.upload_dirty_ && app.convert_failures_ == 1);
+        CHECK(counts(app).uploads == c0.uploads + 1);
+        CHECK(app.label_placements_ == placements + (placement_due ? 1U : 0U));
+        CHECK(diff_count(window(app), w0) > 0);
+    }
+
     // OBSERVATIONS ONLY (no CHECK): related hazards the fix does not address.
     static void observe(Display* display, const Scene& scene, ElevationPacks& packs, int depth) {
         Options options;
@@ -457,6 +808,9 @@ struct AfTest {
             app.overlays_.toggle_night(); // a keyboard overlay toggle is possible during a drag
             app.reshow();
             const Pixels w = window(app);
+            // #263: the held reshow defers; the approved image stays, the live one does not show.
+            CHECK(diff_count(w, s.r0) == 0);
+            CHECK(diff_count(w, live(app, true)) > 0);
             line(
                 (std::string("d") + std::to_string(depth) + ".obs.reshow_during_hold.D_vs_approved")
                     .c_str(),
@@ -494,7 +848,10 @@ struct AfTest {
 // NOLINTEND(bugprone-unchecked-optional-access)
 } // namespace
 
-int main() {
+// With the argument `held-toggles`, runs only the #263 lifecycle scenarios (a separate ctest
+// entry, so each stays within its time limit); otherwise the held-expose scenarios.
+int main(int argc, char** argv) {
+    const bool toggles = argc > 1 && std::strcmp(argv[1], "held-toggles") == 0;
     auto* display = XOpenDisplay(nullptr);
     if (display == nullptr)
         return 2;
@@ -504,6 +861,23 @@ int main() {
     if (!scene || !packs.initialize(kEmbeddedElevationData, kEmbeddedElevationSize))
         return 2;
     const int depth = DefaultDepth(display, DefaultScreen(display));
+    if (toggles) {
+        using S = AfTest::Stage;
+        using T = AfTest::Toggle;
+        using W = AfTest::What;
+        for (const W what : {W::Night, W::CountryNames}) {
+            for (const S stage : {S::Moving, S::Start, S::Mid, S::Tail})
+                AfTest::lifecycle(display, *scene, packs, what, stage, T::Real, depth);
+            for (const S stage : {S::Start, S::Tail})
+                AfTest::lifecycle(display, *scene, packs, what, stage, T::Unmarked, depth);
+        }
+        for (const S stage : {S::Start, S::Mid, S::Tail})
+            AfTest::lifecycle(display, *scene, packs, W::Night, stage, T::Convert, depth);
+        for (const W what : {W::Night, W::CountryNames})
+            AfTest::toggle_before_refine(display, *scene, packs, what, depth);
+        XCloseDisplay(display);
+        return TEST_MAIN_RESULT();
+    }
     for (const Variant variant : {Variant::Min, Variant::Mid, Variant::Tail})
         for (const Arm arm : {Arm::Idle, Arm::P, Arm::L})
             AfTest::run(display, *scene, packs, arm, variant, depth);
@@ -514,6 +888,7 @@ int main() {
         AfTest::no_approved(display, *scene, packs, arm, true, false, depth);
         AfTest::no_approved(display, *scene, packs, arm, true, true, depth);
     }
+    AfTest::convert_failure(display, *scene, packs);
     AfTest::observe(display, *scene, packs, depth);
     XCloseDisplay(display);
     return TEST_MAIN_RESULT();

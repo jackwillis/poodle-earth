@@ -68,6 +68,8 @@ void rebuild_menu_bar() {
     add_item(edit, tr(Str::ItemPaste), 'V');
     add_item(edit, tr(Str::ItemClear));
     add_divider(edit);
+    add_item(edit, tr(Str::ItemFind), 'F', true);
+    add_divider(edit);
     add_item(edit, tr(Str::ItemPreferences), ',', true);
     titled(kViewMenu, tr(Str::MenuView), &view);
     add_item(view, tr(Str::ItemZoomIn), '+');
@@ -85,6 +87,7 @@ void rebuild_menu_bar() {
     add_item(view, tr(Str::ItemNight), 'D');
     add_item(view, tr(Str::ItemMeasure), 'M');
     add_item(view, tr(Str::ItemCountryNames));
+    add_item(view, tr(Str::ItemCityNames));
     for (MenuHandle menu : {apple, file, edit, view})
         InsertMenu(menu, 0);
     AppendResMenu(apple, 'DRVR');

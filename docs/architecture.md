@@ -1,28 +1,78 @@
-# Architecture — as built, revised 2026-11-07
+# Architecture — as built
 
-The [ADR](adr/0001-m2-to-m5-decisions.md) records decisions; [backlog](backlog.md) separates current
-code from later surface/pass/theme and fetch work.
+The [decision records](adr/) explain the architecture. The [backlog](backlog.md) tracks later work.
 
 | Layer | Responsibilities |
 | --- | --- |
-| `include/globe`, `src/core` | Geometry/projection, camera interaction, pure Model/Msg/update/Effects, quality/style selection, cursor/button intent, spherical country and visible-city picking |
-| `src/data` | Strict bounded zero-copy GATL, GELV, GPOL and GPLC readers, CRC and endian handling |
-| `src/render` | RGB565 framebuffer, exact lines and spans, shaded triangles, cached scene vectors/caps, bounded cancellable terrain jobs (line layer, ring passes, limb pass), city markers, and the pieces both front ends share: `RefineRunner`, `ZoomPreview`, `ShownFrame` and the overlays (night, measure, country, progress bar) |
+| `include/globe`, `src/core` | Geometry/projection, camera interaction, pure Model/Msg/update/Effects, pack-local selection, quality/style, cursor/button intent, trace parsing and formatting, shared font roles |
+| `src/data` | Bounded GATL, GELV, GPOL and GPLC pack views, GGRD decoding for land classes, CRC and endian handling |
+| `src/render` | RGB565 framebuffer, exact lines and spans, shaded triangles, cached scene vectors/caps, bounded cancellable terrain jobs (line layer, ring passes, limb pass), country and city picking with the core, city markers, portable label placement (`label_layout`), city hover lookup and dwell (`hover_name`), `RefineRunner`, `ZoomPreview`, `ShownFrame`, and night, measure, country highlight, progress, scale and compass overlays |
 | `src/platform/common` | Pixel-layout conversion, file/import bounds, CLI/timing helpers and the clock seam |
-| `src/platform/x11` | Main window, utility toolbar and looks palette, native cursor mapping, scrolling information window, select-based one-shot wakes, XImage conversion/submission/readback |
-| `src/platform/os9` | Classic non-Carbon PowerPC application, GWorld/CopyBits with adaptive row slices, Toolbox information card, Microseconds and GetDateTime clocks, wake-driven WaitNextEvent |
+| `src/platform/x11` | Main window, utility toolbar and looks palette, native cursor mapping, scrolling information window, native labels and city tooltip, select-based wakes, XImage conversion/submission/readback |
+| `src/platform/os9` | Classic non-Carbon PowerPC application, GWorld/CopyBits with adaptive row slices, Toolbox information card and native labels, Microseconds and GetDateTime clocks, wake-driven WaitNextEvent |
 | `src/platform/bench` | Trace replay, refinement profiler, line-layer and zoom-preview timing and isolated moving-base timing |
 | `tools` | Modern pack builders, embedded resources, policy/portability checks, edition builds and size experiments |
 
-Portable code has no OS headers or clock reads. Time enters messages; update returns redraw,
-present-only, quit and replacement-wake effects. Repaint keeps active refinement. On X11, an
-Expose while a drag holds presentation resends the previously packed XImage; outside a hold it
-still converts the current frame again (`upload`). Classic update events are platform-specific
-and not covered by that X11 rule. A click below drag slop changes no camera, stage, generation or render request; an
-active drag, camera/size/data/style change invalidates old screen work. The replay remains deterministic.
+Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
+such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
+packed XImage when a frame is valid and redraws native labels when `labels_ready` allows them.
+Classic update events use their own presentation path.
 
-Sources, cached unit vectors, shading indices and workspaces allocate at load; frame paths
-allocate nothing (a refinement job allocates its line layer and snapshot buffer when it starts).
+### Compositing order
+
+Both front ends build what is on screen in this fixed order. A future layer declares which step
+it belongs to and what invalidates it; there is no general layer framework.
+
+1. The terrain framebuffer, written by `RefineRunner` and the moving-frame renderer.
+2. `ShownFrame` raster overlays on a copy, or on stashed rows of the frame (night, measure,
+   country highlight, scale, compass, progress bar). Clearing one needs no re-render.
+3. Conversion into the native image: the packed `XImage` on X11, the GWorld on Classic.
+4. Native-font labels: country names, then large cities, then the other cities.
+   - Classic draws them into the GWorld right after conversion, clipped to the converted rows,
+     so every `CopyBits` slice and update event carries them and no copy erases them.
+   - X11 cannot draw text into an `XImage`, so it draws them on the window after step 5. Every
+     `XPutImage` over their rows erases them, and X11 draws again the labels whose boxes meet
+     the uploaded rows (`label_meets_rows`).
+5. The native pixel copy: `XPutImage` of the uploaded rows on X11, `CopyBits` of a GWorld row
+   slice on Classic.
+6. The X11 hover tooltip, on the window.
+
+Labels appear from the first Refine frame after release (`labels_ready`: `stage == Refine` and
+presentation not held by a drag), over terrain that may still be refining. Overlays, hover and
+the progress bar wait for `frame_settled`. Each front end places labels once per
+`LabelPlacementKey` (generation, viewport size, which name sets are on, a font revision) and
+redraws from that placement on every other conversion, upload or resend
+(`include/globe/label_cache.hpp`, #256).
+
+A click below drag slop can request a pick without changing the camera, stage or generation.
+The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
+`Selection` in `Model` without changing the camera, stage or generation. The value is empty
+(`Nothing`) or a pack-local country or place index. The front ends use it for country
+highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
+and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
+`picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
+with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
+CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old
+screen work. Wheel and core commands keep the current stage, generation and refinement work
+when they leave the camera, rendered layers and terrain style unchanged. This includes zoom at
+either limit, aligning an already north-up view and switching drag modes. The drag mode still
+changes how subsequent input moves the camera.
+
+Atlas views borrow their backing bytes. Decoded grids, cached unit vectors, shading indices and
+workspaces allocate at load. Refinement can allocate a line layer and pixel list when a job starts,
+and the zoom preview allocates its snapshot framebuffer as needed. Overlay compositions can
+allocate a copy when the frame size changes. `Overlays` reuses `HighlightScratch` for the full
+country dither fill. Its ring, polygon and crossing vectors grow if a view or country needs more
+capacity. The standalone fill overload creates its own scratch. The zoom column table and
+stashed rows in `ShownFrame` also grow on demand and reuse capacity.
+`tests/test_steady_alloc.cpp` checks for zero counted C++ allocations in repeat highlight
+composes, shown frames and zoom previews after warm-up on the host. This evidence applies to
+those inputs and capacities.
+
+The label placer uses fixed working storage and caller-supplied spans. The front ends reserve
+candidate and marker-box vectors, and X11 also reserves its drawn-city index vector. Those
+reserves are a caller responsibility.
+
 Only the current generation/token may use a terrain projection workspace. Moving views draw
 outlines, or, while only the zoom changes, a scaled copy of the last finished terrain frame with
 fresh lines on top (`ZoomPreview`). A settled refinement draws its lines into a private layer first
@@ -30,12 +80,21 @@ and shows them, then paints the terrain in 16 ring passes outward from the view 
 final pass over the cells clipped at the horizon, compositing the layer after each pass; the final
 image is defined by the order in `docs/refinement-order.md` and does not depend on the focus or on
 what was on screen before. Antarctica and water classification precede palette lookup. Runtime
-formats remain unchanged by these appearance choices.
+formats remain unchanged by these appearance choices. A finished refinement reports its own
+generation and level. Aborted work stays unfinished in presentation and does not advance the
+refinement level, mark a new settled camera or publish a final frame.
+Each front end registers the elevation grids it can supply with `RegisterElevation`, and the model
+chooses refinement levels only from those. A terrain job given a grid whose dimensions differ from
+those registered for its level (or a grid for a level with none) is refused before it draws:
+`RefineRunner::start` returns false and the outcome reports a grid mismatch. The check compares
+dimensions only. A level with nothing registered refines vectors only.
 
 X11 sleeps in select when idle; OS 9 uses WaitNextEvent with a long interruptible wait and a mouse
 region. A pending stage deadline or bounded refinement work wakes the loop. RGB565 converts to
 XImage masks/order or big-endian QuickDraw RGB555, then submits complete regions. X11 readback
-checks both 16- and 24-bit private displays; real X11 display timing remains unverified, and OS 9 has run only on the owner's machines (bare OS 9 on 2026-11-07).
+is exercised at 16- and 24-bit depths under Xvfb. The [v0.1.3 release notes](release-notes-0.1.3.md)
+record owner acceptance on a Power Mac G4 running OS 9 for build `6194516`. Current code changes
+need their own native evidence.
 
 The full and floppy builds select data/front end at build time. Full includes country/city data
 and local elevation imports; the OS 9 proof is intentionally smaller. Baked arrays remain immutable.
@@ -45,4 +104,4 @@ and [toolchain evidence](toolchain.md) document practical limits.
 
 ## Planned entity/navigation boundary
 
-The [2026-11-10 product brief](design/product-direction-2026-11-10.md) extends the atlas direction. [Draft ADR 0005](adr/0005-entity-identity-and-navigation.md) and the [shared interface proposal](design/entity-navigation-contract.md) describe future stable identities, bounded resource-independent navigation references and native-font label interaction. These are design contracts awaiting prototypes and review, not changes to the as-built layers above. Existing research allocations remain proposed concepts; production GPOL/GPLC readers and Model/Msg behavior are unchanged.
+The [2026-11-10 product brief](design/product-direction-2026-11-10.md) extends the atlas direction. [Draft ADR 0005](adr/0005-entity-identity-and-navigation.md) and the [shared interface proposal](design/entity-navigation-contract.md) describe future stable identities, bounded resource-independent navigation references and native-font label interaction. These are design contracts awaiting prototypes and review, not changes to the as-built layers above. Production picking uses the row indices supplied by GPOL/GPLC. Stable reference publication, resolver results and navigation history remain proposals.

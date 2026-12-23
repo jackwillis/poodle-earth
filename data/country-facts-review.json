@@ -1,0 +1,30 @@
+{
+  "format": "Poodle Earth country facts review, version 1",
+  "approval": "A row and the fields it lists are approved when the owner merges the pull request that adds or changes them. build_countries.py --facts reads this file; no other row shows facts.",
+  "source": {
+    "file": "ne_110m_admin_0_countries.zip",
+    "dataset": "Natural Earth 1:110m Admin 0 Countries",
+    "version": "5.1.1",
+    "sha256": "0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110"
+  },
+  "edition": {
+    "pack": "data/countries.gpol",
+    "count": 177,
+    "crc32": "0x0867e231"
+  },
+  "fields": {
+    "region": "SUBREGION of the source record: Natural Earth's world region for the whole record, which its README says roughly follows the United Nations setup. It is a classification of the record, not of every part of its territory."
+  },
+  "rows": [
+    {"row": 2, "admin": "Western Sahara", "ne_id": 1159321223, "wikidata": "Q6250", "show": ["region"],
+     "note": "TYPE Indeterminate; NOTE_BRK 'Self admin.; Claimed by Morocco' is not shown. The card keeps the general note that disputed areas follow Natural Earth."},
+    {"row": 4, "admin": "United States of America", "ne_id": 1159321369, "wikidata": "Q30", "show": ["region"],
+     "note": "Has shipped cities."},
+    {"row": 43, "admin": "France", "ne_id": 1159320637, "wikidata": "Q142", "show": ["region"],
+     "note": "The record includes French Guiana; the region classifies the record as a whole."},
+    {"row": 95, "admin": "North Korea", "ne_id": 1159321181, "wikidata": "Q423", "show": ["region"],
+     "note": "Contains Pyongyang (GPLC Q18808); no capital or city link is shown."},
+    {"row": 127, "admin": "Switzerland", "ne_id": 1159320491, "wikidata": "Q39", "show": ["region"],
+     "note": "No shipped city lies inside it."}
+  ]
+}

@@ -94,6 +94,28 @@ int main(int argc, char** argv) {
     CHECK(on != off);
     toggle();
     CHECK(pixels(d, globe) == on);
+    // The City Names row is the second toggle: it changes the settled frame and restores it.
+    auto toggle_cities = [&] {
+        XEvent e{};
+        e.xbutton.type = ButtonPress;
+        e.xbutton.display = d;
+        e.xbutton.window = tools;
+        e.xbutton.button = Button1;
+        e.xbutton.x = 20;
+        e.xbutton.y = kToolbarHeight + 38;
+        XSendEvent(d, tools, False, ButtonPressMask, &e);
+        XFlush(d);
+        usleep(150000);
+    };
+    // With the country names off no country label can take a city's place, so the toggle shows.
+    toggle();
+    const auto cities_on = pixels(d, globe);
+    toggle_cities();
+    CHECK(pixels(d, globe) != cities_on);
+    toggle_cities();
+    CHECK(pixels(d, globe) == cities_on);
+    toggle();
+    CHECK(pixels(d, globe) == on);
     XEvent press{};
     press.xbutton.type = ButtonPress;
     press.xbutton.display = d;
@@ -125,6 +147,15 @@ int main(int argc, char** argv) {
     XSendEvent(d, globe, False, ButtonReleaseMask, &press);
     XFlush(d);
     usleep(2000000);
+    // The pointer rests where the drag ended, perhaps on a city dot, and a tooltip would join the
+    // pixels; take it away so only the labels toggle.
+    XEvent leave{};
+    leave.xcrossing.type = LeaveNotify;
+    leave.xcrossing.display = d;
+    leave.xcrossing.window = globe;
+    XSendEvent(d, globe, False, LeaveWindowMask, &leave);
+    XFlush(d);
+    usleep(300000);
     const auto settled = pixels(d, globe);
     toggle();
     CHECK(pixels(d, globe) != settled);
