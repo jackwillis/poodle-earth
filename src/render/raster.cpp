@@ -52,15 +52,16 @@ bool clip_to_box(double& x0, double& y0, double& x1, double& y1) {
 // Midpoint line along the major axis a (b is the minor axis). Requires a0 <= a1 and a1 - a0 >=
 // |b1 - b0|. The minor coordinate at step k is b0 + sgn * floor((2 * |db| * k + da) / (2 * da)),
 // the closed form of Bresenham's error term, so any sub-range of k can be drawn exactly.
-template <typename Plot>
-void walk(std::int64_t a0, std::int64_t b0, std::int64_t a1, std::int64_t b1, std::int64_t a_min,
-          std::int64_t a_max, Plot plot) {
-    const std::int64_t da = a1 - a0;
-    const std::int64_t db = b1 - b0;
-    const std::int64_t adb = db < 0 ? -db : db;
-    const std::int64_t sgn = db < 0 ? -1 : 1;
-    const std::int64_t kmin = std::max<std::int64_t>(0, a_min - a0);
-    const std::int64_t kmax = std::min<std::int64_t>(da, a_max - a0);
+// Int is std::int32_t when every intermediate fits (draw_line checks the length against
+// kInt32WalkMax), otherwise std::int64_t; both give the same pixels.
+template <typename Int, typename Plot>
+void walk(Int a0, Int b0, Int a1, Int b1, Int a_min, Int a_max, Plot plot) {
+    const Int da = a1 - a0;
+    const Int db = b1 - b0;
+    const Int adb = db < 0 ? -db : db;
+    const Int sgn = db < 0 ? -1 : 1;
+    const Int kmin = std::max<Int>(0, a_min - a0);
+    const Int kmax = std::min<Int>(da, a_max - a0);
     if (kmin > kmax) {
         return;
     }
@@ -68,10 +69,10 @@ void walk(std::int64_t a0, std::int64_t b0, std::int64_t a1, std::int64_t b1, st
         plot(a0, b0);
         return;
     }
-    const std::int64_t num = 2 * adb * kmin + da;
-    std::int64_t b = b0 + sgn * (num / (2 * da));
-    std::int64_t r = num % (2 * da);
-    for (std::int64_t k = kmin; k <= kmax; ++k) {
+    const Int num = 2 * adb * kmin + da;
+    Int b = b0 + sgn * (num / (2 * da));
+    Int r = num % (2 * da);
+    for (Int k = kmin; k <= kmax; ++k) {
         plot(a0 + k, b);
         r += 2 * adb;
         if (r >= 2 * da) {
@@ -81,12 +82,23 @@ void walk(std::int64_t a0, std::int64_t b0, std::int64_t a1, std::int64_t b1, st
     }
 }
 
-// Call only after finite input has been confined to the safety box. Truncation is floor for
-// nonnegative values; negative nonintegers need one more step toward minus infinity.
-std::int64_t floor_coordinate(double v) {
-    const auto truncated = static_cast<std::int64_t>(v);
+// Call only after finite input has been confined to the safety box, so |v| <= kBox and the result
+// fits in 32 bits. A 32-bit conversion is inline on PPC32, where a 64-bit one is a library call
+// (__fixdfdi). Truncation is floor for nonnegative values; negative nonintegers need one more
+// step toward minus infinity.
+std::int32_t floor_coordinate(double v) {
+    const auto truncated = static_cast<std::int32_t>(v);
     return truncated - (v < static_cast<double>(truncated) ? 1 : 0);
 }
+
+// Longest major-axis length the 32-bit walk handles. walk's intermediates stay below
+// 2 * da * da + 4 * da, which is at most 2^31 - 1 up to da = 32767. Longer lines use 64-bit
+// arithmetic, which on PPC32 divides through library calls (__divdi3, __moddi3).
+constexpr std::int32_t kInt32WalkMax = 32767;
+static_assert(2LL * kInt32WalkMax * kInt32WalkMax + 4LL * kInt32WalkMax <= INT32_MAX,
+              "the 32-bit walk must not overflow");
+// Coordinates are confined to the clip box, so they and their differences fit in 32 bits.
+static_assert(2.0 * kBox + 1.0 < 2147483647.0, "clip box coordinates must fit in 32 bits");
 
 } // namespace
 
@@ -99,32 +111,45 @@ void draw_line(Framebuffer& fb, double x0, double y0, double x1, double y1, Rgb5
     if (!inside && !clip_to_box(x0, y0, x1, y1)) {
         return;
     }
-    std::int64_t ax = floor_coordinate(x0);
-    std::int64_t ay = floor_coordinate(y0);
-    std::int64_t bx = floor_coordinate(x1);
-    std::int64_t by = floor_coordinate(y1);
+    std::int32_t ax = floor_coordinate(x0);
+    std::int32_t ay = floor_coordinate(y0);
+    std::int32_t bx = floor_coordinate(x1);
+    std::int32_t by = floor_coordinate(y1);
     if (std::max(ay, by) < fb.first_row() || std::min(ay, by) >= fb.end_row()) {
         return;
     }
-    const auto absval = [](std::int64_t v) { return v < 0 ? -v : v; };
+    const auto absval = [](std::int32_t v) { return v < 0 ? -v : v; };
+    // set_pixel ignores the minor coordinate when it is outside the buffer; its range is within
+    // +-1e6 (the clip box), so the int conversion is safe.
+    const auto plot_xy = [&](auto x, auto y) {
+        fb.set_pixel(static_cast<int>(x), static_cast<int>(y), color);
+    };
+    const auto plot_yx = [&](auto y, auto x) {
+        fb.set_pixel(static_cast<int>(x), static_cast<int>(y), color);
+    };
     if (absval(bx - ax) >= absval(by - ay)) {
         if (ax > bx) { // canonical direction: a line and its reverse draw the same pixels
             std::swap(ax, bx);
             std::swap(ay, by);
         }
-        // set_pixel ignores the minor coordinate when it is outside the buffer; its range is
-        // within +-1e6 (the clip box), so the int conversion is safe.
-        walk(ax, ay, bx, by, 0, fb.width() - 1, [&](std::int64_t x, std::int64_t y) {
-            fb.set_pixel(static_cast<int>(x), static_cast<int>(y), color);
-        });
+        const std::int32_t x_last = fb.width() - 1;
+        if (bx - ax <= kInt32WalkMax) {
+            walk<std::int32_t>(ax, ay, bx, by, 0, x_last, plot_xy);
+        } else {
+            walk<std::int64_t>(ax, ay, bx, by, 0, x_last, plot_xy);
+        }
     } else {
         if (ay > by) {
             std::swap(ax, bx);
             std::swap(ay, by);
         }
-        walk(ay, ax, by, bx, fb.first_row(), fb.end_row() - 1, [&](std::int64_t y, std::int64_t x) {
-            fb.set_pixel(static_cast<int>(x), static_cast<int>(y), color);
-        });
+        const std::int32_t y_first = fb.first_row();
+        const std::int32_t y_last = fb.end_row() - 1;
+        if (by - ay <= kInt32WalkMax) {
+            walk<std::int32_t>(ay, ax, by, bx, y_first, y_last, plot_yx);
+        } else {
+            walk<std::int64_t>(ay, ax, by, bx, y_first, y_last, plot_yx);
+        }
     }
 }
 

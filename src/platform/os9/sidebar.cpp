@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jack Willis
 #include "sidebar.hpp"
 #include "globe/wrap.hpp"
+#include "role_fonts.hpp"
 #include <Events.h>
 #include <Quickdraw.h>
 #include <algorithm>
@@ -118,13 +119,15 @@ void Sidebar::draw_card() {
     Rect body{static_cast<short>(card_area_.top + 1), static_cast<short>(card_area_.left + 1),
               card_area_.bottom, static_cast<short>(card_area_.right - kBar)};
     EraseRect(&body);
-    TextFont(0);
-    TextSize(12);
     unsigned char line[64];
-    TextFace(bold);
+    // The heading is the card_heading role, Helvetica Bold (Geneva, then the system font, if
+    // missing). The body stays in the system font for now (#367).
+    use_font(classic_font(FontRole::card_heading));
     to_pascal(line, card_.title);
     MoveTo(static_cast<short>(area_.left + kMargin), static_cast<short>(card_area_.top + 16));
     DrawString(line);
+    TextFont(0);
+    TextSize(12);
     TextFace(normal);
     const unsigned last = std::min(wrapped_.count, offset_ + visible_lines());
     for (unsigned i = offset_; i < last; ++i) {
