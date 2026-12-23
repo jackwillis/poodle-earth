@@ -98,6 +98,8 @@ class TerrainScene {
     // limb cell reached, or where it stopped (cell_count() at the end), so one call stays bounded.
     std::size_t skip_to_limb(std::size_t from, std::size_t budget) const;
     CellBands cell_bands(std::size_t index) const { return bands_[index]; }
+    // Rows drawn as ice where they hold land: the first rows, whose center is south of -60 degrees.
+    std::uint32_t polar_rows() const { return polar_rows_; }
     void draw_cell(Framebuffer& fb, std::size_t index, int band, int band_rows,
                    TerrainStyle style = TerrainStyle::Relief, bool smooth = true) const;
 
@@ -120,6 +122,10 @@ class TerrainScene {
     std::array<std::array<Rgb565, 256>, kLandClassCount> class_colors_{};
     std::unique_ptr<std::uint8_t[]> class_cells_;
     unsigned first_land_ = 256;
+    // Rows whose center latitude is below -60 degrees, where land is drawn as ice. Rows run south
+    // to north, so they are the first polar_rows_ rows; create() counts them with the expression
+    // draw_cell used per cell, which keeps four divides per cell out of the settle.
+    std::uint32_t polar_rows_ = 0;
     std::uint64_t token_ = 0;
 };
 constexpr Rgb565 kMovingLand = rgb565(160, 160, 160);

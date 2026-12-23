@@ -1,8 +1,10 @@
 # Local elevation packs
 
-The X11 full edition normally embeds one-degree and half-degree grids. It accepts
-`--elevation FILE`, repeated up to three times; explicit imports use the one-degree base plus
-those user packs instead of the optional built-in half-degree pack. Files are read only at
+Like the OS 9 edition, the X11 edition embeds the one-degree grid alone, so a default settle
+refines once (#368). It accepts `--elevation FILE`, repeated up to three times; imports are
+added to the one-degree base. The committed half-degree pack, `data/elevation-0.5deg.gelv`, is
+one such import: `--elevation data/elevation-0.5deg.gelv` paints half-degree terrain over the
+one-degree image when the view is zoomed in far enough. Files are read only at
 startup, validated as global 2:1 equal-angle GELV grids. There is no network access. The current
 OS 9 floppy edition uses its embedded one-degree grid and has no command-line import path.
 

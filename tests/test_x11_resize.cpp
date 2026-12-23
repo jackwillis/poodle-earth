@@ -171,6 +171,38 @@ struct ResizeTest {
         XClearArea(app.dpy_, app.win_, 0, 0, 0, 0, True);
         drain(app); // real Expose; the retained frame must be uploaded again
     }
+    // #358: a window manager shrinks the window before the app sees its ConfigureNotify. The
+    // read-back of a frame larger than the window must be skipped, not end the process, and a
+    // real mismatch must still fail.
+    static void verify_race(Display* display, const Scene& scene, ElevationPacks& packs) {
+        Options options;
+        options.width = 320;
+        options.height = 240;
+        options.verify_pixels = true;
+        App app(display, scene, packs, options);
+        CHECK(app.init());
+        XMoveWindow(display, app.win_, 0, 0);
+        drain(app);
+        render(app);
+        expose(app);
+        CHECK(app.pixels_ok_ && app.verified_frames_ > 0 && app.verify_skipped_ == 0);
+        const auto verified = app.verified_frames_;
+        // One row shorter on the server, as KWin did; the event is not processed here.
+        XResizeWindow(display, app.win_, static_cast<unsigned>(320 + StyleWindow::kWidth), 239U);
+        XSync(display, False);
+        CHECK(frame(app).height() == 240);
+        CHECK(app.verify_window()); // skipped: neither a mismatch nor a fatal BadMatch
+        CHECK(app.verified_frames_ == verified && app.verify_skipped_ == 1);
+        // Back to the accepted size. The app now handles both ConfigureNotify events (239, then
+        // 240 rows), renders and publishes; its own uploads verify again on the way.
+        XResizeWindow(display, app.win_, static_cast<unsigned>(320 + StyleWindow::kWidth), 240U);
+        drain(app);
+        render(app);
+        expose(app);
+        CHECK(app.pixels_ok_ && frame(app).height() == 240);
+        // Verification resumed: the uploads at the accepted size compared and matched.
+        CHECK(app.verified_frames_ > verified && app.verify_skipped_ == 1);
+    }
     static void run(Display* display, const Scene& scene, ElevationPacks& packs, Failure point,
                     int requested_width, int requested_height) {
         Options options;
@@ -286,6 +318,7 @@ int main() {
     ElevationPacks packs;
     if (!scene || !packs.initialize(kEmbeddedElevationData, kEmbeddedElevationSize))
         return 2;
+    ResizeTest::verify_race(display, *scene, packs);
     const auto baseline_arrays = live_arrays();
     for (auto point : {Failure::Pixels, Failure::Coverage, Failure::Image, Failure::ImageData}) {
         for (const auto size : {std::pair{400, 300}, std::pair{280, 200}}) {
