@@ -24,6 +24,8 @@ remain under **Unreleased** until the release is published.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.
+- Classic timing builds (not releases) log each launch, settle and quit to a
+  file beside the application, and a host command turns the log into a report.
 
 ## 0.1.5 — 2026-12-15
 
@@ -38,8 +40,6 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
-- Classic timing builds (not releases) log each launch, settle and quit to a
-  file beside the application, and a host command turns the log into a report.
 
 [Multi-system CD image](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) ·
 [Release notes and standalone downloads](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) ·
