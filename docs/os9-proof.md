@@ -131,3 +131,30 @@ Release builds keep the window title "Globe". The settle/copy/turn/step readout 
 now needs a measurement build: `GLOBE_TIMING_TITLE=ON tools/build-os9.sh` (or
 `cmake -S os9 -DGLOBE_TIMING_TITLE=ON`). Name such artifacts distinctly so they are not mistaken
 for a release.
+
+## Timing log (2026-12-13, #254)
+
+A timing build also appends what its title shows to `PoodleEarth-timing.jsonl`, a SimpleText file
+in the folder that holds the application, so a session's numbers reach the host without being
+read off the screen. The owner approved this one file for timing builds only (#254, under the #49
+rule); release builds do not compile the writer and write nothing.
+
+- One JSON object per line. Every line carries the log version, a run identifier made at launch,
+  a sequence number and a kind. `launch` records the build revision, version, Mac OS version,
+  screen size and depth, globe pane size, memory partition and free memory. Each `settle`
+  records the title's fields (settle, copy, slowest turn and step, bands, names, cities) with the
+  time since launch and the pane size. `quit` records the settle count and any lines the program
+  had to drop. The format is in `src/platform/common/timing_log.hpp`.
+- The file is written only between measurements: at launch before any refinement, just after a
+  settle's numbers are taken, and at quit. Each write opens, appends and closes, so a crash keeps
+  every earlier line. If the file cannot be written (a locked volume, a CD, a full disk) the
+  program carries on and the title ends in "log off".
+- After a session, copy the file to the host (a Fetch transfer is fine, including MacBinary) and
+  run `tools/classic_timing_report.py PoodleEarth-timing.jsonl --revision <commit> [--last]`. It
+  prints a Markdown report for the issue. A run is "complete" only if its lines run unbroken from
+  launch to a clean quit. A missing quit (crash, force quit, or a copy taken while running), a
+  cut-off line, a gap, dropped lines or another build make it "inconclusive". A value the log
+  does not hold is "not measured". The report never says a test passed.
+
+Per-drag counts (#346) are not in the log yet: main has no drag counters. They belong in a
+`drag` record once #347 merges.

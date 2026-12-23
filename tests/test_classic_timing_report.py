@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+"""The host report on a Classic timing log (#254): complete, truncated and missing-clean-quit logs,
+and the other ways a log can fall short of complete.
+
+    test_classic_timing_report.py [TEST_TIMING_LOG]
+
+With the path of the test_timing_log program, the complete log is the one the Classic code's own
+formatter writes (its --emit output); without it, a copy of that log kept here.
+"""
+import contextlib
+import io
+import json
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import classic_timing_report as report  # noqa: E402
+
+REVISION = '0123456789abcdef0123456789abcdef01234567'
+
+
+def line(seq, kind, run='1797163200-00a1b2c3', **fields):
+    return json.dumps({'v': 1, 'run': run, 'seq': seq, 'kind': kind, **fields},
+                      separators=(',', ':')) + '\n'
+
+
+def session(run='1797163200-00a1b2c3', settles=2, quit=True, **launch_extra):
+    launch = dict(revision=REVISION, version='0.1.4', timing_build=True, system_version=0x0922,
+                  screen_width=1024, screen_height=768, screen_depth=16, pane_width=840,
+                  pane_height=700, partition_bytes=12 << 20, free_bytes=3 << 20)
+    launch.update(launch_extra)
+    text = line(0, 'launch', run, **launch)
+    for i in range(settles):
+        text += line(1 + i, 'settle', run, t_ms=4000 + 9000 * i, settle_ms=2100 + i, copy_ms=300,
+                     max_turn_ms=41, max_step_ms=17, bands=88, names=14, cities=9,
+                     pane_width=840, pane_height=700, unknown_events=0)
+    if quit:
+        text += line(1 + settles, 'quit', run, t_ms=30000, settles=settles, dropped=0)
+    return text.encode()
+
+
+def run(raw, *args):
+    """(exit status, stdout, stderr) of the report on a file holding `raw`."""
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / 'PoodleEarth-timing.jsonl'
+        path.write_bytes(raw)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                status = report.main([str(path), *args])
+            except SystemExit as exit_:  # argparse usage errors
+                status = exit_.code
+        return status, out.getvalue(), err.getvalue()
+
+
+def macbinary(data, name=b'PoodleEarth-timing.jsonl'):
+    header = bytearray(128)
+    header[1] = len(name)
+    header[2:2 + len(name)] = name
+    header[65:73] = b'TEXTttxt'
+    struct.pack_into('>II', header, 83, len(data), 0)
+    header[122:124] = b'\x81\x81'  # MacBinary II writer and minimum reader versions
+    struct.pack_into('>H', header, 124, report.crc16_xmodem(bytes(header[:124])))
+    return bytes(header) + data + b'\0' * ((-len(data)) % 128)
+
+
+def expect(raw, status, *phrases, args=(), absent=()):
+    got, out, err = run(raw, *args)
+    text = out + err
+    assert got == status, (status, got, text)
+    for phrase in phrases:
+        assert phrase in text, (phrase, text)
+    for phrase in absent:
+        assert phrase not in text, (phrase, text)
+    return text
+
+
+def main():
+    complete = session()
+    if len(sys.argv) > 1:
+        emitted = subprocess.run([sys.argv[1], '--emit'], check=True,
+                                 capture_output=True).stdout
+        # The C++ formatter and this file's copy write the same log, byte for byte.
+        assert emitted == complete, (emitted, complete)
+
+    # Complete: launch to clean quit, unbroken.
+    text = expect(complete, 0, 'Run `1797163200-00a1b2c3`: complete', 'Mac OS 9.2.2',
+                  'screen 1024×768, 16-bit', 'Memory partition 12,288 KB',
+                  'Clean quit 30.0 s after launch; 2 settle(s) logged; 0 record(s) dropped',
+                  '| 2 | 13.0 | 2101 | 300 | 41 | 17 | 88 | 14 | 9 | 840×700 | 0 |',
+                  absent=('inconclusive', 'not measured', 'passed'))
+    assert text.count('\n| ') == 3  # header and two settles
+
+    # Truncated: the copy ends inside the quit line, or inside a settle line.
+    cut_quit = complete[:complete.rindex(b'"settles"')]
+    expect(cut_quit, 1, ': inconclusive', 'line 4 was cut off', 'no clean-quit record')
+    cut_settle = complete[:complete.index(b'"bands"', complete.index(b'"seq":2'))]
+    expect(cut_settle, 1, 'line 3 was cut off', 'no clean-quit record')
+    # Whole JSON but no final end-of-line: the program writes whole lines, so the copy was cut.
+    expect(complete.rstrip(b'\n'), 1, 'line 4 has no end-of-line')
+
+    # Missing clean quit: the program crashed or was killed after its last settle.
+    expect(session(quit=False), 1, ': inconclusive', 'no clean-quit record: the program crashed',
+           'Clean quit: not measured', absent=(': complete',))
+
+    # Launched, then nothing else: no settles, no quit.
+    expect(session(settles=0, quit=False), 1, 'Settles: not measured', 'no clean-quit record')
+
+    # Line endings changed by a text-mode transfer still read the same.
+    expect(complete.replace(b'\n', b'\r'), 0, ': complete')
+    expect(complete.replace(b'\n', b'\r\n'), 0, ': complete')
+
+    # A Fetch MacBinary copy is unwrapped; a damaged header is refused, never guessed at.
+    expect(macbinary(complete), 0, ': complete', 'data fork of a MacBinary file')
+    damaged = bytearray(macbinary(complete))
+    damaged[3] ^= 1
+    expect(bytes(damaged), 2, 'header CRC does not match')
+
+    # A missing record, records the program dropped, and the wrong build are inconclusive.
+    lines = complete.splitlines(keepends=True)
+    expect(b''.join(lines[:1] + lines[2:]), 1, 'is record 2, expected 1 (records are missing)')
+    expect(complete.replace(b'"dropped":0', b'"dropped":3'), 1, 'dropped 3 record(s)')
+    expect(complete, 1, 'ran build 0123456789ab, not abcdef0', args=('--revision', 'abcdef0'))
+    expect(complete, 0, ': complete', args=('--revision', REVISION[:7].upper()))
+    expect(complete, 2, 'at least 7 hex digits', args=('--revision', '0123'))
+    expect(complete.replace(b'"v":1', b'"v":2', 1), 1, 'log version 2')
+    expect(complete.replace(b'"settle"', b'"drag"', 1), 1, "unknown kind 'drag'")
+    expect(lines[1] + lines[0], 1, 'no launch record at the start')
+    expect(complete + lines[2], 1, 'records after the clean-quit record')
+
+    # A value the program did not write is "not measured", never a number.
+    sparse = complete.replace(b',"max_step_ms":17', b'').replace(b',"system_version":2338', b'')
+    expect(sparse, 0, '| 41 | not measured | 88 |', 'Mac OS not measured')
+
+    # Several launches in one file: a crashed run, its cut-off last line (ended by the next launch),
+    # then a complete run. --last reports only the newest.
+    crashed = session(run='1797160000-00000001', quit=False)
+    crashed += b'{"v":1,"run":"1797160000-00000001","seq":3,"kind":"set\n'
+    both = crashed + complete
+    text = expect(both, 1, 'Run `1797160000-00000001`: inconclusive', 'line 4 is not a log record',
+                  'Run `1797163200-00a1b2c3`: complete', '2 run(s)')
+    assert text.index('00000001') < text.index('00a1b2c3')
+    expect(both, 0, '1 run(s)', 'Run `1797163200-00a1b2c3`: complete', args=('--last',),
+           absent=('00000001',))
+
+    # Nothing that reads as a timing log at all.
+    expect(b'', 2, 'no timing-log records')
+    expect(b'hello\n', 2, 'no timing-log records')
+    print('classic timing report: all checks passed')
+
+
+if __name__ == '__main__':
+    main()
