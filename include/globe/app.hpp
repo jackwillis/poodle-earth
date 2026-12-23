@@ -71,7 +71,7 @@ struct Model {
     bool refine_active = false, refine_first = true;
     TerrainStyle terrain_style = TerrainStyle::Map;
     Preferences prefs;   // units; changed by SetPreferences, never redraws the globe
-    Selection selection; // changed only by PickResolved; moves no camera and starts no render
+    Selection selection; // set by PickResolved (no camera move) and FindChosen (which centres)
     Camera camera;
     Layers layers;
     DragMode drag_mode;
@@ -154,8 +154,19 @@ struct PickResolved {
     Selection selection;
 };
 
-using Msg = std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint,
-                         Tick, RegisterElevation, RefinementFinished, SetPreferences, PickResolved>;
+// A Find result was chosen (#393, first slice): select it and turn the globe north-up onto
+// `anchor`, keeping the zoom. The front end resolves the anchor from its catalog (find_anchor), so
+// no lookup happens in update(). Interim: there is no Back history. Draft ADR 0005 calls a camera
+// move like this a navigation; when its history lands this becomes NavigateRequested, and Back
+// covers Find too (docs/design/find-index.md). A non-finite or out-of-range anchor only selects.
+struct FindChosen {
+    std::uint64_t time_ms;
+    Selection selection;
+    LatLon anchor;
+};
+using Msg =
+    std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint, Tick,
+                 RegisterElevation, RefinementFinished, SetPreferences, PickResolved, FindChosen>;
 
 struct Effects {
     std::optional<Refine> refine;

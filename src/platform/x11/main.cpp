@@ -42,6 +42,7 @@
 #include "cli.hpp"
 #include "clock.hpp"
 #include "elevation_packs.hpp"
+#include "find_window.hpp"
 #include "frame_stats.hpp"
 #include "globe/app.hpp"
 #include "globe/atlas.hpp"
@@ -149,6 +150,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             country_scene_ = CountryScene::create(*countries_);
             country_labels_ = countries_->label_candidates();
         }
+        find_.emplace(dpy_, countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         overlays_.attach(countries_ ? &*countries_ : nullptr,
                          country_scene_ ? &*country_scene_ : nullptr, places_ ? &*places_ : nullptr,
                          place_scene_ ? &*place_scene_ : nullptr);
@@ -217,6 +219,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                         32, PropModeReplace, reinterpret_cast<const unsigned char*>(&kind), 1);
         XSetWMProtocols(dpy_, toolbar_, &wm_delete_, 1);
         XSelectInput(dpy_, toolbar_, ExposureMask | ButtonPressMask | KeyPressMask);
+        // Find (#393): a separate utility window, placed provisionally beside the toolbar (#148).
+        if (find_) {
+            find_->set_font(fonts_.font(FontRole::chrome));
+            find_->attach(win_, wm_delete_, kToolbarWidth + 30, opt_.height + 20);
+        }
         cursors_ = {XCreateFontCursor(dpy_, XC_left_ptr), XCreateFontCursor(dpy_, XC_hand2),
                     XCreateFontCursor(dpy_, XC_fleur), XCreateFontCursor(dpy_, XC_hand2)};
         XDefineCursor(dpy_, win_, cursors_[0]);
@@ -431,6 +438,26 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             apply(PickResolved{*result.picked}); // redraws when the country focus changed
         if (result.measured)
             reshow();
+    }
+    void open_find() {
+        if (find_)
+            find_->open();
+    }
+    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
+    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    bool choose_found(Selection chosen, std::uint64_t now) {
+        const Countries* countries = countries_ ? &*countries_ : nullptr;
+        const Places* places = places_ ? &*places_ : nullptr;
+        if (chosen.kind == Selection::Kind::Country && countries)
+            info_.show(country_card(*countries, chosen.index));
+        else if (chosen.kind == Selection::Kind::Place && places)
+            info_.show(place_card(*places, chosen.index));
+        else
+            return false;
+        help_shown_ = false;
+        ++info_cards_;
+        ++finds_chosen_;
+        return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
     }
     // Shows the current frame again (an overlay or the names changed); no render, no refine.
     // While a drag holds presentation the setting is kept and the frame marked ahead, so the
@@ -1183,6 +1210,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 return apply(CommandIssued{now, *pick});
             return false;
         }
+        // Before the globe window's cases: closing Find closes Find, not the program.
+        if (find_) {
+            if (const auto r = find_->handle(ev); r.handled)
+                return r.chosen ? choose_found(*r.chosen, now) : false;
+        }
         if (ev.xany.window == toolbar_) {
             if (ev.type == Expose && ev.xexpose.count == 0)
                 draw_toolbar();
@@ -1397,6 +1429,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             ch = sym < 0x80 ? static_cast<int>(sym) : 0;
             break;
         }
+        if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
+            open_find();
+            return false;
+        }
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
@@ -1448,6 +1484,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
     std::optional<Countries> countries_;
+    std::optional<FindPlacesWindow> find_; // after the catalogs it points at
+    std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
     bool country_names_ = true;
