@@ -50,8 +50,42 @@ int main(int argc, char** argv) {
         CHECK(fb->pixel(0, 0) == 0);
         CHECK(fb->pixel(105, 60) == 0);
     }
-    CHECK(place_card(*data, 0).title == "Front");
-    CHECK(place_card(*data, 100).title.empty());
+    CardLines storage;
+    const auto front = place_card(*data, 0, storage);
+    CHECK(front.title == "Front" && front.line_count == 6);
+    CHECK(front.lines[0] == "City" && front.lines[1] == "Coordinates: 0.00 N, 0.00 E");
+    CHECK(place_card(*data, 100, storage).title.empty());
+    {
+        // Shipped cities: both hemispheres, two decimals, ASCII only, and no population line.
+        std::ifstream shipped(root + "/data/cities.gplc", std::ios::binary);
+        std::vector<std::uint8_t> c((std::istreambuf_iterator<char>(shipped)), {});
+        const auto cities = Places::parse(c.data(), c.size());
+        CHECK(cities);
+        const struct {
+            std::uint32_t qid;
+            const char* name;
+            const char* line;
+        } expect[] = {{18808, "Pyongyang", "Coordinates: 39.02 N, 125.75 E"},
+                      {174, "Sao Paulo", "Coordinates: 23.55 S, 46.63 W"},
+                      {3130, "Sydney", "Coordinates: 33.87 S, 151.21 E"},
+                      {1297, "Chicago", "Coordinates: 41.88 N, 87.63 W"}};
+        for (const auto& e : expect) {
+            std::optional<std::uint32_t> row;
+            for (std::uint32_t i = 0; cities && i < cities->count(); ++i)
+                if (cities->qid(i) == e.qid)
+                    row = i;
+            CHECK(row);
+            if (!row)
+                continue;
+            const auto card = place_card(*cities, *row, storage);
+            CHECK(card.title == e.name && card.lines[1] == e.line);
+            for (unsigned i = 0; i < card.line_count; ++i) {
+                CHECK(card.lines[i].find("opulation") == std::string_view::npos);
+                for (const char ch : card.lines[i])
+                    CHECK(ch >= 32 && ch <= 126);
+            }
+        }
+    }
     for (std::size_t n = 0; n < b.size(); ++n)
         CHECK(!Places::parse(b.data(), n));
     for (std::size_t i = 0; i < b.size(); ++i) {

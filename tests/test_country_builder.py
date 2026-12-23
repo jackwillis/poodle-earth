@@ -15,4 +15,42 @@ for name,rings in [('Bad\0',[(False,0,[(0,0),(1,0),(0,1)])]),('Bad',[(False,0,[(
     try:m.encode([(name,rings)])
     except ValueError:pass
     else:raise AssertionError('accepted invalid fixture')
+
+# --facts: a reviewed-row table bound to the pack's CRC, checked against the DBF identity fields.
+import copy
+crc=struct.unpack_from('<I',data,28)[0]
+attrs=[{'ADMIN':'Date line','NE_ID':'11','WIKIDATAID':'Q1','SUBREGION':'Polynesia'},
+       {'ADMIN':'North pole','NE_ID':'12','WIKIDATAID':'Q2','SUBREGION':'Arctic'},
+       {'ADMIN':'Hole country','NE_ID':'13','WIKIDATAID':'Q3','SUBREGION':'Middle Africa'}]
+review={'source':{'sha256':m.SOURCE_SHA},'edition':{'count':3,'crc32':f'0x{crc:08x}'},
+        'rows':[{'row':0,'admin':'Date line','ne_id':11,'wikidata':'Q1','show':['region']},
+                {'row':2,'admin':'Hole country','ne_id':13,'wikidata':'Q3','show':['region']}]}
+table=m.facts_source(attrs,data,review)
+assert table==m.facts_source(copy.deepcopy(attrs),data,copy.deepcopy(review))
+assert f'constexpr std::uint32_t kFactsEdition = 0x{crc:08x};' in table
+assert 'constexpr std::uint32_t kFactsCountryCount = 3;' in table
+assert '    {0, "Polynesia"}, // Date line\n    {2, "Middle Africa"}, // Hole country\n};' in table
+assert 'Arctic' not in table  # an unreviewed row is left out
+def rejects(change, records=attrs):
+    bad=copy.deepcopy(review);change(bad)
+    try:m.facts_source(records,data,bad)
+    except ValueError:pass
+    else:raise AssertionError('accepted invalid review')
+rejects(lambda r:r['edition'].update(crc32=f'0x{crc^1:08x}'))   # another edition
+rejects(lambda r:r['edition'].update(count=4))
+rejects(lambda r:r['source'].update(sha256='0'*64))
+rejects(lambda r:r['rows'][0].update(wikidata='Q9'))              # identity must match the record
+rejects(lambda r:r['rows'][0].update(admin='Date Line'))
+rejects(lambda r:r['rows'][0].update(ne_id=12))
+rejects(lambda r:r['rows'].reverse())                             # rows ascending
+rejects(lambda r:r['rows'].append(dict(r['rows'][1])))            # no repeats
+rejects(lambda r:r['rows'][1].update(row=3))                      # in range
+rejects(lambda r:r['rows'][0].update(row=False))
+rejects(lambda r:r.update(rows=[]))
+rejects(lambda r:r['rows'][0].update(show=[]))
+rejects(lambda r:r['rows'][0].update(show=['population']))        # only known fields
+rejects(lambda r:r['rows'][0].update(show=['region','region']))
+for value in ['', 'x'*41, 'Sud\u00e9', 'Say "hi"', 'back\\slash']:
+    records=copy.deepcopy(attrs);records[0]['SUBREGION']=value
+    rejects(lambda r:None,records)
 print('ok')

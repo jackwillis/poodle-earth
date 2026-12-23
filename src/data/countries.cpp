@@ -12,6 +12,19 @@ struct Anchor {
 };
 #include "country_anchors.inc"
 static_assert(std::size(kCountryAnchors) <= kMaxLabelCandidates);
+struct FactsRow {
+    std::uint32_t row;
+    const char* region;
+};
+#include "country_facts.inc"
+constexpr bool facts_sorted() {
+    for (std::size_t i = 1; i < std::size(kCountryFacts); ++i)
+        if (kCountryFacts[i - 1].row >= kCountryFacts[i].row)
+            return false;
+    return std::size(kCountryFacts) == 0 ||
+           kCountryFacts[std::size(kCountryFacts) - 1].row < kFactsCountryCount;
+}
+static_assert(facts_sorted());
 
 std::int32_t signed32(const std::uint8_t* p) {
     const auto n = load_le32(p);
@@ -89,6 +102,14 @@ std::optional<LatLon> Countries::label_anchor(std::uint32_t id) const {
         load_le32(data_ + 28) != kLabelEdition)
         return std::nullopt;
     return LatLon{kCountryAnchors[id].lat / 1e4, kCountryAnchors[id].lon / 1e4};
+}
+std::optional<CountryFacts> Countries::facts(std::uint32_t id) const {
+    if (id >= count_ || count_ != kFactsCountryCount || load_le32(data_ + 28) != kFactsEdition)
+        return std::nullopt;
+    for (const auto& row : kCountryFacts)
+        if (row.row == id)
+            return CountryFacts{row.region};
+    return std::nullopt;
 }
 CountryRecord Countries::country(std::uint32_t id) const {
     if (id >= count_)

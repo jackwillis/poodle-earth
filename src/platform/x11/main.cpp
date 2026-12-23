@@ -449,9 +449,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const Countries* countries = countries_ ? &*countries_ : nullptr;
         const Places* places = places_ ? &*places_ : nullptr;
         if (chosen.kind == Selection::Kind::Country && countries)
-            info_.show(country_card(*countries, chosen.index));
+            info_.show(country_card(*countries, chosen.index, find_card_lines_));
         else if (chosen.kind == Selection::Kind::Place && places)
-            info_.show(place_card(*places, chosen.index));
+            info_.show(place_card(*places, chosen.index, find_card_lines_));
         else
             return false;
         help_shown_ = false;
@@ -1476,6 +1476,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
+    CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections

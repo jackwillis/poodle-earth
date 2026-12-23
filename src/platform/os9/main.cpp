@@ -874,9 +874,9 @@ class Application {
         const Countries* countries = countries_ ? &*countries_ : nullptr;
         const Places* places = places_ ? &*places_ : nullptr;
         if (chosen.kind == Selection::Kind::Country && countries)
-            sidebar_.show(country_card(*countries, chosen.index));
+            sidebar_.show(country_card(*countries, chosen.index, find_card_lines_));
         else if (chosen.kind == Selection::Kind::Place && places)
-            sidebar_.show(place_card(*places, chosen.index));
+            sidebar_.show(place_card(*places, chosen.index, find_card_lines_));
         else
             return false;
         help_shown_ = false;
@@ -1109,6 +1109,7 @@ class Application {
     std::optional<PlaceScene> place_scene_;
     Overlays overlays_;
     Sidebar sidebar_;
+    CardLines find_card_lines_{}; // lines of the Find result card shown in sidebar_ (#137, #393)
     AboutWindow about_;
     ScaleLabel scale_label_; // the scale's label in Monaco
     PrefsWindow prefs_window_;

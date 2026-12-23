@@ -87,6 +87,7 @@ class Overlays {
     Vec3 sun_{1, 0, 0};
     std::int64_t sun_time_ = 0;
     char text_[4][64] = {};
+    CardLines card_lines_{}; // composed lines of the place or country card in card_
     InfoCard card_{};
     bool card_ready_ = false;
 };
