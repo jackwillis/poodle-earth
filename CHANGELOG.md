@@ -5,6 +5,7 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- The city of Madrid is labelled Madrid rather than "Madrid city".
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
