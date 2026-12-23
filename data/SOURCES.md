@@ -205,6 +205,22 @@ Not verified: Wikidata population and coordinates are community data and may be 
 individual cities; no city was checked by hand beyond the label transliteration. Population is each
 item's largest statement, so figures mix definitions. Not a complete gazetteer and not a ranking.
 
+## Reviewed city additions (retrieved 2026-12-06)
+
+Wikidata Query Service (`https://query.wikidata.org/sparql`), structured data under CC0, as above.
+Exact query: `tools/places-builder/cities-include.sparql`, the projection and aggregation of
+`cities-large.sparql` with the items listed explicitly. Purpose: replace the large response's Q56037
+East Berlin (dissolved 1990-10-02; 1989 population; country the German Democratic Republic) with Q64
+Berlin, a different entity, rather than relabelling the historical record. One POST request, HTTP 200,
+no retry; response retained unmodified as `data/wikidata-cities-include-20261206.json`: 786 bytes,
+SHA-256 `b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663`, 1 row (Q64, "Berlin",
+`Point(13.383333333 52.516666666)`, population 3,700,577, country Q183). Regenerated
+`data/cities.gplc` (2026-12-14, with the Tokyo and Cali exclusions and the Madrid display name):
+302 cities, tiers 27, 42, 44 and 189, 9,574 bytes, SHA-256
+`beda7b6ad31d5f3c6a851b1f14c472f27e24b6484fb7f9eb81b9dab0d7d2d475`. The same caveats apply: the
+population is the item's largest best-rank statement, and `SAMPLE()` makes re-running the query
+non-reproducible; the retained response is the pin.
+
 ## GL-34 land classes — source check, 2026-11-02
 
 Chosen: **RESOLVE Ecoregions 2017**, Dinerstein et al. (2017), *An Ecoregion-Based Approach to
