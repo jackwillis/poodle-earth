@@ -5,6 +5,7 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- The city of Madrid is labelled Madrid rather than "Madrid city".
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
@@ -25,7 +26,6 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
-- The city of Madrid is labelled Madrid rather than "Madrid city".
 
 [Multi-system CD image](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) ·
 [Release notes and standalone downloads](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) ·
