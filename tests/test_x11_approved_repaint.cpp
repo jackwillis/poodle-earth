@@ -269,24 +269,28 @@ struct AfTest {
     }
     static std::string n(std::size_t v) { return std::to_string(v); }
 
-    static bool enter_hold(App& app, Variant variant, Held& s, const std::string& tag) {
+    static constexpr std::uint64_t kDragMoveMs = 100010;
+    static void start_drag(App& app) {
         render(app); // the initial frame; becomes approved
-        const std::uint64_t base = 100000;
-        app.apply(Tick{base});
+        app.apply(Tick{kDragMoveMs - 10});
         // A drag past the slop: the moving frame is presented while held.
-        app.apply(PointerDown{base + 1, 100.0, 75.0});
-        app.apply(PointerMove{base + 10, 120.0, 85.0});
+        app.apply(PointerDown{kDragMoveMs - 9, 100.0, 75.0});
+        app.apply(PointerMove{kDragMoveMs, 120.0, 85.0});
         CHECK(presentation_held(app.model_));
         render(app);
         CHECK(app.frame_valid_ && !app.need_redraw_);
-        XSync(app.dpy_, False);
+    }
+
+    static bool enter_hold(App& app, Variant variant, Held& s, const std::string& tag) {
+        start_drag(app);
         s.r0 = window(app);
         s.n0 = native(app);
         s.f0 = fb_hash(app);
-        CHECK(diff_count(s.r0, s.n0) == 0); // a full upload: window == native image
+        if (!app.country_names_)
+            CHECK(diff_count(s.r0, s.n0) == 0); // a full upload without native glyphs
         // The drag pauses: refinement starts but is not presented.
-        app.apply(Tick{base + 10 + kDragPauseMs});
-        app.apply(Tick{base + 10 + kDragPauseMs + kRefineDelayMs});
+        app.apply(Tick{kDragMoveMs + kDragPauseMs});
+        app.apply(Tick{kDragMoveMs + kDragPauseMs + kRefineDelayMs});
         CHECK(app.runner_.active() && presentation_held(app.model_));
         if (!app.runner_.active())
             return false;
@@ -415,6 +419,126 @@ struct AfTest {
             CHECK(app.verified_frames_ > frames_before);
             line((tag + ".pixels_ok").c_str(), app.pixels_ok_ ? "1" : "0");
         }
+    }
+
+    static void release_with_names(Display* display, const Scene& scene, ElevationPacks& packs,
+                                   int depth, bool graticule, std::optional<Variant> paused) {
+        const std::string tag = std::string("d") + std::to_string(depth) + ".names-release." +
+                                (paused ? variant_name(*paused) : "moving") +
+                                (graticule ? ".grid" : ".no-grid");
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        app.country_names_ = true;
+        app.city_names_ = true;
+        if (!graticule)
+            app.apply(CommandIssued{0, Command::ToggleGraticule});
+        CHECK(app.model_.layers.graticule == graticule);
+        Held held;
+        if (paused) {
+            if (!enter_hold(app, *paused, held, tag))
+                return;
+            CHECK(held.f0 != fb_hash(app)); // terrain changed while presentation was held
+            CHECK(diff_count(window(app), held.r0) == 0);
+        } else {
+            start_drag(app);
+        }
+        CHECK(diff_count(window(app), native(app)) > 0); // native country glyphs are on screen
+        const auto held_key = app.placement_.key;
+        CHECK(held_key && held_key->countries && !held_key->cities);
+
+        const auto terrain_before = fb_hash(app);
+        const auto renders_before = app.t_.render_ms.size();
+        const auto camera = app.model_.camera;
+        const auto generation = app.model_.generation;
+        const auto* job = app.runner_.job();
+        const bool refining = app.runner_.active();
+        release(app, Arm::P);
+        const auto renders = app.t_.render_ms.size() - renders_before;
+        const bool terrain_preserved = fb_hash(app) == terrain_before;
+        line((tag + ".renders").c_str(), n(renders));
+        line((tag + ".terrain_preserved").c_str(), terrain_preserved ? "1" : "0");
+        CHECK(!presentation_held(app.model_));
+        CHECK(same_orientation(app.model_.camera, camera));
+        CHECK(app.model_.camera.radius_px == camera.radius_px);
+        CHECK(app.model_.generation == (paused ? generation : generation + 1));
+        CHECK(app.runner_.active() == refining && app.runner_.job() == job);
+        if (paused || !graticule) {
+            CHECK(renders == 0);
+            CHECK(terrain_preserved);
+        } else {
+            CHECK(renders == 1); // the model restores the graticule on an ordinary release
+            CHECK(!terrain_preserved);
+        }
+
+        CHECK(diff_count(native(app), live(app, true)) == 0); // published live terrain
+        const auto released = window(app);
+        const auto label_pixels = diff_count(released, native(app));
+        if (paused) {
+            const auto key = app.placement_.key;
+            CHECK(key && key->countries && key->cities);
+            CHECK(app.placement_.large_cities + app.placement_.small_cities > 0);
+            CHECK(label_pixels > 0); // post-release labels on the existing terrain
+            app.city_names_ = false;
+            app.reshow();
+            CHECK(diff_count(released, window(app)) > 0); // the upgraded set drew city glyphs
+        } else {
+            // #396: the drag's country names stay on the released view, as placed, until its own
+            // labels are ready. (This replaced `label_pixels == 0`: the release used to wipe them
+            // for the settle delay plus the first band, which showed as a flash.)
+            CHECK(label_pixels > 0);
+            CHECK(app.placement_.key == held_key); // drawn as placed, not placed again
+            CHECK(app.keeping_released_names());
+            const auto drag_placed = app.placement_.countries;
+            // Wait out the settle delay: the names are still up, and nothing refines yet.
+            std::uint64_t at = now_ms() + kSettleDelayMs + 5;
+            app.apply(Tick{at});
+            render(app);
+            CHECK(app.model_.stage == QualityStage::Settle);
+            CHECK(diff_count(window(app), native(app)) > 0);
+            CHECK(app.placement_.key == held_key && app.placement_.countries == drag_placed);
+            // The first refined presentation: the released view's labels replace the kept ones.
+            for (int i = 0; i < 8 && !app.runner_.active(); ++i) {
+                at += kRefineDelayMs + 1;
+                app.apply(Tick{at});
+            }
+            CHECK(app.runner_.active() && labels_ready(app.model_));
+            CHECK(!app.keeping_released_names());
+            const auto uploads = app.t_.pack_ms.size();
+            for (int i = 0; i < 10000 && app.runner_.active() && app.t_.pack_ms.size() == uploads;
+                 ++i)
+                app.refine_step();
+            CHECK(app.t_.pack_ms.size() > uploads); // the first refined band was presented
+            const auto key = app.placement_.key;
+            CHECK(key && key->countries && key->cities && key->generation == app.model_.generation);
+            CHECK(diff_count(window(app), native(app)) > 0); // names on the refined frame
+            line((tag + ".kept_countries").c_str(), n(drag_placed));
+        }
+    }
+
+    // #396 cancellation: a view change after release drops the kept drag names; they would not
+    // fit the new view. Nothing labels the new view until it reaches refinement.
+    static void release_then_wheel(Display* display, const Scene& scene, ElevationPacks& packs,
+                                   int depth) {
+        Options options;
+        options.width = kW;
+        options.height = kH;
+        App app(display, scene, packs, options);
+        start_scene(app);
+        app.country_names_ = true;
+        app.city_names_ = true;
+        start_drag(app);
+        CHECK(diff_count(window(app), native(app)) > 0);
+        release(app, Arm::P);
+        CHECK(app.keeping_released_names());
+        CHECK(diff_count(window(app), native(app)) > 0);
+        app.apply(Wheel{now_ms(), 1});
+        render(app);
+        CHECK(!app.keeping_released_names() && !labels_ready(app.model_));
+        CHECK(diff_count(window(app), native(app)) == 0); // the kept names are gone
+        line((std::string("d") + std::to_string(depth) + ".names-release.wheel").c_str(), "1");
     }
 
     // No approved frame: nothing was presented. `held` adds a paused drag with refinement advanced
@@ -883,6 +1007,11 @@ int main(int argc, char** argv) {
             AfTest::run(display, *scene, packs, arm, variant, depth);
     // Production verification mode (--verify-pixels) must not call a held repaint a mismatch.
     AfTest::run(display, *scene, packs, Arm::P, Variant::Mid, depth, true);
+    AfTest::release_with_names(display, *scene, packs, depth, true, Variant::Mid);
+    AfTest::release_with_names(display, *scene, packs, depth, false, Variant::Tail);
+    AfTest::release_then_wheel(display, *scene, packs, depth);
+    AfTest::release_with_names(display, *scene, packs, depth, true, std::nullopt);
+    AfTest::release_with_names(display, *scene, packs, depth, false, std::nullopt);
     for (const Arm arm : {Arm::P, Arm::L}) {
         AfTest::no_approved(display, *scene, packs, arm, false, false, depth);
         AfTest::no_approved(display, *scene, packs, arm, true, false, depth);
