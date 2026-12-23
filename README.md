@@ -4,7 +4,7 @@
 
 Turn the Earth, explore countries and cities, and switch between a biome-colored map and shaded relief. Poodle Earth draws its globe in software and keeps its compact atlas on your computer. No account, network connection or GPU is required to explore it.
 
-[**Download v0.1.4**](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
+[**Download the multi-system CD image**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) · [Standalone downloads](#download-and-run) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
 
 ![Poodle Earth showing the Map look and information sidebar on a Classic Mac desktop](site/images/os9-hero-map.png)
 
@@ -22,15 +22,19 @@ Built for older computers first, Poodle Earth has a portable C++20 core and nati
 
 ## Download and run
 
-The current published release is **v0.1.4**. Its [release page](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.4) contains downloads, source archives and checksums.
+**v0.1.5 — One Disc, Many Systems** was released on December 15, 2026.
 
-| Platform | Download and installation |
-| --- | --- |
-| **Classic Mac OS, PowerPC** | StuffIt archive or hybrid CD image. Expand the `.sit` with StuffIt Expander, or mount the ISO and copy the application and accompanying files with Finder. The owner reports that v0.1.4 looks good on Mac OS 9. |
-| **Linux x86-64, X11** | Portable archive; requires glibc 2.34 or newer. Follow the included `INSTALL.txt`. |
-| **NetBSD 11.1, X11** | Separate amd64 and macppc packages; install the matching `.tgz` with `pkg_add`. The v0.1.4 macppc package has not been installed or run. |
+[**Download the multi-system CD image (.iso)**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso). Mount it or burn it as a CD image. The HFS view contains the Classic Mac application and ReadMe. Linux and NetBSD can install their packages from the ISO 9660 view. [Release notes](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) · [SHA-256 checksums](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/SHA256SUMS).
 
-Classic copies need to preserve resource forks and Finder information. The application has a **24 MB preferred / 12 MB minimum** memory setting and is PowerPC-only. Earlier development builds were smoke-tested in emulation back to System 7.1.2; that does not certify the current release on every earlier system. See the [user guide](docs/user-guide.md) and [v0.1.4 release notes](docs/release-notes-0.1.4.md).
+| Platform | Standalone download | Installation |
+| --- | --- | --- |
+| **Classic Mac OS, PowerPC** | [StuffIt archive (.sit)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35.sit) | Expand with StuffIt Expander. From the disc, copy the application and accompanying files to a writable folder with Finder. |
+| **Linux x86-64, X11** | [Linux archive (.tar.gz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-adc7b35-linux-x86_64.tar.gz) | Requires glibc 2.34 or newer. Follow the included `INSTALL.txt`. |
+| **NetBSD 11.1, X11** | [amd64 (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-NetBSD-11.1-amd64-linux-assembled.tgz) · [macppc (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-NetBSD-11.1-macppc-linux-assembled.tgz) | Install the package for your architecture with `pkg_add`. |
+
+Classic Mac copies need to preserve resource forks and Finder information. The application has a **24 MB preferred / 12 MB minimum** memory setting and is PowerPC-only. Use the HFS root application and ReadMe for the Classic install. Finder also shows files for other systems, and some disc-wide files open incorrectly in Classic Mac editors. [User guide](docs/user-guide.md) · [Classic disc view limitation](https://github.com/jackwillis/poodle-earth/issues/384).
+
+Matching source is available for [Classic Mac](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-source.tar.gz) and for [Linux and NetBSD](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-adc7b35-source.tar.gz).
 
 ## Build and contribute
 

@@ -11,6 +11,7 @@ namespace globe {
 struct TimingTitleCounts {
     std::uint64_t bands = 0, settle_ms = 0, copy_ms = 0, max_turn_ms = 0, max_step_ms = 0;
     std::uint64_t names = 0, cities = 0;
+    std::uint64_t placements = 0, max_place_us = 0, draw_us = 0; // name placement and drawing
     unsigned last_unknown = 0, unknown_count = 0;
     bool log_on = true;
 };
@@ -30,6 +31,13 @@ inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
     title.number(c.names);
     title.put(", cities ");
     title.number(c.cities);
+    title.put(", placed ");
+    title.number(c.placements);
+    title.put("/");
+    title.number(c.max_place_us);
+    title.put("us, draw ");
+    title.number(c.draw_us);
+    title.put("us");
     if (c.unknown_count != 0) {
         title.put(", ev ");
         title.number(c.last_unknown);
