@@ -252,7 +252,7 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock)
+  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -300,7 +300,7 @@ if(GLOBE_BUILD_TESTS)
         add_test(NAME x11_smoke_${depth}
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
                          ${RUN_CHECKED} --json-int frames 100 199 -- $<TARGET_FILE:poodle-earth-x11>
-                         --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
+                         --size 160x120 --strict-script --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                          --exit-when-done --stats)
         set_tests_properties(x11_smoke_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
@@ -309,7 +309,7 @@ if(GLOBE_BUILD_TESTS)
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
                          ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_pixels.py ${depth}
                          $<TARGET_FILE:poodle-earth-x11> --size 161x121
-                         --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
+                         --strict-script --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                          --exit-when-done --verify-pixels --stats)
         set_tests_properties(x11_pixels_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
@@ -399,7 +399,7 @@ if(GLOBE_BUILD_TESTS)
                COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_click.py
                        $<TARGET_FILE:poodle-earth-x11>
-                       --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/click_expose.txt
+                       --size 160x120 --strict-script --script ${CMAKE_SOURCE_DIR}/tests/data/click_expose.txt
                        --exit-when-done --verify-pixels --stats)
       set_tests_properties(x11_click PROPERTIES TIMEOUT 60)
       add_test(NAME x11_zoom COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
@@ -415,15 +415,15 @@ if(GLOBE_BUILD_TESTS)
                COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_wakes.py
                        $<TARGET_FILE:poodle-earth-x11>
-                       --size 160x120 --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
+                       --size 160x120 --strict-script --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt
                        --idle-seconds 2 --verify-pixels --stats)
       set_tests_properties(x11_idle PROPERTIES TIMEOUT 120)
     endif()
   endif()
   if(TARGET globe-bench)
     add_test(NAME bench_refine COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_refine.py
-             $<TARGET_FILE:globe-bench> --refine --repeat 2 ${CMAKE_SOURCE_DIR}/tests/data/bench_drag.txt)
-    add_test(NAME bench_smoke COMMAND globe-bench --repeat 1 --size 320x240
+             $<TARGET_FILE:globe-bench> --strict --refine --repeat 2 ${CMAKE_SOURCE_DIR}/tests/data/bench_drag.txt)
+    add_test(NAME bench_smoke COMMAND globe-bench --strict --repeat 1 --size 320x240
              ${CMAKE_SOURCE_DIR}/tests/data/bench_drag.txt)
   endif()
 
