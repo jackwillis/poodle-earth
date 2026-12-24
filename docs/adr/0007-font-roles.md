@@ -1,8 +1,11 @@
 # ADR 0007 — Font roles and lookup
 
-**Status:** Draft proposal, 2026-11-28 (#61). Not accepted; the owner decides. The number is provisional:
-0006 is claimed by three open branches. The role table it proposes is implemented in the portable core and used
-by X11 (#293, #300); Classic does not use it yet (#367). Acceptance of this ADR is still the owner's decision.
+**Status:** Accepted by the owner on 2026-12-15 for the shared font roles and native font resolution
+(decisions 1, 2, 3 and 5). Proposed 2026-11-28 (#61). The punctuation rule in decision 4 is settled below
+(owner, 2026-12-15); the rest of decision 4 stands as written. Country-name style is outside this ADR and is
+still governed by [typography.md](../design/typography.md) and #38. The number 0007 was chosen while 0006 was
+claimed by open branches; it is kept. Implemented in the portable core and used by X11 (#293, #300) and by the
+Classic card heading (#370); the remaining items are tracked in #367.
 
 ## Context
 
@@ -14,7 +17,7 @@ nothing, so the labels silently use `fixed`
 bundle none (2026-11-07), Helvetica for functional text and Palatino for the physical world (2026-11-19),
 names Latinized and ASCII for now (2026-11-09, 2026-11-28).
 
-## Decision (proposed)
+## Decision
 
 1. A **role table in the portable core** (`include/globe/font_roles.hpp`, no platform headers, no
    allocation, no exceptions). Eight roles to start: chrome, card heading, card body, country name, large
@@ -30,6 +33,11 @@ names Latinized and ASCII for now (2026-11-09, 2026-11-28).
    accepts a synthesized style; tabular numerals by measurement with a fixed-cell fallback; typographic
    punctuation in our own UI strings, never in data names. See
    [typography.md](../design/typography.md#font-roles-v1-proposal-61).
+   **Punctuation fallback (owner, 2026-12-15):** it happens at the encoding boundary. Our UI strings may carry
+   typographic punctuation. Where a front end converts text into its native character set (Mac Roman on
+   Classic, ISO 8859-1 for X11 core fonts), it maps each character that set has and substitutes a plain ASCII
+   fallback for each one it lacks (straight quotes for curly ones, a hyphen for en and em dashes). Call sites
+   and the role table never substitute.
 5. **Identical glyph pixels across platforms are not required.** Roles and fallback order are the contract.
 
 ## Consequences
@@ -67,4 +75,5 @@ That change needs its own ADR and an owner decision; it is not part of this one.
 
 Host tests with a fake probe (first present, only the last resort present, none present, system-font role),
 a numeral-measurement test, a Xvfb test with and without a Helvetica core font, and a Retro68 compile.
-Visible sizes, true bold and italic, and the Geneva fallback need the owner's G4.
+Visible sizes and true bold and italic need the owner's G4. The G4 check of the Geneva fallback with
+Helvetica missing is waived (owner, 2026-12-15).

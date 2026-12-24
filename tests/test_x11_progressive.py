@@ -19,7 +19,7 @@ app, fine_pack = sys.argv[1:]
 def settle(directory, extra):
     trace = Path(directory) / 'view.txt'
     trace.write_text('wheel 0 20\ntick 150\ntick 151\n')
-    result = subprocess.run([app, '--size', '320x240', '--script', str(trace),
+    result = subprocess.run([app, '--size', '320x240', '--strict-script', '--script', str(trace),
                              '--idle-seconds', '2', '--verify-pixels', '--stats', *extra],
                             capture_output=True, text=True, check=True)
     stats = json.loads(result.stdout)

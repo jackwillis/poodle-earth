@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "globe/countries.hpp"
+#include "globe/fixed_text.hpp"
 #include <cmath>
 namespace globe {
 std::optional<CountryScene> CountryScene::create(Countries data) {
@@ -50,19 +51,25 @@ std::optional<std::uint32_t> CountryScene::pick(LatLon point) const {
     }
     return std::nullopt;
 }
-InfoCard country_card(const Countries& data, std::uint32_t id) {
+InfoCard country_card(const Countries& data, std::uint32_t id, CardLines& storage) {
     InfoCard out;
     out.title = data.name(id);
     if (out.title.empty())
         return out;
-    out.lines = {"Country or territory",
-                 "Natural Earth 1:110m / 5.1.1",
-                 "Public domain geographic data",
-                 "Generalized boundaries; islands omitted.",
-                 "Names and disputed areas follow",
-                 "Natural Earth's source records.",
-                 "naturalearthdata.com"};
-    out.line_count = 7;
+    const auto add = [&out](std::string_view line) { out.lines[out.line_count++] = line; };
+    add("Country or territory");
+    if (const auto facts = data.facts(id); facts && !facts->region.empty()) {
+        FixedText region(storage.text[0], sizeof storage.text[0]);
+        region.add("Region: ");
+        region.add(facts->region);
+        add(region.view());
+    }
+    add("Natural Earth 1:110m / 5.1.1");
+    add("Public domain geographic data");
+    add("Generalized boundaries; islands omitted.");
+    add("Names and disputed areas follow");
+    add("Natural Earth's source records.");
+    add("naturalearthdata.com");
     return out;
 }
 } // namespace globe

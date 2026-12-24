@@ -53,5 +53,7 @@ std::uint8_t max_place_tier(const Camera& camera);
 void select_place_labels(const Places& places, std::span<const LabelCandidate> all,
                          const Camera& camera, std::vector<LabelCandidate>& out,
                          std::uint8_t first_tier = 0, std::uint8_t last_tier = kLastPlaceTier);
-InfoCard place_card(const Places& places, std::uint32_t id);
+// The selected city's card: its coordinates from the pack, then the source note. Composed lines
+// are written into `storage`.
+InfoCard place_card(const Places& places, std::uint32_t id, CardLines& storage);
 } // namespace globe

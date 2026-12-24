@@ -15,7 +15,8 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
 such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
-packed XImage when a frame is valid and redraws native labels when `labels_ready` allows them.
+packed XImage when a frame is valid and redraws native labels when `labels_ready` or
+`country_labels_during_drag` allows them.
 Classic update events use their own presentation path.
 
 ### Compositing order
@@ -44,13 +45,29 @@ the progress bar wait for `frame_settled`. Each front end places labels once per
 redraws from that placement on every other conversion, upload or resend
 (`include/globe/label_cache.hpp`, #256).
 
+During a held drag, country names follow each new camera view on the moving frame; city names stay
+hidden until the released view reaches `labels_ready`. Each drag frame places the country names the
+previous frame showed first (`previous_country_candidates`, `place_labels`' `first`), so a shown
+name keeps its place and its slot under the cap instead of flickering as neighbours and dots shift.
+Names are chosen afresh only every Nth drag frame (#346; N defaults to 4, the owner's choice
+of 2026-12-23; X11 `--drag-label-cadence N`, Classic `GLOBE_DRAG_LABEL_CADENCE=N` at build time,
+1 = every frame); the frames between move the chosen names with their anchors
+(`reattach_labels`) and drop any that leave the view or collide, without adding new ones. Moving
+frames draw no city dots, so reattached names do not check them. Settled and post-release
+placement keep plain priority order. On release, the normal model redraw
+restores the graticule if needed. Otherwise X11 uploads the existing framebuffer, and Classic
+refreshes the GWorld snapshot from it before submitting rows. This clears or upgrades drag
+labels and publishes any refinement completed during the pause without rerendering the terrain.
+
 A click below drag slop can request a pick without changing the camera, stage or generation.
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
 `Selection` in `Model` without changing the camera, stage or generation. The value is empty
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
 highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
 and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
-`picked place INDEX`. An active drag or camera, size, data or style change can invalidate old
+`picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
+with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
+CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old
 screen work. Wheel and core commands keep the current stage, generation and refinement work
 when they leave the camera, rendered layers and terrain style unchanged. This includes zoom at
 either limit, aligning an already north-up view and switching drag modes. The drag mode still
@@ -81,6 +98,11 @@ what was on screen before. Antarctica and water classification precede palette l
 formats remain unchanged by these appearance choices. A finished refinement reports its own
 generation and level. Aborted work stays unfinished in presentation and does not advance the
 refinement level, mark a new settled camera or publish a final frame.
+Each front end registers the elevation grids it can supply with `RegisterElevation`, and the model
+chooses refinement levels only from those. A terrain job given a grid whose dimensions differ from
+those registered for its level (or a grid for a level with none) is refused before it draws:
+`RefineRunner::start` returns false and the outcome reports a grid mismatch. The check compares
+dimensions only. A level with nothing registered refines vectors only.
 
 X11 sleeps in select when idle; OS 9 uses WaitNextEvent with a long interruptible wait and a mouse
 region. A pending stage deadline or bounded refinement work wakes the loop. RGB565 converts to

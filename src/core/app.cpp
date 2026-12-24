@@ -530,6 +530,17 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         model.prefs = message.prefs; // only text and units change: no redraw, no new generation
     } else if constexpr (std::is_same_v<Message, PickResolved>) {
         model.selection = message.selection; // no camera, generation or render change, no redraw
+    } else if constexpr (std::is_same_v<Message, FindChosen>) {
+        model.selection = message.selection;
+        const LatLon a = message.anchor;
+        if (message.selection.kind != Selection::Kind::Nothing && std::isfinite(a.lat_deg) &&
+            std::isfinite(a.lon_deg) && a.lat_deg >= -90.0 && a.lat_deg <= 90.0) {
+            fx = set_camera(model, north_up_camera(model.camera, a));
+            input = fx.redraw; // already centred: a selection change only
+            input_ms = message.time_ms;
+            if (input)
+                model.last_input_ms = message.time_ms;
+        }
     } else if constexpr (std::is_same_v<Message, Repaint>) {
         fx.present_only = true; // the model is unchanged: show the existing pixels again
     } else {

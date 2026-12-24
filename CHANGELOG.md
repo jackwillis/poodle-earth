@@ -5,12 +5,31 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- The city of Madrid is labelled Madrid rather than "Madrid city".
+- Berlin replaces the historical East Berlin record in the city pack.
+- A city's information card shows its coordinates. A reviewed country's card
+  shows its Natural Earth region (five countries so far); other countries keep
+  the source note. The city card's source line now gives the 2026-11-02
+  retrieval date instead of the earlier starter snapshot's.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
+- The X11 edition settles in one pass, as the Classic edition does. It no
+  longer has built-in half-degree terrain; to see finer terrain when zoomed
+  in, load `--elevation data/elevation-0.5deg.gelv`.
+- On X11, a long information-card title wraps onto a second row instead of
+  being cut off at the card's edge.
+- On the Classic Mac, the information-card heading is set in Helvetica Bold
+  (Geneva if Helvetica is missing) instead of the bold system font.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.
+- Country names now follow the moving globe during an active drag, chosen
+  afresh every fourth frame; between choices the names already shown move with
+  the globe. City names return when refinement is visible after release.
+  X11 stats and Classic timing builds report drag-label work.
+- On Classic Mac OS, uncovering the globe during a held drag restores the
+  retained image. Overlay changes can wait for the next globe presentation.
 
 ## 0.1.5 — 2026-12-15
 
@@ -25,8 +44,8 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
-- On Classic Mac OS, uncovering the globe during a held drag restores the
-  retained image. Overlay changes can wait for the next globe presentation.
+- Classic timing builds (not releases) log each launch, settle and quit to a
+  file beside the application, and a host command turns the log into a report.
 
 [Multi-system CD image](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) ·
 [Release notes and standalone downloads](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) ·

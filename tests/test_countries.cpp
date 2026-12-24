@@ -4,11 +4,48 @@
 #include "globe/bytes.hpp"
 #include "globe/countries.hpp"
 #include "globe/crc32.hpp"
+#include "globe/places.hpp"
 #include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
 using namespace globe;
+namespace {
+bool has_line(const InfoCard& card, std::string_view text) {
+    for (unsigned i = 0; i < card.line_count; ++i)
+        if (card.lines[i] == text)
+            return true;
+    return false;
+}
+bool mentions(const InfoCard& card, std::string_view text) {
+    for (unsigned i = 0; i < card.line_count; ++i)
+        if (card.lines[i].find(text) != std::string_view::npos)
+            return true;
+    return false;
+}
+// Today's country card, which every row without reviewed facts keeps.
+bool source_note_only(const InfoCard& card) {
+    static constexpr std::string_view lines[] = {"Country or territory",
+                                                 "Natural Earth 1:110m / 5.1.1",
+                                                 "Public domain geographic data",
+                                                 "Generalized boundaries; islands omitted.",
+                                                 "Names and disputed areas follow",
+                                                 "Natural Earth's source records.",
+                                                 "naturalearthdata.com"};
+    if (card.line_count != std::size(lines))
+        return false;
+    for (unsigned i = 0; i < card.line_count; ++i)
+        if (card.lines[i] != lines[i])
+            return false;
+    return true;
+}
+std::optional<std::uint32_t> row_named(const Countries& data, std::string_view name) {
+    for (std::uint32_t i = 0; i < data.count(); ++i)
+        if (data.name(i) == name)
+            return i;
+    return std::nullopt;
+}
+} // namespace
 std::vector<std::uint8_t> read(const std::string& path) {
     auto* f = std::fopen(path.c_str(), "rb");
     if (!f)
@@ -46,9 +83,14 @@ int main(int argc, char** argv) {
     CHECK(!pick(0, 32));
     CHECK(pick(0, 20) == 2); // outer edge included; hole boundary excluded
     CHECK(!pick(NAN, 0));
-    const auto card = country_card(*data, 2);
+    CardLines storage;
+    const auto card = country_card(*data, 2, storage);
     CHECK(card.title == "Hole country" && card.line_count > 0);
-    CHECK(country_card(*data, 99).title.empty());
+    CHECK(country_card(*data, 99, storage).title.empty());
+    // Row 2 is Western Sahara in the reviewed edition. This pack is another edition (3 rows, its
+    // own CRC), so its row 2 has no facts and keeps the source-note card.
+    CHECK(!data->facts(2));
+    CHECK(source_note_only(card));
     for (std::size_t n = 0; n < bytes.size(); ++n)
         CHECK(!Countries::parse(bytes.data(), n));
     for (std::size_t i = 0; i < bytes.size(); ++i) {
@@ -85,6 +127,55 @@ int main(int argc, char** argv) {
     auto real = Countries::parse(realbytes.data(), realbytes.size());
     CHECK(real);
     if (real) {
+        // Reviewed rows (data/country-facts-review.json) show their Natural Earth region, right
+        // after the kind line and before the source note.
+        const struct {
+            const char* name;
+            std::uint32_t row;
+            const char* region;
+        } reviewed[] = {{"Western Sahara", 2, "Region: Northern Africa"},
+                        {"United States of America", 4, "Region: Northern America"},
+                        {"France", 43, "Region: Western Europe"},
+                        {"North Korea", 95, "Region: Eastern Asia"},
+                        {"Switzerland", 127, "Region: Western Europe"}};
+        for (const auto& r : reviewed) {
+            CHECK(real->name(r.row) == r.name);
+            const auto c = country_card(*real, r.row, storage);
+            CHECK(c.title == r.name && c.line_count == 8);
+            CHECK(c.lines[0] == "Country or territory" && c.lines[1] == r.region);
+            CHECK(c.lines[2] == "Natural Earth 1:110m / 5.1.1");
+            CHECK(!mentions(c, "opulation") && !mentions(c, "apital"));
+        }
+        // A row nobody reviewed keeps today's card exactly.
+        for (auto name : {"Morocco", "Germany", "Canada"}) {
+            const auto row = row_named(*real, name);
+            CHECK(row && !real->facts(*row));
+            if (row)
+                CHECK(source_note_only(country_card(*real, *row, storage)));
+        }
+        CHECK(!real->facts(real->count()));
+        // A reviewed country with no shipped city inside it still gets a useful card: no city in
+        // data/cities.gplc falls inside Switzerland or Western Sahara.
+        auto citybytes = read(root + "/data/cities.gplc");
+        const auto cities = Places::parse(citybytes.data(), citybytes.size());
+        auto map = CountryScene::create(*real);
+        CHECK(cities && map);
+        if (cities && map) {
+            std::uint32_t in_us = 0;
+            for (std::uint32_t i = 0; i < cities->count(); ++i) {
+                const auto at = map->pick(cities->point(i));
+                CHECK(!at || (*at != 127 && *at != 2));
+                in_us += at && *at == 4;
+            }
+            CHECK(in_us > 0); // the check above can see cities at all
+            CHECK(has_line(country_card(*real, 127, storage), "Region: Western Europe"));
+        }
+        // Composed lines live in the caller's storage, so a later card does not change them.
+        CardLines swiss_lines, korea_lines;
+        const auto swiss = country_card(*real, 127, swiss_lines);
+        const auto korea = country_card(*real, 95, korea_lines);
+        CHECK(swiss.lines[1] == "Region: Western Europe" &&
+              korea.lines[1] == "Region: Eastern Asia");
         auto world = CountryScene::create(*real);
         CHECK(world);
         const auto labels = real->label_candidates();
@@ -128,6 +219,12 @@ int main(int argc, char** argv) {
                                 realbytes.size() - 32));
         const auto alternate = Countries::parse(realbytes.data(), realbytes.size());
         CHECK(alternate && alternate->label_candidates().empty());
+        // The same edition check guards the facts: a same-count pack with another CRC shows no
+        // region on a row that was reviewed for the shipped pack.
+        if (alternate) {
+            CHECK(!alternate->facts(127));
+            CHECK(source_note_only(country_card(*alternate, 127, storage)));
+        }
     }
     return TEST_MAIN_RESULT();
 }
