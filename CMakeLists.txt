@@ -253,7 +253,7 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script timing_log timing_title)
+  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script timing_log timing_title trace_replay)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -262,7 +262,8 @@ if(GLOBE_BUILD_TESTS)
   if(Python3_FOUND)
     # The host report reads a log written by the Classic formatter itself (#254).
     add_test(NAME classic_timing_report COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_SOURCE_DIR}/tests/test_classic_timing_report.py $<TARGET_FILE:test_timing_log>)
+      ${CMAKE_SOURCE_DIR}/tests/test_classic_timing_report.py $<TARGET_FILE:test_timing_log>
+      $<TARGET_FILE:test_trace_replay>)
   endif()
   if(TARGET globe-bench AND Python3_FOUND)
     add_test(NAME bench_memory COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_bench_memory.py

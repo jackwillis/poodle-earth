@@ -1,0 +1,469 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Jack Willis
+// The Classic trace replay (#381), without the Toolbox: a small front end with a fake clock, a fake
+// render job and a fake screen runs the real update(), ClassicPresentation, SettleTimer,
+// TraceReplay and TimingLog in the order src/platform/os9/main.cpp does. It is a model of that
+// loop, not the loop: it proves nothing about QuickDraw, events or files. With --emit NAME it
+// prints the log of one session, which tests/test_classic_timing_report.py feeds to the host
+// report.
+#include "check.hpp"
+#include "classic_present.hpp"
+#include "globe/crc32.hpp"
+#include "settle_timer.hpp"
+#include "trace_replay.hpp"
+#include "trace_script.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+using namespace globe;
+namespace {
+constexpr int kRows = 100;
+struct Options {
+    std::uint64_t start_ms = 50000;
+    std::uint64_t turn_ms = 4; // how long each loop turn takes
+    int job_turns = 20;        // turns a refinement needs; 0 never finishes
+    std::uint64_t interrupt_ms = 0, kill_ms = 0;
+    bool ignore_copying = false; // negative control: call the frame settled once it is rendered
+};
+struct Session {
+    Options opt;
+    Model model = initial_model(160, 120);
+    TraceReplay replay;
+    TimingLog log;
+    std::string file; // what reached the disk
+    ClassicPresentation presentation;
+    SettleTimer settle;
+    std::uint64_t now = 0, wake = 0;
+    std::uint64_t frame = 1; // identifies the content of the working frame
+    std::uint64_t image = 0; // and of the converted one
+    std::vector<std::uint64_t> screen = std::vector<std::uint64_t>(kRows, 0);
+    int job_left = -1;
+    bool job_unfinished = false, redraw = true, dirty = false, update_event = false;
+    unsigned settles = 0, updates = 0;
+    std::vector<Msg> sent;
+    std::vector<ReplayWait> waits;
+    std::vector<bool> screen_whole; // at each wait's end: every row shows the working frame
+    ReplayCheck check;
+    bool quit_cleanly = false;
+
+    std::uint64_t since() const { return now - opt.start_ms; }
+    void flush() {
+        file += log.pending();
+        log.clear_pending();
+    }
+    void apply(const Msg& msg) {
+        const auto generation = model.generation;
+        const auto stage = model.stage;
+        const auto fx = update(model, msg);
+        if (generation != model.generation) {
+            presentation.cancel();
+            job_left = -1;
+            job_unfinished = false;
+        }
+        if (fx.refine) {
+            if (stage != QualityStage::Refine) {
+                settle.start(now);
+                dirty = false;
+            }
+            job_left = opt.job_turns;
+            job_unfinished = true;
+        }
+        if (fx.wake_after_ms)
+            wake = now + fx.wake_after_ms;
+        redraw |= fx.redraw;
+        if (fx.pick)
+            apply(PickResolved{});
+    }
+    ReplayPresentation facts() const {
+        return {true,
+                job_unfinished,
+                redraw,
+                dirty && !opt.ignore_copying,
+                false,
+                false,
+                !opt.ignore_copying && presentation.pending(model.generation),
+                settle.pending() && !opt.ignore_copying,
+                update_event};
+    }
+    bool settled() const { return replay_settled(model, facts()); }
+    // Mirrors Application::replay_turn.
+    bool replay_turn() {
+        if (redraw || !replay.active())
+            return false;
+        const auto step = replay.poll(now, replay.waiting() && settled());
+        CHECK(!(step.msg && step.wait));
+        if (step.msg) {
+            sent.push_back(*step.msg);
+            if (std::holds_alternative<Repaint>(*step.msg))
+                update_event = true;
+            else {
+                apply(*step.msg);
+                if (std::holds_alternative<PointerUp>(*step.msg) && dirty &&
+                    model.stage != QualityStage::Moving && !redraw)
+                    presentation.request(model.generation);
+            }
+        }
+        if (step.wait) {
+            waits.push_back(*step.wait);
+            screen_whole.push_back(
+                std::all_of(screen.begin(), screen.end(), [&](auto v) { return v == frame; }));
+            log_wait_record(log, since(), *step.wait, model.generation);
+            if (!replay.active())
+                log_replay_end_record(log, since(), replay);
+            flush();
+        }
+        return !replay.active();
+    }
+    void present_step() {
+        if (presentation.needs_capture(model.generation)) {
+            image = frame;
+            presentation.begin(model.generation, kRows);
+            dirty = false;
+        } else if (presentation.active(model.generation)) {
+            std::fill(screen.begin() + presentation.first(), screen.begin() + presentation.end(),
+                      image);
+            presentation.submitted(model.generation);
+        }
+    }
+    void run(std::string text, const Options& options) {
+        opt = options;
+        now = opt.start_ms;
+        text.resize(normalize_line_ends(text.data(), text.size()));
+        log.start(1797163200, 0x00a1b2c3U);
+        auto launch = log.record("launch");
+        launch.text("revision", "0123456789abcdef0123456789abcdef01234567")
+            .flag("timing_build", true);
+        log.commit(launch);
+        check = replay.load(text);
+        log_replay_record(log, since(), check, text.size(),
+                          crc32(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+        flush();
+        apply(RegisterElevation{0, 360, 180});
+        apply(Tick{now});
+        for (int turns = 0; replay.active() && turns < 2000000; ++turns) {
+            if (opt.kill_ms && since() >= opt.kill_ms)
+                return; // no quit record, nothing flushed
+            if (wake && now >= wake) {
+                wake = 0;
+                apply(Tick{now});
+            }
+            if (replay_turn())
+                break;
+            if (redraw) {
+                presentation.cancel();
+                image = ++frame;
+                std::fill(screen.begin(), screen.end(), image);
+                redraw = dirty = false;
+            }
+            if (!presentation_held(model))
+                present_step();
+            if (job_left > 0) {
+                ++frame; // the job painted another band
+                dirty = true;
+                if (--job_left == 0) {
+                    job_unfinished = false;
+                    apply(RefinementFinished{model.generation, model.refine_level});
+                }
+                if (!presentation_held(model))
+                    presentation.request(model.generation);
+            }
+            if (model.stage == QualityStage::Refine && !job_unfinished && settle.pending() &&
+                !presentation.pending(model.generation) && !dirty && settle.settle(now)) {
+                log_settle_record(log, since(), settle, {});
+                ++settles;
+                flush();
+            }
+            if (update_event) {
+                update_event = false;
+                ++updates;
+            }
+            now += opt.turn_ms;
+            // Sleep as WaitNextEvent would, so a missing wake shows up as a hang (turn limit).
+            const bool work = job_left > 0 || redraw || update_event ||
+                              (!presentation_held(model) && presentation.pending(model.generation));
+            if (!work && replay.active()) {
+                auto until =
+                    std::max<std::uint64_t>(1, replay.wake_ms(now, replay.waiting() && settled()));
+                if (wake)
+                    until = std::min(until, wake);
+                now = std::max(now, until);
+            }
+            if (opt.interrupt_ms && since() >= opt.interrupt_ms && replay.active()) {
+                replay.interrupt();
+                log_replay_end_record(log, since(), replay);
+            }
+        }
+        auto quit = log.record("quit");
+        quit.number("t_ms", since()).number("settles", settles).number("dropped", log.dropped());
+        log.commit(quit);
+        flush();
+        quit_cleanly = true;
+    }
+};
+std::string read_text(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+std::size_t count(std::string_view text, std::string_view part) {
+    std::size_t n = 0;
+    for (auto at = text.find(part); at != std::string_view::npos; at = text.find(part, at + 1))
+        ++n;
+    return n;
+}
+constexpr const char* kTwoWaits = "# turn, settle, zoom, settle\n"
+                                  "down 1000 80 60\nmove 1020 90 60\nmove 1040 100 62\nup 1060\n"
+                                  "wait settled 5000\n"
+                                  "wheel 1100 2\n";
+// The text form of a message without its time, for comparing sequences.
+std::string untimed(Msg msg) {
+    if (auto* time = message_time(msg))
+        *time = 0;
+    char line[kTraceMaxLine + 1];
+    return {line, format_message(msg, line, sizeof line)};
+}
+
+void test_lines() {
+    const auto kind = [](std::string_view line) { return classify_replay_line(line).kind; };
+    using K = ReplayLineKind;
+    CHECK(kind("wait settled 30000") == K::Wait);
+    CHECK(classify_replay_line("  wait\tsettled 30000 ").timeout_ms == 30000);
+    CHECK(kind("wait settled 600000") == K::Wait);
+    for (const char* bad : {"wait", "wait settled", "wait settled 0", "wait settled 600001",
+                            "wait settled -5", "wait settled 5s", "wait settled 5 6",
+                            "wait refined 5", "waits settled 5", "wait settled 9999999999"})
+        CHECK(kind(bad) == K::Invalid);
+    CHECK(kind("") == K::Ignored && kind("# wait settled 5") == K::Ignored);
+    CHECK(kind("down 0 1 2") == K::Message && kind("expose") == K::Message);
+    CHECK(kind("down 0 1") == K::Invalid && kind("hello") == K::Invalid);
+    for (const char* fact : {"refined 3 0", "elevation 0 360 180", "resize 200 100", "key 5 quit"})
+        CHECK(kind(fact) == K::Unsupported);
+    // The wait stays out of the trace grammar: both existing loaders treat it as they always did.
+    CHECK(!parse_message("wait settled 30000"));
+    std::vector<Msg> out;
+    const auto strict = load_trace("tick 1\nwait settled 5\n", out, true);
+    CHECK(!strict.ok && strict.bad_line == 2);
+}
+void test_check() {
+    const auto is = [](std::string_view text, ReplayStatus status, std::size_t line) {
+        const auto check = check_replay(text);
+        TraceReplay replay;
+        replay.load(text);
+        CHECK(replay.active() == (status == ReplayStatus::Ready));
+        if (status != ReplayStatus::Ready)
+            CHECK(!replay.poll(1, true).msg && !replay.poll(2, true).wait);
+        return check.status == status && check.line == line;
+    };
+    using S = ReplayStatus;
+    CHECK(is(kTwoWaits, S::Ready, 0));
+    CHECK(check_replay(kTwoWaits).messages == 5 && check_replay(kTwoWaits).waits == 2);
+    CHECK(is("", S::Empty, 0) && is("# nothing\n\n", S::Empty, 0));
+    CHECK(is("tick 1\nbogus\ntick 2\n", S::Invalid, 2));
+    CHECK(is("tick 1\nrefined 1 0\n", S::Unsupported, 2));
+    CHECK(is("move 5 100 45.123\nmove 9 100 45.1", S::CutOff, 2)); // still parses, but was cut
+    CHECK(is("tick 5\ntick 4\n", S::BadTime, 2));
+    CHECK(is("tick 5\nexpose\ntick 60005\n", S::Ready, 0));
+    CHECK(is("tick 5\nexpose\ntick 60006\n", S::BadTime, 3));
+    std::string big = "tick 1\n";
+    big.append(kReplayMaxBytes - big.size() - 1, '#');
+    big += '\n';
+    CHECK(is(big, S::Ready, 0));
+    CHECK(is(big + "\n", S::TooLarge, 0));
+}
+void test_line_ends() {
+    const auto normal = [](std::string text) {
+        text.resize(normalize_line_ends(text.data(), text.size()));
+        return text;
+    };
+    CHECK(normal("# c\rtick 1\r") == "# c\ntick 1\n");
+    CHECK(normal("a\r\nb\n\r\n\rc") == "a\nb\n\n\nc");
+    CHECK(normal("").empty());
+    // Why it is needed: unconverted, the CR-only file is one comment and replays nothing.
+    CHECK(check_replay("# c\rtick 1\r\n").status == ReplayStatus::Empty);
+}
+// On time, every message goes out as recorded, shifted by one constant; late, never faster than
+// recorded, and stamped with the time it really went out.
+void test_timing() {
+    constexpr const char* text = "down 1000 80 60\nmove 1016 90 60\nexpose\nup 1050\n";
+    for (const std::uint64_t slow : {0U, 400U}) {
+        TraceReplay replay;
+        replay.load(text);
+        std::vector<std::uint64_t> at;
+        std::uint64_t now = 7000;
+        for (int i = 0; i < 100 && !replay.waiting(); ++i) {
+            now = std::max(now, replay.wake_ms(now, false));
+            if (auto step = replay.poll(now, false); step.msg) {
+                if (const auto* time = message_time(*step.msg))
+                    CHECK(*time == now);
+                at.push_back(now);
+                now += slow;
+            }
+        }
+        CHECK(at.size() == 4);
+        if (at.size() == 4) {
+            if (slow == 0)
+                CHECK(at[0] == 7000 && at[1] == 7016 && at[2] == 7016 && at[3] == 7050);
+            else
+                CHECK(at[1] == 7400 && at[2] == 7800 && at[3] == 8200);
+        }
+        CHECK(replay.messages_sent() == 4);
+    }
+}
+void test_complete() {
+    Session s;
+    s.run(kTwoWaits, {});
+    CHECK(s.quit_cleanly && s.replay.outcome() == ReplayOutcome::Completed);
+    CHECK(s.sent.size() == 5 && s.waits.size() == 2);
+    CHECK(s.waits[0].line == 6 && s.waits[0].timeout_ms == 5000 && s.waits[0].waited_ms > 0);
+    CHECK(s.waits[1].line == 0 && s.waits[1].number == 2);
+    CHECK(s.screen_whole == std::vector<bool>(2, true)); // the screen itself, not the flags
+    CHECK(s.settles == 2);
+    CHECK(count(s.file, "\"kind\":\"wait\"") == 2 && s.log.dropped() == 0);
+    CHECK(s.file.find("\"kind\":\"replay_end\"") < s.file.find("\"kind\":\"quit\""));
+    // Negative control: without the copy facts a wait ends while the bands are still going out.
+    Session early;
+    Options options;
+    options.ignore_copying = true;
+    early.run(kTwoWaits, options);
+    CHECK(early.replay.outcome() == ReplayOutcome::Completed);
+    CHECK(std::count(early.screen_whole.begin(), early.screen_whole.end(), false) > 0);
+}
+// Each fact alone keeps the frame unsettled, and so do an unfinished model and a pending pick.
+void test_settled_facts() {
+    Session s;
+    s.run("tick 0\n", {});
+    ReplayPresentation ok;
+    ok.foreground = true;
+    CHECK(replay_settled(s.model, ok));
+    bool ReplayPresentation::* const flags[] = {
+        &ReplayPresentation::foreground,   &ReplayPresentation::job_unfinished,
+        &ReplayPresentation::redraw,       &ReplayPresentation::dirty,
+        &ReplayPresentation::quick,        &ReplayPresentation::bar,
+        &ReplayPresentation::copying,      &ReplayPresentation::settle_unlogged,
+        &ReplayPresentation::update_event,
+    };
+    for (const auto flag : flags) {
+        auto one = ok;
+        one.*flag = !(one.*flag);
+        CHECK(!replay_settled(s.model, one));
+    }
+    Model model = s.model;
+    update(model, PointerDown{900000, 80, 60});
+    update(model, PointerUp{900010});
+    CHECK(model.pick_pending && !replay_settled(model, ok));
+    model = s.model;
+    update(model, Wheel{900000, 1});
+    CHECK(!replay_settled(model, ok));
+}
+void test_endings() {
+    Options stuck;
+    stuck.job_turns = 0;
+    Session timeout;
+    timeout.run(kTwoWaits, stuck);
+    CHECK(timeout.quit_cleanly && timeout.replay.outcome() == ReplayOutcome::Timeout);
+    CHECK(timeout.waits.size() == 1 && !timeout.waits[0].settled);
+    CHECK(timeout.waits[0].waited_ms > 5000 && timeout.waits[0].waited_ms < 5100);
+    CHECK(timeout.sent.size() == 4); // nothing after the failed wait went out
+    // A frame that settles only after the deadline is still a timeout.
+    TraceReplay late;
+    late.load("wait settled 100\n");
+    CHECK(!late.poll(1000, false).wait);
+    CHECK(late.wake_ms(1000, false) == 1101 && late.wake_ms(1000, true) == 1000);
+    const auto step = late.poll(1101, true);
+    CHECK(step.wait && !step.wait->settled && late.outcome() == ReplayOutcome::Timeout);
+    TraceReplay just;
+    just.load("wait settled 100\n");
+    just.poll(1000, false);
+    CHECK(just.poll(1100, true).wait->settled && just.active()); // the final wait is left
+
+    Options touched;
+    touched.interrupt_ms = 30;
+    Session interrupted;
+    interrupted.run(kTwoWaits, touched);
+    CHECK(interrupted.quit_cleanly);
+    CHECK(interrupted.replay.outcome() == ReplayOutcome::Interrupted);
+    CHECK(interrupted.file.find("\"outcome\":\"interrupted\"") != std::string::npos);
+
+    Session refused;
+    refused.run("tick 1\nbogus\n", {});
+    CHECK(refused.sent.empty() && refused.quit_cleanly);
+    CHECK(refused.file.find("\"status\":\"invalid\",\"line\":2,") != std::string::npos);
+    CHECK(count(refused.file, "replay_end") == 0);
+}
+// The same file through X11's strict loader and through the replay: the same messages in the same
+// order, and the same view, selection, layers and style at the end.
+void test_fixtures(const std::string& root) {
+    unsigned replayed = 0;
+    for (const char* name : {"trace1.txt", "bench_drag.txt", "click_expose.txt", "zoom_settled.txt",
+                             "zoom_midjob.txt", "classic_held_uncover.txt"}) {
+        const std::string text = read_text(root + "/tests/data/" + name);
+        std::vector<Msg> expected;
+        CHECK(load_trace(text, expected, true).ok && !expected.empty());
+        Session s;
+        s.run(text, {});
+        if (s.check.status == ReplayStatus::Unsupported) {
+            CHECK(text.find("resize") != std::string::npos); // the one reason in these files
+            continue;
+        }
+        ++replayed;
+        CHECK(s.replay.outcome() == ReplayOutcome::Completed);
+        CHECK(s.screen_whole == std::vector<bool>(1, true));
+        CHECK(s.sent.size() == expected.size());
+        for (std::size_t i = 0; i < std::min(s.sent.size(), expected.size()); ++i)
+            CHECK(untimed(s.sent[i]) == untimed(expected[i]));
+        Model direct = initial_model(160, 120);
+        update(direct, RegisterElevation{0, 360, 180});
+        for (const Msg& msg : expected)
+            update(direct, msg);
+        const auto &a = direct.camera, &b = s.model.camera;
+        CHECK(a.forward.x == b.forward.x && a.forward.y == b.forward.y &&
+              a.forward.z == b.forward.z && a.up.x == b.up.x && a.up.y == b.up.y &&
+              a.up.z == b.up.z && a.radius_px == b.radius_px);
+        CHECK(direct.selection == s.model.selection);
+        CHECK(direct.terrain_style == s.model.terrain_style);
+        CHECK(direct.layers.graticule == s.model.layers.graticule &&
+              direct.layers.borders == s.model.layers.borders);
+        if (std::strcmp(name, "classic_held_uncover.txt") == 0)
+            CHECK(s.updates == 1 && s.settles == 1); // refined while held, published at release
+    }
+    CHECK(replayed >= 5);
+}
+int emit(std::string_view name) {
+    Options options;
+    std::string text = kTwoWaits;
+    if (name == "timeout")
+        options.job_turns = 0;
+    else if (name == "interrupted")
+        options.interrupt_ms = 30;
+    else if (name == "killed")
+        options.kill_ms = 30;
+    else if (name == "refused")
+        text = "tick 1\nbogus\n";
+    else if (name == "trace") {
+        std::fwrite(text.data(), 1, text.size(), stdout);
+        return 0;
+    } else if (name != "complete")
+        return 2;
+    Session s;
+    s.run(text, options);
+    std::fwrite(s.file.data(), 1, s.file.size(), stdout);
+    return 0;
+}
+} // namespace
+int main(int argc, char** argv) {
+    if (argc > 2 && std::string_view(argv[1]) == "--emit")
+        return emit(argv[2]);
+    test_lines();
+    test_check();
+    test_line_ends();
+    test_timing();
+    test_complete();
+    test_settled_facts();
+    test_endings();
+    if (argc > 1)
+        test_fixtures(argv[1]);
+    return TEST_MAIN_RESULT();
+}

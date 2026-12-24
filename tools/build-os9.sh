@@ -17,6 +17,17 @@ export GLOBE_BUILD_COMMIT SOURCE_DATE_EPOCH
   cmake -S os9 -B build-os9-floppy -DGLOBE_TIMING_TITLE=${GLOBE_TIMING_TITLE:-OFF} -DGLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE:-4} -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
   cmake --build build-os9-floppy -j2
   tools/package-floppy.sh build-os9-floppy'
+# The owner approved the trace replay for test and timing builds only (#381): refuse a release build
+# that holds it, and a timing build that does not (which would mean this check looks for nothing).
+if grep -q 'PoodleEarth-trace' build-os9-floppy/PoodleEarth.bin; then replay=yes; else replay=no; fi
+case ${GLOBE_TIMING_TITLE:-OFF} in
+ON|on|1|TRUE|true|YES|yes) expected=yes ;;
+*) expected=no ;;
+esac
+if [ "$replay" != "$expected" ]; then
+  echo "build-os9.sh: trace replay in the application: $replay, expected $expected" >&2
+  exit 1
+fi
 # Record which source and toolchain made this build, so packaging can refuse a stale or dirty one.
 {
   echo "revision=${GLOBE_BUILD_COMMIT%% *}"
