@@ -15,6 +15,11 @@ struct TimingTitleCounts {
     unsigned last_unknown = 0, unknown_count = 0;
     bool log_on = true;
     unsigned terrain_refusals = 0; // refused refinement starts (#266); last, so it may be omitted
+    // Drag-frame country names (#346): frames drawn, selections, and their microseconds.
+    std::uint64_t drag_frames = 0, drag_placements = 0, drag_place_us = 0, drag_draw_us = 0;
+    // Whole drag frames (#346): count, total and longest microseconds, and the selection cadence.
+    std::uint64_t frames = 0, frame_total_us = 0, frame_max_us = 0;
+    unsigned cadence = 0;
 };
 
 inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
@@ -39,6 +44,25 @@ inline void timing_title(PascalTitle& title, const TimingTitleCounts& c) {
     title.put("us, draw ");
     title.number(c.draw_us);
     title.put("us");
+    if (c.drag_frames != 0) {
+        title.put(", drag ");
+        title.number(c.drag_frames);
+        title.put("/");
+        title.number(c.drag_placements);
+        title.put("/");
+        title.number(c.drag_place_us);
+        title.put("+");
+        title.number(c.drag_draw_us);
+        title.put("us");
+    }
+    if (c.frames != 0) {
+        title.put(", frame ");
+        title.number(c.frame_total_us / c.frames);
+        title.put("/");
+        title.number(c.frame_max_us);
+        title.put("us, cad ");
+        title.number(c.cadence);
+    }
     if (c.terrain_refusals != 0) {
         title.put(", grid refused ");
         title.number(c.terrain_refusals);

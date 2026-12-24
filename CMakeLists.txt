@@ -310,6 +310,20 @@ if(GLOBE_BUILD_TESTS)
                          --exit-when-done --stats)
         set_tests_properties(x11_smoke_${depth} PROPERTIES TIMEOUT 120)
       endforeach()
+      # Drag-frame country names are chosen every fourth frame by default (#346, owner decision
+      # 2026-12-23): the CI trace's drag reattaches names between selections. Cadence 1 is the
+      # control: it selects on every drag frame and never reattaches.
+      add_test(NAME x11_drag_cadence_default
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+                       ${RUN_CHECKED} --json-int drag_label_cadence 4 4 --json-int drag_label_reattaches 1 1000000
+                       -- $<TARGET_FILE:poodle-earth-x11> --size 160x120 --strict-script
+                       --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt --exit-when-done --stats)
+      add_test(NAME x11_drag_cadence_one
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+                       ${RUN_CHECKED} --json-int drag_label_cadence 1 1 --json-int drag_label_reattaches 0 0
+                       -- $<TARGET_FILE:poodle-earth-x11> --size 160x120 --drag-label-cadence 1 --strict-script
+                       --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt --exit-when-done --stats)
+      set_tests_properties(x11_drag_cadence_default x11_drag_cadence_one PROPERTIES TIMEOUT 120)
       foreach(depth 24 16)
         add_test(NAME x11_pixels_${depth}
                  COMMAND ${XVFB_COMMAND} --screen 800x600x${depth} --
