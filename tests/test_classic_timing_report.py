@@ -4,10 +4,11 @@
 """The host report on a Classic timing log (#254): complete, truncated and missing-clean-quit logs,
 and the other ways a log can fall short of complete.
 
-    test_classic_timing_report.py [TEST_TIMING_LOG]
+    test_classic_timing_report.py [TEST_TIMING_LOG [TEST_TRACE_REPLAY]]
 
 With the path of the test_timing_log program, the complete log is the one the Classic code's own
-formatter writes (its --emit output); without it, a copy of that log kept here.
+formatter writes (its --emit output); without it, a copy of that log kept here. With the path of
+test_trace_replay too, the replay logs (#381) come from that program's --emit sessions.
 """
 import contextlib
 import io
@@ -81,6 +82,65 @@ def expect(raw, status, *phrases, args=(), absent=()):
     return text
 
 
+def replay_logs(program):
+    """Replay sessions written by the Classic log code, and ways to damage a good one."""
+    def emit(name):
+        return subprocess.run([program, '--emit', name], check=True, capture_output=True).stdout
+
+    with tempfile.TemporaryDirectory() as temp:
+        trace = Path(temp) / 'trace.txt'
+        trace.write_bytes(emit('trace'))
+        given = ('--trace', str(trace))
+        good = emit('complete')
+        for args in ((), given):
+            expect(good, 0, ': complete', 'Trace replay: ready', '5 message(s), 2 wait(s)',
+                   '| 1 | 6 | settled |', '| 2 | final | settled |', args=args,
+                   absent=('inconclusive', 'passed'))
+        expect(good.replace(b'\n', b'\r'), 0, ': complete', args=given)
+
+        # The session's own ways to fall short.
+        expect(emit('timeout'), 1, 'ended early: timeout', 'wait 1 did not settle: timeout',
+               args=given, absent=(': complete',))
+        expect(emit('interrupted'), 1, 'ended early: interrupted', absent=(': complete',))
+        expect(emit('killed'), 1, 'no clean-quit record', 'no replay-end record')
+        expect(emit('refused'), 1, 'refused the trace (invalid at line 2); nothing was replayed')
+
+        # Cut anywhere, a good log is never complete.
+        for size in range(1, len(good)):
+            status, out, _ = run(good[:size], *given)
+            assert status != 0 and ': complete' not in out, (size, out)
+        # Any one line missing, even with the later ones renumbered to hide it.
+        lines = [json.loads(text) for text in good.splitlines()]
+        for gone in range(len(lines)):
+            rest = lines[:gone] + lines[gone + 1:]
+            plain = ''.join(json.dumps(r) + '\n' for r in rest).encode()
+            expect(plain, 1, ': inconclusive', args=given)
+            hidden = ''.join(json.dumps({**r, 'seq': i}) + '\n' for i, r in enumerate(rest))
+            expect(hidden.encode(), 1, ': inconclusive', args=given)
+
+        # The wrong trace, and none at all. Without --trace a run with no trace is an ordinary one.
+        trace.write_bytes(emit('trace').replace(b'wheel 1100 2', b'wheel 1100 3'))
+        expect(good, 1, 'not the file given with --trace', args=given)
+        trace.write_bytes(emit('trace').replace(b'\n', b'\r\n'))
+        expect(good, 0, ': complete', args=given)
+        none = (line(0, 'launch', revision=REVISION) + line(1, 'replay', t_ms=1, status='no-trace')
+                + line(2, 'quit', t_ms=2, settles=0, dropped=0)).encode()
+        expect(none, 0, ': complete', absent=('Trace replay',))
+        expect(none, 1, 'found no trace file beside it', args=given)
+        expect(session(), 1, 'the log has no replay record', args=given)
+        expect(good, 2, 'No such file', args=('--trace', str(Path(temp) / 'missing')))
+
+        # Counts and order that contradict each other.
+        expect(good.replace(b'"outcome":"completed","messages":5', b'"outcome":"completed","messages":4'),
+               1, 'the trace has 5 message(s) and 2 wait(s), but 4 and 2 were done')
+        expect(good.replace(b',"messages":5,"waits":2}', b'}', 1), 1, 'does not say how many steps')
+        swapped = lines[:]
+        end = next(i for i, r in enumerate(lines) if r['kind'] == 'replay_end')
+        swapped[end], swapped[end - 1] = swapped[end - 1], swapped[end]
+        expect(''.join(json.dumps({**r, 'seq': i}) + '\n' for i, r in enumerate(swapped)).encode(),
+               1, 'out of order')
+
+
 def main():
     complete = session()
     if len(sys.argv) > 1:
@@ -88,6 +148,8 @@ def main():
                                  capture_output=True).stdout
         # The C++ formatter and this file's copy write the same log, byte for byte.
         assert emitted == complete, (emitted, complete)
+    if len(sys.argv) > 2:
+        replay_logs(sys.argv[2])
 
     # Complete: launch to clean quit, unbroken.
     text = expect(complete, 0, 'Run `1797163200-00a1b2c3`: complete', 'Mac OS 9.2.2',

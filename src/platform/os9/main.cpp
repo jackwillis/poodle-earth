@@ -34,10 +34,12 @@
 #include "wall_clock.hpp"
 #ifdef GLOBE_TIMING_TITLE
 #include "build_revision.hpp"
+#include "globe/crc32.hpp"
 #include "globe/version.hpp"
 #include "timing_log.hpp"
 #include "timing_log_file.hpp"
 #include "timing_title.hpp"
+#include "trace_replay_file.hpp"
 #include <Gestalt.h>
 #endif
 #include <Dialogs.h>
@@ -235,6 +237,7 @@ class Application {
 #ifdef GLOBE_TIMING_TITLE
         // Before the first message can start a refinement, so its file write is in no settle.
         log_launch(globe_width, height);
+        load_replay();
 #endif
         if (globe_width != model_.camera.width || height != model_.camera.height)
             apply(Resize{globe_width, height});
@@ -250,6 +253,10 @@ class Application {
                 wake_ = 0;
                 apply(Tick{before});
             }
+#ifdef GLOBE_TIMING_TITLE
+            if (replay_turn())
+                break; // the replay is over: leave as Quit does, so the log gets its quit record
+#endif
             if (foreground_ && redraw_) {
                 runner_.render_moving(*fb_, model_, &*terrain_);
                 copy(0, fb_->height());
@@ -314,13 +321,17 @@ class Application {
             EventRecord event{};
             WaitNextEvent(everyEvent, &event,
                           static_cast<long>(classic_wait_ticks(
-                              now_ms(), wake_,
+                              now_ms(), next_wake(),
                               runner_.active() || (!presentation_held(model_) &&
                                                    presentation_.pending(model_.generation)),
                               foreground_)),
                           foreground_ ? mouse_region_ : nullptr);
             const auto time = now_ms();
             turn_start = time;
+#ifdef GLOBE_TIMING_TITLE
+            if (replay_interrupted(event))
+                break;
+#endif
             SetPortWindowPort(window_);
             Point local = event.where;
             GlobalToLocal(&local);
@@ -434,10 +445,7 @@ class Application {
                 } else if (part == inSysWindow)
                     SystemClick(&event, hit);
             } else if (event.what == mouseUp) {
-                quit = apply(PointerUp{time});
-                // A refinement finished (or advanced) while the button was down: show it now.
-                if (dirty_ && model_.stage != QualityStage::Moving && !redraw_)
-                    presentation_.request(model_.generation);
+                quit = release(time);
             } else if ((event.what == keyDown || event.what == autoKey) &&
                        (event.modifiers & cmdKey)) {
                 refresh_menus();
@@ -499,7 +507,7 @@ class Application {
             Point current;
             GetMouse(&current);
             const ScreenPoint position{double(current.h), double(current.v)};
-            if (foreground_ && model_.dragging &&
+            if (foreground_ && model_.dragging && !replaying() &&
                 (position.x != model_.drag_last.x || position.y != model_.drag_last.y))
                 apply(PointerMove{time, position.x, position.y});
             // Only the cheap hover test runs, and only when the pointer, view or selection moved:
@@ -529,6 +537,85 @@ class Application {
 
   private:
 #ifdef GLOBE_TIMING_TITLE
+    // The trace replay (#381). A replay needs the log, or its run would leave no evidence.
+    void load_replay() {
+        if (!log_file_.on())
+            return;
+        const TraceReplayFile file = read_trace_replay(log_file_);
+        ReplayCheck check{file.status, 0, 0, 0};
+        if (file.status == ReplayStatus::Ready)
+            check = replay_.load(file.text);
+        replay_refused_ = check.status != ReplayStatus::NoTrace && !replay_.active();
+        log_replay_record(
+            log_, since_launch(), check, file.text.size(),
+            crc32(reinterpret_cast<const std::uint8_t*>(file.text.data()), file.text.size()));
+        log_write();
+    }
+    bool replaying() const { return replay_.active(); }
+    bool shown_frame_settled() const {
+        EventRecord update{};
+        return replay_settled(model_,
+                              {foreground_, runner_.unfinished(), redraw_, dirty_, shown_quick_,
+                               bar_shown_, presentation_.pending(model_.generation),
+                               settle_.pending(), EventAvail(updateMask, &update) != 0});
+    }
+    // One replay step at the top of a turn, after any owed render. True when the program should
+    // quit: the replay ended, or a trace is there but was refused.
+    bool replay_turn() {
+        if (replay_refused_)
+            return true;
+        if (!replaying() || redraw_)
+            return false;
+        const ReplayStep step = replay_.poll(now_ms(), replay_.waiting() && shown_frame_settled());
+        if (step.msg) {
+            if (std::holds_alternative<Repaint>(*step.msg)) {
+                // An uncover: let the Toolbox send the update event, as a real one would.
+                Rect globe{0, 0, static_cast<short>(fb_->height()),
+                           static_cast<short>(fb_->width())};
+                SetPortWindowPort(window_);
+                InvalRect(&globe);
+            } else if (const auto* up = std::get_if<PointerUp>(&*step.msg))
+                release(up->time_ms);
+            else
+                apply(*step.msg);
+        }
+        if (step.wait) {
+            log_wait_record(log_, since_launch(), *step.wait, model_.generation);
+            if (!replaying())
+                log_replay_end_record(log_, since_launch(), replay_);
+            log_write(); // between measured refinements: the last one settled, or never will
+        }
+        return !replaying();
+    }
+    // Real input during a replay would mix with the trace. A press, a key or a switch to another
+    // program ends the replay (true); a button coming up or a key repeating is only swallowed.
+    bool replay_interrupted(EventRecord& event) {
+        if (!replaying())
+            return false;
+        const bool deactivated = event.what == activateEvt && !(event.modifiers & activeFlag);
+        const bool suspended = event.what == osEvt &&
+                               ((event.message >> 24) & 0xff) == kSuspendResumeMessage &&
+                               !(event.message & kResumeFlag);
+        if (event.what == mouseDown || event.what == keyDown || deactivated || suspended) {
+            replay_.interrupt();
+            log_replay_end_record(log_, since_launch(), replay_);
+            return true;
+        }
+        if (event.what == mouseUp || event.what == autoKey)
+            event.what = nullEvent;
+        return false;
+    }
+    // The application's own wake or the replay's next step, whichever is first; 0 is none.
+    std::uint64_t next_wake() const {
+        if (!replaying())
+            return wake_;
+        const auto now = now_ms();
+        const auto step = std::max<std::uint64_t>(
+            1, replay_.wake_ms(now, replay_.waiting() && shown_frame_settled()));
+        return wake_ ? std::min(wake_, step) : step;
+    }
+    TraceReplay replay_;
+    bool replay_refused_ = false;
     // The evidence log (#254). Lines are queued while measuring and written only here: at launch
     // before any refinement, after a settle's numbers are taken, and at quit. If the file cannot be
     // written the program goes on and the title says "log off".
@@ -583,6 +670,9 @@ class Application {
     TimingLogFile log_file_;
     std::uint64_t launch_ms_ = 0;
     unsigned settles_logged_ = 0;
+#else
+    static constexpr bool replaying() { return false; }
+    std::uint64_t next_wake() const { return wake_; }
 #endif
     // Called after GrowWindow has finished tracking. ParamText copies the text into Dialog Manager
     // storage; the alert resources are purgeable and the failed allocations are already released.
@@ -863,6 +953,14 @@ class Application {
         }
         UnlockPixels(pix);
         return converted;
+    }
+    // The mouse button came up, or a replayed trace says it did.
+    bool release(std::uint64_t time) {
+        const bool quit = apply(PointerUp{time});
+        // A refinement finished (or advanced) while the button was down: show it now.
+        if (dirty_ && model_.stage != QualityStage::Moving && !redraw_)
+            presentation_.request(model_.generation);
+        return quit;
     }
     bool apply(const Msg& msg) {
         const auto generation = model_.generation;

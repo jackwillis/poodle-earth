@@ -1,0 +1,14 @@
+# Classic held-drag lifecycle (#267, #381): turn, pause while held, uncover, release.
+# `tick` lines only hold the clock: the pause is long enough for a refinement to run while the
+# button is down. On Classic `expose` invalidates the globe, so a real update event follows.
+tick 0
+down 100 320 240
+move 116 312 240
+move 132 300 241
+move 148 286 242
+move 164 270 243
+move 180 252 244
+tick 6000
+expose
+tick 6500
+up 6600

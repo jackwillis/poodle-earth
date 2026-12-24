@@ -29,7 +29,7 @@
 
 - [Pack formats](atlas-format.md) · [elevation](elevation-format.md) · [places](place-format.md) · [countries (GPOL)](country-format.md) · [land classes](landclasses-format.md) · [local elevation packs](elevation-import.md)
 - [Terrain](terrain.md) · [refinement](refinement.md) · [refinement order](refinement-order.md) · [progressive resolution](progressive-resolution-plan.md) · [performance](perf/README.md)
-- [OS 9 cooperative scheduling](os9-scheduling.md) · [G4 benchmark workflow](g4-benchmark.md) · [edition size report](floppy-size.md) · [X11 tools](toolbar.md)
+- [OS 9 cooperative scheduling](os9-scheduling.md) · [G4 benchmark workflow](g4-benchmark.md) · [Classic trace replay](classic-trace-replay.md) · [edition size report](floppy-size.md) · [X11 tools](toolbar.md)
 - [Fetch and pack installation design](fetch-design.md)
 - [Rendering and portability experiment registry](research/rendering-experiment-program.md) (exploratory, nonbinding)
 - [Camera interaction study: KDE Marble and Poodle Earth](research/marble-camera-245.md) (research for #245; unadopted, no implementation authorized)

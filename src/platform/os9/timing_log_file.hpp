@@ -22,6 +22,10 @@ class TimingLogFile {
     // written before a crash stays on disk. On any error the log turns off for the rest of the run.
     bool append(std::string_view bytes);
     bool on() const { return on_; }
+    // Another file in the same folder, once on(): FSMakeFSSpec's result (fnfErr if it is missing).
+    OSErr sibling(const unsigned char* name, FSSpec* out) const {
+        return FSMakeFSSpec(spec_.vRefNum, spec_.parID, const_cast<unsigned char*>(name), out);
+    }
     // The memory partition the Process Manager reports for this program, in bytes (0 if unknown).
     std::uint32_t partition() const { return partition_; }
 

@@ -3,16 +3,20 @@
 # Copyright (c) 2026 Jack Willis
 """Report on a Classic timing build's log (#254), copied from the Mac to this machine.
 
-    classic_timing_report.py LOG [--revision HASH] [--last]
+    classic_timing_report.py LOG [--revision HASH] [--trace FILE] [--last]
 
 LOG is PoodleEarth-timing.jsonl from beside the timing build, as a plain file or as the MacBinary
 file a Fetch transfer may make of it. The log holds every launch since it was created; --last
 reports only the most recent run. --revision names the build the session was meant to run (a
-prefix of at least 7 hex digits); a run of any other build is inconclusive.
+prefix of at least 7 hex digits); a run of any other build is inconclusive. --trace names the
+trace the session was meant to replay (#381); a run that did not replay exactly that file, to the
+end, is inconclusive.
 
 Prints a Markdown report that can be pasted into an issue comment. Each run is "complete" when
 its lines run unbroken from a launch record to a clean-quit record, and "inconclusive" otherwise,
-with the reasons. The log records what the program measured; it never says a test passed. A
+with the reasons. A run that started a trace replay must also have sent every message, settled at
+every wait and ended the replay by itself. The log records what the program measured; it never says
+a test passed: a complete replay does not show that the pixels on the screen were right. A
 value missing from a record is shown as "not measured".
 
 Exit status: 0 if every reported run is complete, 1 if any is inconclusive, 2 if the file cannot
@@ -23,14 +27,18 @@ import hashlib
 import json
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 LOG_VERSION = 1
-KINDS = ('launch', 'settle', 'quit')
+KINDS = ('launch', 'replay', 'settle', 'wait', 'replay_end', 'quit')
 SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'copy ms'),
                   ('max_turn_ms', 'max turn ms'), ('max_step_ms', 'max step ms'),
                   ('bands', 'bands'), ('names', 'names'), ('cities', 'cities'),
                   ('pane_width', 'pane'), ('unknown_events', 'unknown events'))
+WAIT_COLUMNS = (('wait', 'wait'), ('line', 'trace line'), ('outcome', 'outcome'),
+                ('waited_ms', 'waited ms'), ('timeout_ms', 'timeout ms'),
+                ('generation', 'generation'))
 NOT_MEASURED = 'not measured'
 
 
@@ -91,7 +99,61 @@ def parse(raw):
     return runs, orphans
 
 
-def check(run, revision=None):
+def trace_identity(raw):
+    """(size, CRC-32) of a trace as the Classic program logs them: after CR and CR LF become LF."""
+    text = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+    return len(text), zlib.crc32(text)
+
+
+def check_replay(records, trace=None):
+    """The reasons a run's trace replay, if it had one, is not complete evidence."""
+    problems = []
+    of = lambda kind: [r for _, r in records if r.get('kind') == kind]  # noqa: E731
+    replays, waits, ends = of('replay'), of('wait'), of('replay_end')
+    if len(replays) > 1 or len(ends) > 1:
+        problems.append('more than one replay in the run')
+    replay = replays[0] if replays else {}
+    status = replay.get('status')
+    if status in (None, 'no-trace'):
+        if waits or ends:
+            problems.append('replay records without a replayed trace')
+        if trace is not None:
+            problems.append('no trace was replayed: the program found no trace file beside it'
+                            if status else 'no trace was replayed: the log has no replay record')
+        return problems
+    if status != 'ready':
+        where = f' at line {replay["line"]}' if replay.get('line') else ''
+        problems.append(f'the program refused the trace ({status}{where}); nothing was replayed')
+        return problems
+    if trace is not None and (replay.get('bytes'), replay.get('crc32')) != trace:
+        problems.append('the replayed trace is not the file given with --trace')
+    if not ends:
+        problems.append('no replay-end record: the replay did not finish')
+        return problems
+    end = ends[0]
+    if end.get('outcome') != 'completed':
+        problems.append(f'the replay ended early: {end.get("outcome", NOT_MEASURED)}')
+    for wait in waits:
+        if wait.get('outcome') != 'settled':
+            problems.append(f'wait {wait.get("wait")} did not settle: '
+                            f'{wait.get("outcome", NOT_MEASURED)}')
+    planned = replay.get('messages'), replay.get('waits')
+    settled = sum(wait.get('outcome') == 'settled' for wait in waits)
+    if None in planned:
+        problems.append('the replay record does not say how many steps the trace has')
+    elif planned != (end.get('messages'), end.get('waits')) or planned[1] != settled:
+        problems.append(f'the trace has {planned[0]} message(s) and {planned[1]} wait(s), but '
+                        f'{end.get("messages")} and {end.get("waits")} were done and '
+                        f'{settled} settled wait(s) were logged')
+    kinds = [r.get('kind') for _, r in records]
+    order = [kinds.index('replay'), *(i for i, k in enumerate(kinds) if k == 'wait'),
+             kinds.index('replay_end')]
+    if order != sorted(order):
+        problems.append('the replay records are out of order')
+    return problems
+
+
+def check(run, revision=None, trace=None):
     """Adds 'verdict' and the run's reasons; never PASS, only complete or inconclusive."""
     problems = run['problems']
     records = run['records']
@@ -121,12 +183,19 @@ def check(run, revision=None):
     if quit_record and quit_record.get('dropped', 0):
         problems.append(f'the program dropped {quit_record["dropped"]} record(s) it could '
                         'not queue')
+    settles = sum(kind == 'settle' for kind in kinds)
+    if quit_record and quit_record.get('settles', settles) != settles:
+        problems.append(f'the program counted {quit_record["settles"]} settle(s) but the log has '
+                        f'{settles}')
     launch = next((r for _, r in records if r.get('kind') == 'launch'), None)
     if revision and launch:
         built = str(launch.get('revision', ''))
         if not built.startswith(revision):
             problems.append(f'ran build {built[:12] or "(unknown)"}, not {revision}')
+    problems += check_replay(records, trace)
     run['launch'] = launch or {}
+    run['replay'] = next((r for _, r in records if r.get('kind') == 'replay'), {})
+    run['waits'] = [r for _, r in records if r.get('kind') == 'wait']
     run['settles'] = [r for _, r in records if r.get('kind') == 'settle']
     run['quit'] = quit_record
     run['verdict'] = 'inconclusive' if problems else 'complete'
@@ -171,6 +240,24 @@ def describe_launch(launch):
     ]
 
 
+def describe_replay(run):
+    replay = run['replay']
+    if replay.get('status') in (None, 'no-trace'):
+        return []
+    crc = replay.get('crc32')
+    out = [f'- Trace replay: {replay["status"]}, {value(replay, "bytes")} bytes, CRC-32 '
+           f'{NOT_MEASURED if crc is None else f"`{crc:08x}`"}, {value(replay, "messages")} '
+           f'message(s), {value(replay, "waits")} wait(s) with the final one']
+    if run['waits']:
+        out += ['', '| ' + ' | '.join(title for _, title in WAIT_COLUMNS) + ' |',
+                '|' + '---|' * len(WAIT_COLUMNS)]
+        for wait in run['waits']:
+            cells = ['final' if key == 'line' and wait.get(key) == 0 else value(wait, key)
+                     for key, _ in WAIT_COLUMNS]
+            out.append('| ' + ' | '.join(cells) + ' |')
+    return out
+
+
 def report(runs, orphans, source, digest, unwrapped):
     out = ['## Classic timing log', '',
            f'File `{source}`, SHA-256 `{digest}`'
@@ -192,6 +279,7 @@ def report(runs, orphans, source, digest, unwrapped):
             out.append(f'- Clean quit: {NOT_MEASURED}')
         if run['problems']:
             out.append('- Inconclusive because: ' + '; '.join(run['problems']) + '.')
+        out += describe_replay(run)
         out.append('')
         if run['settles']:
             out.append('| ' + ' | '.join(['#'] + [title for _, title in SETTLE_COLUMNS]) + ' |')
@@ -209,6 +297,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('log', type=Path)
     parser.add_argument('--revision', help='the build the session was meant to run')
+    parser.add_argument('--trace', type=Path, help='the trace the session was meant to replay')
     parser.add_argument('--last', action='store_true', help='report only the most recent run')
     args = parser.parse_args(argv)
     if args.revision is not None:
@@ -216,6 +305,13 @@ def main(argv=None):
         if len(revision) < 7 or any(c not in '0123456789abcdef' for c in revision):
             parser.error('--revision needs at least 7 hex digits')
         args.revision = revision
+    trace = None
+    if args.trace is not None:
+        try:
+            trace = trace_identity(args.trace.read_bytes())
+        except OSError as error:
+            print(f'{args.trace}: {error}', file=sys.stderr)
+            return 2
     try:
         raw = args.log.read_bytes()
         data, unwrapped = unwrap(raw)
@@ -230,7 +326,7 @@ def main(argv=None):
         runs = runs[-1:]
         orphans = []
     for run in runs:
-        check(run, args.revision)
+        check(run, args.revision, trace)
     print(report(runs, orphans, args.log.name, hashlib.sha256(raw).hexdigest(), unwrapped))
     return 0 if all(run['verdict'] == 'complete' for run in runs) and not orphans else 1
 
