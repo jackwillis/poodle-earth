@@ -93,12 +93,17 @@ struct Options {
     bool no_zoom_preview = false;
     bool finish_refinement =
         false; // script: run each refinement to its end before the next message
+    // #346 experiment: select drag-frame country names every N frames; reattach between.
+    int drag_label_cadence = 4;
 };
 
 struct Timings {
     std::vector<double> render_ms;
     std::vector<double> pack_ms;
     std::vector<double> present_ms;
+    // Held-drag frames only: render, then the whole upload (pack, label placement or reattach,
+    // XPutImage, label drawing and XSync).
+    std::vector<double> drag_frame_ms;
 };
 
 bool read_file(const char* path, std::vector<std::uint8_t>& out) {
@@ -329,6 +334,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     "  \"release_to_names_ms\": %.3f,\n",
                     label_placements_, labels_drawn_, labels_erased_, label_erase_passes_,
                     release_to_names_ms_);
+        std::printf("  \"drag_label_placements\": %zu,\n"
+                    "  \"drag_label_placement_ms\": %.4f,\n"
+                    "  \"drag_label_draws\": %zu,\n  \"drag_label_draw_ms\": %.4f,\n",
+                    drag_label_placements_, drag_label_placement_ms_, drag_label_draws_,
+                    drag_label_draw_ms_);
+        std::printf("  \"drag_label_cadence\": %d,\n  \"drag_label_reattaches\": %zu,\n"
+                    "  \"drag_label_reattach_ms\": %.4f,\n",
+                    opt_.drag_label_cadence, drag_label_reattaches_, drag_label_reattach_ms_);
+        print_summary("drag_frame_ms", summarize(t_.drag_frame_ms.data(), t_.drag_frame_ms.size()),
+                      false);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
                     info_.scrolls());
         std::printf("  \"tooltips_shown\": %zu,\n  \"tooltips_suppressed\": %zu,\n"
@@ -497,7 +512,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
-        if (std::holds_alternative<PointerUp>(msg) && model_.dragging && model_.drag_active) {
+        const bool pointer_up = std::holds_alternative<PointerUp>(msg);
+        const bool release_drag_labels =
+            pointer_up && country_labels_during_drag(model_) && labels_wanted();
+        if (pointer_up && model_.dragging && model_.drag_active) {
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
@@ -527,6 +545,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
         }
         need_redraw_ |= fx.redraw;
+        // The drag's country names stay up until the released view's labels are ready (#396).
+        if (pointer_up)
+            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
+        // Publish any held refinement and refresh the label overlay from the live frame.
+        // The model still redraws terrain when release restores the graticule.
+        if (pointer_up &&
+            (release_drag_labels || (upload_dirty_ && model_.stage != QualityStage::Moving)))
+            reshow();
         if (fx.present_only) {
             // Expose or update: show the pixels we already have; render only if there are none.
             if (frame_valid_)
@@ -683,8 +709,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         idle_frames_ = t_.render_ms.size() - frames0;
     }
 
-    // Test mode only: read the actual window, not the XImage we submitted. The generic
-    // converter is the oracle so an error in an optimized packing path cannot cancel out.
+    // Test mode leaves native label fonts unloaded. Read the actual window and use the generic
+    // converter as the oracle so an optimized packing error cannot cancel out.
     bool verify_window() {
         if (!fb_) {
             return false;
@@ -821,23 +847,64 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         Framebuffer& fb = *fb_;
         std::uint64_t t = monotonic_ns();
+        const std::uint64_t frame_start = t;
         if (runner_.render_moving(fb, model_, packs_.for_model(model_)))
             ++zoom_previews_;
         t_.render_ms.push_back(ms_since(t));
         frame_valid_ = true;
         upload(0, fb.height());
+        if (presentation_held(model_))
+            t_.drag_frame_ms.push_back(ms_since(frame_start));
     }
 
     LabelPlacementKey label_key() const {
-        return label_placement_key(model_, country_names_, city_names_, label_fonts_rev_);
+        const bool countries = country_labels_enabled();
+        const bool cities = city_labels_enabled();
+        return label_placement_key(model_, countries, cities, label_fonts_rev_);
+    }
+    bool country_labels_enabled() const {
+        return country_names_ && !country_labels_.empty() &&
+               (labels_ready(model_) || country_labels_during_drag(model_));
+    }
+    bool city_labels_enabled() const {
+        return city_names_ && !place_labels_.empty() && labels_ready(model_);
+    }
+    // The cached placement is the released drag's country names, kept until the released view's
+    // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
+    bool keeping_released_names() const {
+        return country_names_ && placement_.key && placement_.countries != 0 &&
+               placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
     // already has this key (#256). Returns true when it placed. Placement never reads terrain, so
     // refinement steps, Expose and tooltip clears reuse the cached labels.
     bool place_map_labels() {
         const auto key = label_key();
-        if (placement_.valid_for(key))
+        if (placement_.valid_for(key) || keeping_released_names())
             return false;
+        const bool dragging = country_labels_during_drag(model_);
+        const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
+        // Cadence experiment (#346): between selections, the names chosen last follow the globe.
+        if (dragging && placement_in_drag_ && placement_.key &&
+            same_label_inputs(*placement_.key, key) && placement_.large_cities == 0 &&
+            placement_.small_cities == 0 &&
+            !drag_selection_due(drag_frames_since_selection_,
+                                static_cast<unsigned>(opt_.drag_label_cadence))) {
+            const std::span<PlacedLabel> countries =
+                std::span<PlacedLabel>(placed_labels_).first(placement_.countries);
+            placement_.countries =
+                reattach_labels(label_camera_, model_.camera, country_labels_, countries);
+            placement_.key = key;
+            label_camera_ = model_.camera;
+            ++drag_frames_since_selection_;
+            ++drag_label_reattaches_;
+            drag_label_reattach_ms_ += ms_since(place_start);
+            return true;
+        }
+        // During a held drag, the country names the previous frame showed are placed first, so a
+        // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
+        const std::size_t kept =
+            dragging ? previous_country_candidates(placement_, placed_labels_, kept_countries_) : 0;
         placement_.clear();
         drawn_cities_.clear();
         const auto measure = [](void* context, std::string_view text,
@@ -853,16 +920,17 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         // earlier ones and the stack stays small.
         const std::span<PlacedLabel> taken(placed_labels_);
         std::size_t taken_count = 0;
-        if (country_names_ && !country_labels_.empty()) {
+        if (country_labels_enabled()) {
             // Country names are bold and duck the city dots.
             XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
             if (place_scene_)
                 place_scene_->dot_boxes(model_.camera, dot_boxes_);
             taken_count = place_labels(model_.camera, country_labels_, measure, font,
-                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_);
+                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
+                                       std::span<const std::size_t>(kept_countries_).first(kept));
             placement_.countries = taken_count;
         }
-        if (city_names_ && places_ && !place_labels_.empty()) {
+        if (city_labels_enabled() && places_) {
             // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
             // it; each pass keeps clear of the labels already placed.
             for (const bool large : {true, false}) {
@@ -882,13 +950,22 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
         }
         placement_.key = key;
+        label_camera_ = model_.camera;
+        placement_in_drag_ = dragging;
+        drag_frames_since_selection_ = 0;
         ++label_placements_;
+        if (dragging) {
+            ++drag_label_placements_;
+            drag_label_placement_ms_ += ms_since(place_start);
+        }
         return true;
     }
 
     // Draws the cached labels whose boxes meet rows [first_row, end_row), or all of them with
     // `all`, straight on the window: countries, then large cities, then the rest.
     void draw_map_labels(int first_row, int end_row, bool all) {
+        const bool dragging = country_labels_during_drag(model_);
+        const std::uint64_t draw_start = dragging ? monotonic_ns() : 0;
         const int screen = DefaultScreen(dpy_);
         std::size_t drawn = 0;
         const auto draw = [&](GC gc, std::span<const PlacedLabel> labels,
@@ -924,6 +1001,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         draw(label_small_gc_ ? label_small_gc_ : label_gc_,
              placed.subspan(small_at, placement_.small_cities), place_labels_);
         labels_drawn_ += drawn;
+        if (dragging) {
+            ++drag_label_draws_;
+            drag_label_draw_ms_ += ms_since(draw_start);
+        }
         if (drawn != 0 && names_after_release_) {
             names_after_release_ = false;
             release_to_names_ms_ = ms_since(release_ns_);
@@ -941,7 +1022,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         label_erase_passes_ += covered != 0 ? 1 : 0;
     }
     bool labels_wanted() const {
-        return labels_ready(model_) && (country_names_ || city_names_) && label_gc_;
+        return (country_labels_enabled() || city_labels_enabled() || keeping_released_names()) &&
+               label_gc_;
     }
 
     // The map-label fonts, from the role table (see RoleFonts). The bold and 10-pixel faces exist
@@ -978,11 +1060,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
                   static_cast<unsigned>(fb.height()));
         // The whole window was replaced: every cached label goes back on, none is placed again.
-        labels_shown_ = labels_wanted();
-        if (labels_shown_) {
-            place_map_labels();
-            draw_map_labels(0, fb.height(), true);
+        // While a drag holds presentation the packed image is the approved one, so the names that
+        // went up with it come back as they were, whatever the toggles say now; release
+        // publishes the requested set (#346 with #263).
+        if (!presentation_held(model_)) {
+            labels_shown_ = labels_wanted();
+            if (labels_shown_)
+                place_map_labels();
         }
+        if (labels_shown_)
+            draw_map_labels(0, fb.height(), true);
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
@@ -1002,9 +1089,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         // Overlays and the progress bar go on a copy (or the bar on the frame for this upload), so
         // the rendered frame stays exactly as it was and clearing an overlay needs no re-render.
         const bool settled = frame_settled(model_, runner_.unfinished());
-        // Labels go on from the first Refine frame, over terrain that may still be refining.
+        // Country labels also follow held drags; the full set goes on from the first Refine frame
+        // after release, over terrain that may still be refining.
         const bool show_labels = labels_wanted();
-        const bool placed = show_labels && !placement_.valid_for(label_key());
+        const bool placed =
+            show_labels && !keeping_released_names() && !placement_.valid_for(label_key());
         // A new frame means a new view or new labels: the tooltip belongs to the old ones.
         const bool tip_over_rows = tip_visible_;
         // Labels leaving, labels replaced by a new placement, or a tooltip: wipe the whole window.
@@ -1495,6 +1584,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
+    // The country names of the previous drag frame, placed first in the next one (#346).
+    std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
+    ReleasedDragNames released_names_;
+    // Cadence experiment (#346): the camera the placed labels sit under, whether they were chosen
+    // during a held drag, and drag frames since that choice.
+    Camera label_camera_{};
+    bool placement_in_drag_ = false;
+    std::size_t drag_frames_since_selection_ = 0;
+    std::size_t drag_label_reattaches_ = 0;
+    double drag_label_reattach_ms_ = 0.0;
     XFontStruct* label_bold_font_ = nullptr;
     GC label_bold_gc_ = nullptr;
     XFontStruct* label_small_font_ = nullptr;
@@ -1518,6 +1617,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     // window, copies that covered at least one, and release-to-names time of the last drag.
     std::size_t label_placements_ = 0, labels_drawn_ = 0, labels_erased_ = 0;
     std::size_t label_erase_passes_ = 0;
+    std::size_t drag_label_placements_ = 0, drag_label_draws_ = 0;
+    double drag_label_placement_ms_ = 0.0, drag_label_draw_ms_ = 0.0;
     std::uint64_t release_ns_ = 0;
     bool names_after_release_ = false;
     double release_to_names_ms_ = -1.0;
@@ -1590,6 +1691,8 @@ Diagnostics:
   --verify-pixels      Check displayed pixels against the rendered frame.
   --stats              Print JSON timing and frame statistics.
   --no-zoom-preview    Disable the quick zoom preview.
+  --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
+                       1 = every frame); between, the chosen names follow the globe.
   --finish-refinement  Finish each refinement before the next trace message.)");
         return 0;
     }
@@ -1640,6 +1743,11 @@ Diagnostics:
             opt.verify_pixels = true;
         } else if (a == "--stats") {
             opt.stats = true;
+        } else if (a == "--drag-label-cadence" && i + 1 < argc) {
+            if (!parse_int_arg(argv[++i], 1, 60, opt.drag_label_cadence)) {
+                std::fprintf(stderr, "bad --drag-label-cadence (1..60)\n");
+                return 2;
+            }
         } else {
             std::fprintf(stderr,
                          "poodle-earth: unknown or incomplete option '%s'\n"

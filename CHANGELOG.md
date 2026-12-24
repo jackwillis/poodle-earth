@@ -24,6 +24,10 @@ remain under **Unreleased** until the release is published.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.
+- Country names now follow the moving globe during an active drag, chosen
+  afresh every fourth frame; between choices the names already shown move with
+  the globe. City names return when refinement is visible after release.
+  X11 stats and Classic timing builds report drag-label work.
 
 ## 0.1.5 — 2026-12-15
 
