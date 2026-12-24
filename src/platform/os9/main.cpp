@@ -496,9 +496,10 @@ class Application {
                     SetPortWindowPort(window_);
                 } else if (reinterpret_cast<WindowPtr>(event.message) == window_) {
                     BeginUpdate(window_);
-                    // Background update events repaint the cached GWorld, never convert terrain.
-                    copy(0, fb_->height(),
-                         foreground_ && !presentation_.pending(model_.generation));
+                    const auto repaint = presentation_.repaint(presentation_held(model_),
+                                                               foreground_, model_.generation);
+                    if (repaint != ClassicRepaint::LeaveBackground)
+                        copy(0, fb_->height(), repaint == ClassicRepaint::Convert);
                     sidebar_.draw();
                     EndUpdate(window_);
                 }
@@ -713,6 +714,7 @@ class Application {
         if (world_)
             DisposeGWorld(world_);
         world_ = next;
+        presentation_.invalidate_image();
         fb_ = std::move(fb);
         return true;
     }
@@ -748,6 +750,7 @@ class Application {
     }
     bool capture() {
         const auto start = now_ms();
+        presentation_.invalidate_image();
         const auto pix = GetGWorldPixMap(world_);
         if (!LockPixels(pix))
             return false;
@@ -764,8 +767,10 @@ class Application {
         const bool ok = convert_pixels(
             shown, format, reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)), stride);
         shown_.end();
-        if (ok) // the names go into the snapshot, so its row slices carry them
+        if (ok) { // the names go into the snapshot, so its row slices carry them
             draw_names_into_world(0, fb_->height());
+            presentation_.captured_image();
+        }
         UnlockPixels(pix); // no locked handles survive a yield
         copy_ms_ += now_ms() - start;
         return ok;
@@ -985,10 +990,12 @@ class Application {
         }
     }
     bool copy(int first, int end, bool convert = true) {
-        if (!world_ || !fb_)
+        if (!world_ || !fb_ || (!convert && !presentation_.has_image()))
             return false;
-        if (convert)
+        if (convert) {
             presentation_.cancel(); // synchronous moving frame replaces any queued old snapshot
+            presentation_.invalidate_image();
+        }
         const auto copy_t0 = now_ms();
         struct Timer {
             std::uint64_t& total;
@@ -996,8 +1003,10 @@ class Application {
             ~Timer() { total += now_ms() - t0; }
         } timer{copy_ms_, copy_t0};
         const auto pix = GetGWorldPixMap(world_);
-        if (!LockPixels(pix))
+        if (!LockPixels(pix)) {
+            presentation_.invalidate_image();
             return false;
+        }
         const PixelFormat format{16, 0x7c00, 0x03e0, 0x001f, true};
         const auto stride = static_cast<std::uint16_t>((**pix).rowBytes) & 0x3fffU;
         // Overlays (night, measure, focused country) go on a copy; the frame itself is
@@ -1018,8 +1027,11 @@ class Application {
                                            reinterpret_cast<std::uint8_t*>(GetPixBaseAddr(pix)),
                                            stride, first, end);
             shown_.end();
-            if (converted)
+            if (converted) {
                 draw_names_into_world(first, end);
+                if (first == 0 && end == fb_->height())
+                    presentation_.captured_image();
+            }
         }
         if (converted) {
             SetPortWindowPort(window_);
@@ -1045,6 +1057,7 @@ class Application {
                                          country_names_ && country_names_available();
         const auto generation = model_.generation;
         const auto stage = model_.stage;
+        const bool was_held = presentation_held(model_);
         const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
         if (focused_country(model_.selection) != focus)
@@ -1061,7 +1074,8 @@ class Application {
             present_bands_ = 0;
             max_turn_ms_ = max_step_ms_ = 0;
             max_place_us_ = names_us_ = 0;
-            dirty_ = false;
+            if (!presentation_held(model_))
+                dirty_ = false;
         }
         if (fx.refine) {
             if (!runner_.start(model_, fb_ ? &*fb_ : nullptr, &*terrain_)) {
@@ -1078,14 +1092,16 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
-        // The drag's country names stay up until the released view's labels are ready (#396).
-        if (pointer_up)
+        if (pointer_up) {
+            // The drag's country names stay up until the released view's labels are ready (#396).
             released_names_.released(model_, release_drag_labels && placement_.countries != 0);
-        // A CopyBits of the old GWorld would retain drag glyphs. Queue a fresh snapshot from
-        // the live framebuffer, which can already contain some or all of the refinement.
-        if (pointer_up && !redraw_ && fb_ &&
-            (release_drag_labels || (dirty_ && model_.stage != QualityStage::Moving)))
-            present(0, fb_->height());
+            // The capture carries the drag's names, so it no longer fits the released view. The
+            // working frame can already contain some or all of the refinement.
+            if (release_drag_labels && !redraw_)
+                dirty_ = true;
+            if (was_held || model_.stage != QualityStage::Moving)
+                presentation_.release(model_.generation, dirty_, redraw_, foreground_);
+        }
         if (fx.pick)
             pick(fx.pick_at);
         return fx.quit;
@@ -1120,7 +1136,10 @@ class Application {
     }
     // Shows the current frame again (an overlay changed); no render, no refine.
     void reshow() {
-        if (!redraw_ && fb_)
+        const auto action = ClassicPresentation::reshow(presentation_held(model_), redraw_);
+        if (action == ClassicReshow::Defer)
+            dirty_ = true;
+        else if (action == ClassicReshow::Convert && fb_)
             copy(0, fb_->height());
     }
     // An overlay or window the front end handles itself, from a shortcut key or a menu item.

@@ -4,7 +4,86 @@
 #include "classic_present.hpp"
 #include <array>
 using namespace globe;
+
+static void held_repaint() {
+    constexpr std::uint64_t generation = 4;
+    ClassicPresentation presentation;
+    int live = 1, retained = 0, visible = 0, conversions = 0;
+    const auto capture = [&] {
+        ++conversions;
+        retained = live;
+        presentation.captured_image();
+    };
+    const auto uncover = [&](bool held, bool foreground) {
+        switch (presentation.repaint(held, foreground, generation)) {
+        case ClassicRepaint::LeaveBackground:
+            break;
+        case ClassicRepaint::Convert:
+            capture();
+            [[fallthrough]];
+        case ClassicRepaint::Replay:
+            visible = retained;
+            break;
+        }
+    };
+    uncover(true, true);
+    CHECK(visible == 0 && conversions == 0);
+    uncover(false, true);
+    CHECK(visible == 1 && retained == 1 && conversions == 1);
+
+    // The live frame advances while a drag is held. Exposing it would overwrite the GWorld.
+    live = 2;
+    visible = 0;
+    uncover(true, true);
+    CHECK(visible == 1 && retained == 1 && conversions == 1);
+
+    // A completed capture serves an uncover during sliced submission without moving its cursor.
+    presentation.request(generation);
+    CHECK(presentation.begin(generation, 65));
+    presentation.submitted(generation);
+    const int first = presentation.first();
+    uncover(false, true);
+    CHECK(visible == 1 && retained == 1 && conversions == 1);
+    CHECK(presentation.active(generation) && presentation.first() == first);
+
+    // Cancelled submission or refused resize leaves the old image intact. Committed resize
+    // installs a blank GWorld; a failed first lock cannot approve it.
+    presentation.cancel();
+    uncover(false, false);
+    CHECK(visible == 1 && retained == 1 && conversions == 1);
+    presentation.invalidate_image();
+    visible = 0;
+    uncover(false, false);
+    CHECK(visible == 0 && conversions == 1);
+    uncover(true, true);
+    CHECK(visible == 0 && conversions == 1);
+
+    // An overlay command while held coalesces with the refined frame for one new capture.
+    capture();
+    live = 3;
+    const auto overlay = ClassicPresentation::reshow(true, false);
+    if (overlay == ClassicReshow::Convert)
+        capture();
+    CHECK(overlay == ClassicReshow::Defer);
+    CHECK(retained == 2 && conversions == 2 && !presentation.pending(generation));
+    presentation.release(generation, overlay == ClassicReshow::Defer, false, true);
+    CHECK(presentation.needs_capture(generation));
+    capture();
+    CHECK(presentation.begin(generation, 65));
+    uncover(false, true);
+    CHECK(visible == 3 && retained == 3 && conversions == 3);
+
+    presentation.cancel();
+    presentation.release(generation, true, true, true);   // redraw will capture
+    presentation.release(generation, true, false, false); // wait for resume
+    presentation.release(generation, false, false, true);
+    CHECK(!presentation.pending(generation));
+    presentation.release(generation, true, false, true); // refinement with no overlay request
+    CHECK(presentation.needs_capture(generation));
+}
+
 int main() {
+    held_repaint();
     ClassicPresentation q;
     std::array<int, 65> frame{}, snapshot{}, screen{};
     frame.fill(1);

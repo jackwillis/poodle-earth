@@ -28,6 +28,8 @@ remain under **Unreleased** until the release is published.
   afresh every fourth frame; between choices the names already shown move with
   the globe. City names return when refinement is visible after release.
   X11 stats and Classic timing builds report drag-label work.
+- On Classic Mac OS, uncovering the globe during a held drag restores the
+  retained image. Overlay changes can wait for the next globe presentation.
 
 ## 0.1.5 — 2026-12-15
 
