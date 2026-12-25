@@ -1,0 +1,29 @@
+down 1000 300 300
+move 1040 322 302
+move 1080 350 305
+move 1120 380 309
+tick 9000
+expose
+key 9500 toggle_borders
+tick 9600
+expose
+up 10000
+found 11000 country 60 -30 -60
+found 12000 country 3 -30 -60
+resize 360 260
+found 13000 country 80 40 90
+tick 13400
+found 13600 country 20 10 20
+wheel 15000 2
+tick 15450
+wheel 15500 -1
+expose
+down 17000 390 350
+up 17050
+tick 18000
+key 19000 toggle_graticule
+down 20000 300 300
+move 20040 340 300
+up 20060
+tick 21000
+tick 24000
