@@ -6,6 +6,18 @@ Status: a prototype and a proposal, 2026-12-25, for
 what the reader means moves into `Model` step by step. The code described here is not on `main`, no
 release needs it, and nothing here accepts or changes an ADR.
 
+The drafts form one stack, and each step needs the one before it:
+
+| Draft | Moves |
+| --- | --- |
+| #418 | what is obsolete, and what must be shown again, into `Effects` |
+| #422 | night, measuring and names wanted into `Model::view`; contains #419 (Classic acts on the effects) and #420 (the controller map) |
+| #432 | Find and Information into `Model`; no front end changes |
+| #433 | X11 uses it |
+
+Everything from #422 on changes Classic code, so it waits for the G4 run of `0a42d9b`. #431 was a
+rehearsal of these merges and is kept as evidence only.
+
 The [application controller](application-controller.md) covers the globe's frames. This note covers
 the interface around the globe: Find, the Information card, measuring, menus and dialogs.
 
@@ -33,8 +45,9 @@ Where each fact lives with this prototype. "Before" is main `0a42d9b`.
 | Find text and filter | `FindList` in each Find window | `Model::find` | as above |
 | Highlighted result | row number in `FindList` | `Model::find.highlighted`, a place | the row is derived |
 | What the card is about | implied by the last card shown | `Model::information.subject` | X11 uses it; Classic does not yet |
-| Controls list shown | `help_shown_` in each front end | subject `Controls` | X11 uses it; Classic does not yet |
-| Information wanted or hidden | always shown | `Model::information.open` | no front end has a control for it yet |
+| Controls list shown | `help_shown_` in each front end | `Model::information.controls`, over the card | X11 uses it; Classic does not yet |
+| Information wanted | always | `Model::information.open` | no front end has a control for it yet |
+| Information on screen | always | `Model::information.shown` | what the front end carried out |
 | Size of the globe | `Model` | `Model` | changes only with an accepted `Resize` |
 | Results, scrolling, row text | `FindList` | `FindList` | derived; never in the model |
 | Text of the card | `Overlays` | `Overlays::information_card()` | derived; never in the model |
@@ -63,27 +76,36 @@ the highlighted place and a revision.
 
 ## Information
 
-`Information` holds whether the pane is wanted, what the card is about (the selected place, a distance
-or the controls list), and the two points of that distance.
+`Information` holds what the card is about (the selected place or a distance, with the two points of
+that distance), whether the controls list lies over it, and the layout.
 
-Hiding the pane and resizing the globe are two events:
+**The card.** Its identity is `subject`, never its text. The controls list covers the card and does not
+replace it: putting the list away shows the same card again, a distance included. A change of units
+rewrites a distance card and leaves a place's card alone.
 
-1. `SetShown{Information, false}` changes the wish and reports `Effects::information`. The camera,
-   generation, refinement and any approved image stay as they are.
-2. A front end that gives the globe the freed space allocates first and sends `Resize` only if that
-   succeeded. `Resize` starts a new generation, as it does today.
+**The layout** has a requested and an accepted state:
 
-If the allocation fails, step 2 does not happen: the pane is still wanted hidden and the globe keeps
-its size. The front end decides what to draw in the space.
+1. `SetShown{Information, false}` changes `open`, the request, and reports `Effects::information`. The
+   camera, generation, refinement and any approved image stay as they are.
+2. The front end gets the buffers for the wider globe. If it has them, it changes its window, sends
+   `InformationSettled{wanted, accepted}`, which changes `shown`, and then `Resize`, which starts a new
+   generation as it does today.
+3. If it does not, it changes nothing and sends the same message as a refusal. `open` goes back to
+   `shown`. The reader sees the old layout, the control says so, and they can ask again.
 
-Choosing or picking a place while the pane is hidden does not open it. The card is right when it is
-opened again.
+The answer names the request it is about. A refusal of an older request is ignored. A layout that was
+carried out is always recorded, and asks for another one if the reader has changed their mind.
+
+**Who opens the pane.** Only the reader. Choosing or picking a place while it is hidden does not open
+it; the card is right when it is opened again. Asking for the controls list does open it, because the
+list has no other place. Hiding the pane puts the list away.
 
 ## Messages and effects
 
 | Message | Effect |
 | --- | --- |
 | `SetShown{Find, Information or Controls, on or off}` | `find` or `information` |
+| `InformationSettled` | `information` when the layout wanted or the control's state changed |
 | `SetFindText`, `SetFindFilter`, `HighlightFound` | `find` |
 | `PickResolved`, `FindChosen`, a finished measurement, new units | `information` when the card may differ |
 
@@ -99,12 +121,13 @@ A selection change by any route sets `recompose`, because the country outline an
 fixed globe, and an inline Find with a globe that grows. Both must reach the same places and cards.
 It covers the journey (open Find, type, move, choose, hide Information, show it again, clear), empty
 results, repeated opening, interrupted input, stale highlights and a refused allocation. It also runs
-400 generated sessions, replays each from its trace text, and contains 13 faulty front ends that must
+400 generated sessions, replays each from its trace text, and contains 16 faulty front ends that must
 fail. More seeds: `test_workspace ROOT FIRST_SEED COUNT`.
 
 ### Traces
 
-New verbs: `show find|information|controls on|off`, `query [TEXT]`, `filter all|countries|cities`
+New verbs: `show find|information|controls on|off`,
+`settled information on|off accepted|refused`, `query [TEXT]`, `filter all|countries|cities`
 and `highlight REVISION none|country INDEX|place INDEX`. Existing lines mean what they did. An older
 build refuses the new verbs in strict mode.
 
@@ -114,11 +137,14 @@ installed catalog, so a trace is only valid with the catalog it was made with.
 
 ## Costs
 
-Compile-only sizes in bytes. "Before" is #422 with the other drafts merged.
+### Size
+
+Compile-only, in bytes. "Before" is #422. A size says how much memory something takes, not how fast it
+runs.
 
 | | PowerPC before | PowerPC now | 68k before | 68k now |
 | --- | ---: | ---: | ---: | ---: |
-| `Model` | 420 | 536 | 406 | 518 |
+| `Model` | 420 | 536 | 406 | 520 |
 | `Msg` | 36 | 72 | 32 | 68 |
 | `Effects` | 52 | 52 | 44 | 46 |
 | `FindList` | 100 | 104 | 98 | 102 |
@@ -131,13 +157,19 @@ Compile-only sizes in bytes. "Before" is #422 with the other drafts merged.
   a 10,000-message script takes about 0.7 MB on PowerPC instead of 0.35 MB.
 - **Classic release build:** the application's data fork grew by 6 bytes, to 616,548. Classic does not
   use the new state yet and the linker leaves out what is unused, so expect more when it does. Object
-  code on PowerPC at `-Os` grew by 720 bytes in `app`, 1,008 in `find` and 976 in `overlays`.
+  code on PowerPC at `-Os` grew by 832 bytes in `app`, 1,008 in `find` and 976 in `overlays`.
 - **Searching:** one search per change of text or filter, as before. Moving the highlight, closing and
   opening again search nothing.
-- **Code:** 354 more lines, comments included, in `include` and `src` for the portable part, and 900
+- **Code:** 396 more lines, comments included, in `include` and `src` for the portable part, and 1,002
   in tests. The X11 candidate then removes 8 more lines than it adds.
 
-These say nothing about speed on a Mac.
+### Speed
+
+Not measured. No Mac has run this code. Before Classic adopts it, a G4 run should compare the time from
+a key press in Find to the redrawn list, and the longest event-loop turn, with and without the change.
+Host times and emulator times do not answer that.
+
+### Value
 
 **Is it worth it?** For two front ends the code does not get smaller. What it buys is that the rules
 for Find and the card are written once and tested without a window, and that a third front end starts
@@ -171,10 +203,18 @@ None of these is implemented here.
 | 8 | Navigation and Back | ADR 0005 accepted; stable references |
 | 9 | Choosing names in one place | native evidence for Classic; map styling plans |
 
+## Decisions
+
+Jack, 2026-12-25:
+
+- Closing the controls list shows the card that was there, and a selected place's card stays distinct
+  from a measurement card.
+- The reader's choice to hide Information is kept. Choosing a Find result does not open the pane.
+- If hiding or showing Information needs a resize that cannot be done, the accepted layout stays. The
+  requested and the accepted layout are separate facts.
+
 ## Open questions
 
-1. Closing the controls list on X11 now shows the selected place's card again. It used to say that
-   nothing was selected while the place was still outlined. Is the new behaviour wanted?
-2. Should choosing a Find result open a hidden Information pane? Here it does not.
-3. After a refused resize, should the pane stay hidden with unused space, or come back?
-4. Does the units setting need a trace verb?
+1. When Find becomes part of the sidebar, does opening Find show the sidebar?
+2. Is it right that asking for the controls list opens a hidden pane, and that it then stays open?
+3. Does the units setting need a trace verb?

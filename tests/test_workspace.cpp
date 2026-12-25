@@ -92,8 +92,8 @@ bool same_find(const FindSession& a, const FindSession& b) {
            a.highlighted == b.highlighted && a.revision == b.revision;
 }
 bool same_information(const Information& a, const Information& b) {
-    return a.open == b.open && a.subject == b.subject && same_point(a.from, b.from) &&
-           same_point(a.to, b.to);
+    return a.open == b.open && a.shown == b.shown && a.controls == b.controls &&
+           a.subject == b.subject && same_point(a.from, b.from) && same_point(a.to, b.to);
 }
 // What the reader would call the same session. It says nothing about pixels.
 bool same_session(const Model& a, const Model& b) {
@@ -106,7 +106,8 @@ bool interface_only(const Msg& msg) {
         return s->which == Shown::Find || s->which == Shown::Information ||
                s->which == Shown::Controls;
     return std::holds_alternative<SetFindText>(msg) || std::holds_alternative<SetFindFilter>(msg) ||
-           std::holds_alternative<HighlightFound>(msg);
+           std::holds_alternative<HighlightFound>(msg) ||
+           std::holds_alternative<InformationSettled>(msg);
 }
 bool asks_for_globe_work(const Effects& fx) {
     return fx.cancel_refinement || fx.refine || fx.redraw || fx.recompose || fx.relabel ||
@@ -116,19 +117,22 @@ bool asks_for_globe_work(const Effects& fx) {
 // Wrong transitions, one per rule.
 enum class Fault : std::uint8_t {
     None,
-    TypingRestarts,     // a keystroke in Find starts a new generation
-    HidingRedraws,      // hiding Information renders the globe
-    HidingResizes,      // hiding Information resizes the globe before there are buffers for it
-    HidingClears,       // hiding Information clears the selection
-    DismissForgets,     // closing Find forgets the search
-    StaleHighlight,     // a highlight from replaced results is accepted
-    HighlightKept,      // a new search keeps the old highlight
-    HighlightChooses,   // moving the highlight already selects
-    CardNotShown,       // a new selection does not ask for its card
-    ChoiceReopens,      // choosing a result opens Information again
-    DistanceForgotten,  // leaving Measure loses the distance on the card
-    ClosedFindListens,  // an edit reaches a search that was dismissed
-    RevisionStandsStill // a new search does not say so
+    TypingRestarts,      // a keystroke in Find starts a new generation
+    HidingRedraws,       // hiding Information renders the globe
+    HidingResizes,       // hiding Information resizes the globe before there are buffers for it
+    HidingClears,        // hiding Information clears the selection
+    DismissForgets,      // closing Find forgets the search
+    StaleHighlight,      // a highlight from replaced results is accepted
+    HighlightKept,       // a new search keeps the old highlight
+    HighlightChooses,    // moving the highlight already selects
+    CardNotShown,        // a new selection does not ask for its card
+    ChoiceReopens,       // choosing a result opens Information again
+    DistanceForgotten,   // leaving Measure loses the distance on the card
+    ClosedFindListens,   // an edit reaches a search that was dismissed
+    RevisionStandsStill, // a new search does not say so
+    HelpForgets,         // putting the controls away forgets what the card was about
+    RefusalRecorded,     // a refused layout is recorded as done
+    RefusalLingers       // a refused request is still wanted
 };
 constexpr const char* kFaultNames[] = {"none",
                                        "typing restarts refinement",
@@ -143,11 +147,17 @@ constexpr const char* kFaultNames[] = {"none",
                                        "choice reopens",
                                        "distance forgotten",
                                        "closed Find listens",
-                                       "revision stands still"};
+                                       "revision stands still",
+                                       "help forgets",
+                                       "refusal recorded",
+                                       "refusal lingers"};
 Effects transition(Model& model, const Msg& msg, Fault fault) {
     const Model before = model;
     const auto* shown = std::get_if<SetShown>(&msg);
     const bool hides = shown != nullptr && shown->which == Shown::Information && !shown->on;
+    const bool puts_help_away = shown != nullptr && shown->which == Shown::Controls && !shown->on;
+    const auto* settled = std::get_if<InformationSettled>(&msg);
+    const bool refused = settled != nullptr && !settled->accepted;
     const auto* highlight = std::get_if<HighlightFound>(&msg);
     if (fault == Fault::StaleHighlight && highlight != nullptr)
         return update(model, HighlightFound{model.find.revision, highlight->selection});
@@ -199,6 +209,18 @@ Effects transition(Model& model, const Msg& msg, Fault fault) {
     case Fault::RevisionStandsStill:
         model.find.revision = before.find.revision;
         break;
+    case Fault::HelpForgets:
+        if (puts_help_away)
+            model.information.subject = InfoSubject::Selected;
+        break;
+    case Fault::RefusalRecorded:
+        if (refused)
+            model.information.shown = model.information.open = settled->wanted;
+        break;
+    case Fault::RefusalLingers:
+        if (refused)
+            model.information.open = before.information.open;
+        break;
     default:
         break;
     }
@@ -221,6 +243,8 @@ class Desk {
     void send(const Msg& msg) {
         const Model before = model;
         sent.push_back(msg);
+        if (const auto* s = std::get_if<InformationSettled>(&msg); s != nullptr && s->accepted)
+            pane_shown = s->wanted; // also when another desk's session is repeated here
         const Effects fx = transition(model, msg, fault_);
         rules(before, msg, fx);
         if (fx.find)
@@ -240,15 +264,13 @@ class Desk {
     // The layout is brought to what the model wants in a later turn. `memory`: whether buffers for
     // the new globe size can be had.
     void lay_out(bool memory) {
-        if (pane_shown == model.information.open)
+        const bool wanted = model.information.open;
+        if (model.information.shown == wanted)
             return;
-        const int width = model.information.open ? kWide - kPane : kWide;
-        if (!memory) {
-            ++refusals;
-            return; // nothing is sent; asked again in a later turn
-        }
-        pane_shown = model.information.open;
-        send(Resize{width, kHigh});
+        refusals += memory ? 0 : 1;
+        send(InformationSettled{wanted, memory});
+        if (memory)
+            send(Resize{wanted ? kWide - kPane : kWide, kHigh});
     }
     // What a reader does, turned into messages the way an adapter does it.
     void type(char c) {
@@ -339,9 +361,22 @@ class Desk {
         const auto* shown = std::get_if<SetShown>(&msg);
         expect(was.open == is.open || (shown != nullptr && shown->which == Shown::Find),
                "Find opened or closed unasked");
-        expect(before.information.open == model.information.open ||
-                   (shown != nullptr && shown->which == Shown::Information),
+        // Only the reader, by the pane's own control or by asking for the list of keys in it, and a
+        // refusal of what they asked.
+        const Information &had = before.information, &has = model.information;
+        const auto* settled = std::get_if<InformationSettled>(&msg);
+        const bool refused = settled != nullptr && !settled->accepted;
+        expect(had.open == has.open || refused ||
+                   (shown != nullptr && (shown->which == Shown::Information ||
+                                         (shown->which == Shown::Controls && shown->on))),
                "Information opened or closed unasked");
+        expect(has.shown == pane_shown, "the model's layout is not the one on screen");
+        expect(!refused || settled->wanted != had.open || has.open == has.shown,
+               "a refused layout is still wanted");
+        expect(!has.controls || has.open, "the controls are up in a pane that is not wanted");
+        expect(shown == nullptr || (had.subject == has.subject && same_point(had.from, has.from) &&
+                                    same_point(had.to, has.to)),
+               "showing or hiding something changed what the card is about");
         expect(fx.recompose || before.selection == model.selection,
                "a changed selection is not shown");
         const bool measured = std::holds_alternative<Tick>(msg);
@@ -409,10 +444,15 @@ void test_journey(const World& world, Style style) {
     desk.send(SetShown{Shown::Information, false});
     CHECK(!desk.model.information.open && desk.pane_shown);
     CHECK(desk.renders == 1 && desk.model.generation == 1);
+    // Refused: everything is as it was, and the reader can ask again.
     desk.lay_out(false);
-    CHECK(desk.refusals == 1 && desk.pane_shown && !desk.model.information.open);
+    CHECK(desk.refusals == 1 && desk.pane_shown && desk.model.information.open);
+    CHECK(desk.model.information.shown && desk.card() == card);
     CHECK(same_camera(desk.model.camera, there) && desk.model.generation == 1);
+    desk.send(SetShown{Shown::Information, false});
+    CHECK(desk.model.information.shown); // wanted, not yet done
     desk.lay_out(true);
+    CHECK(!desk.model.information.shown);
     CHECK(!desk.pane_shown && desk.model.camera.width == Desk::kWide);
     CHECK(desk.renders == 2 && desk.model.generation == 2);
     CHECK(desk.model.selection == *city);
@@ -542,6 +582,11 @@ void test_edges(const World& world) {
         desk.send(SetShown{Shown::Information, false});
         desk.send(SetShown{Shown::Information, true});
         CHECK(desk.card() == distance);
+        // The list of keys covers the distance, and gives it back.
+        desk.send(SetShown{Shown::Controls, true});
+        CHECK(desk.card() != distance);
+        desk.send(SetShown{Shown::Controls, false});
+        CHECK(desk.card() == distance);
         desk.send(PickResolved{}); // clears Tokyo, not the distance
         CHECK(desk.model.selection == Selection{} && desk.card() == distance);
         desk.send(SetPreferences{{Units::Imperial}});
@@ -560,6 +605,15 @@ void test_edges(const World& world) {
         CHECK(desk.choose() && !desk.model.information.open && !desk.pane_shown);
         desk.send(SetShown{Shown::Information, true});
         CHECK(desk.card_title() == "Chad" && desk.broken == nullptr);
+        // Asking for the list of keys does: it has no other place. A refusal takes it down again.
+        desk.lay_out(true);
+        desk.send(SetShown{Shown::Information, false});
+        desk.lay_out(true);
+        desk.send(SetShown{Shown::Controls, true});
+        CHECK(desk.model.information.open && desk.card_title() != "Chad");
+        desk.lay_out(false);
+        CHECK(!desk.model.information.open && !desk.model.information.controls);
+        CHECK(!desk.pane_shown && desk.card_title() == "Chad" && desk.broken == nullptr);
     }
     {
         // A row this catalog does not have, from a trace of another edition, names nothing.
@@ -583,6 +637,21 @@ void test_reports() {
     CHECK(!shown(Shown::Information, false).information && !m.information.open);
     CHECK(shown(Shown::Information, true).information && m.information.open);
     CHECK(!shown(Shown::Controls, false).information);
+    // Answers that come late. A refusal of what is no longer wanted changes nothing; a layout that
+    // was carried out is recorded, and asks for the one wanted now.
+    CHECK(!update(m, InformationSettled{false, false}).information && m.information.open);
+    CHECK(update(m, InformationSettled{false, true}).information);
+    CHECK(m.information.open && !m.information.shown);
+    CHECK(!update(m, InformationSettled{true, true}).information && m.information.shown);
+    CHECK(!update(m, InformationSettled{true, false}).information && m.information.open);
+    shown(Shown::Information, false); // still to be done when an older refusal arrives
+    CHECK(!update(m, InformationSettled{true, false}).information && !m.information.open);
+    shown(Shown::Information, true);
+    // Hiding the pane puts the list of keys away.
+    shown(Shown::Controls, true);
+    shown(Shown::Information, false);
+    shown(Shown::Information, true);
+    CHECK(!m.information.controls);
 
     // A finished measurement is what the card is about, whatever happens to the points.
     const Selection country{Selection::Kind::Country, 3}, city{Selection::Kind::Place, 4};
@@ -619,15 +688,26 @@ void test_reports() {
     // The controls stay up for a click on the sea, and go when there was something to clear.
     shown(Shown::Controls, true);
     CHECK(!update(m, PickResolved{}).information);
-    CHECK(m.information.subject == InfoSubject::Controls);
+    CHECK(m.information.controls);
     // Picking the same place again brings its card back.
     update(m, PickResolved{city});
     shown(Shown::Controls, true);
     const auto again = update(m, PickResolved{city});
-    CHECK(again.information && !again.recompose);
+    CHECK(again.information && !again.recompose && !m.information.controls);
     CHECK(m.information.subject == InfoSubject::Selected);
-    // Units rewrite a distance card and no other.
+    // Units rewrite a distance card and no other, also while there are points on the globe.
     CHECK(!update(m, SetPreferences{{Units::Imperial}}).information);
+    shown(Shown::Measure, true);
+    click(80, 100);
+    click(120, 90);
+    CHECK(update(m, SetPreferences{{Units::Metric}}).information);
+    update(m, PickResolved{city});
+    CHECK(!update(m, SetPreferences{{Units::Imperial}}).information);
+    CHECK(m.view.measure_b && m.information.subject == InfoSubject::Selected);
+    // A distance finished under the list of keys takes its place.
+    click(80, 100);
+    shown(Shown::Controls, true);
+    CHECK(click(120, 90).information && !m.information.controls);
 }
 
 void test_trace_text() {
@@ -657,15 +737,35 @@ void test_trace_text() {
     CHECK(round(SetShown{Shown::Find, true}) == "show find on");
     CHECK(round(SetShown{Shown::Information, false}) == "show information off");
     CHECK(round(SetShown{Shown::Controls, true}) == "show controls on");
+    CHECK(round(InformationSettled{false, true}) == "settled information off accepted");
+    CHECK(round(InformationSettled{true, false}) == "settled information on refused");
     // The longest text, all of it escaped, still fits a line.
     const std::string longest(kFindQueryMax, ' ');
     CHECK(round(SetFindText{FindText(longest)}).size() <= kTraceMaxLine);
     CHECK(text("query a%2fb") == "a/b" && text("query %41") == "A");
-    for (const char* bad :
-         {"query a b", "query %", "query %2", "query %zz", "query %0A", "query %80", "query \x80",
-          "filter", "filter places", "highlight 1", "highlight none", "highlight -1 none",
-          "highlight 4294967296 none", "highlight 1 place", "highlight 1 sea 2",
-          "highlight 1 none 2", "show find", "show find maybe", "show sidebar on"})
+    for (const char* bad : {"query a b",
+                            "query %",
+                            "query %2",
+                            "query %zz",
+                            "query %0A",
+                            "query %80",
+                            "query \x80",
+                            "filter",
+                            "filter places",
+                            "highlight 1",
+                            "highlight none",
+                            "highlight -1 none",
+                            "highlight 4294967296 none",
+                            "highlight 1 place",
+                            "highlight 1 sea 2",
+                            "highlight 1 none 2",
+                            "settled information on",
+                            "settled information maybe refused",
+                            "settled information on done",
+                            "settled find on accepted",
+                            "show find",
+                            "show find maybe",
+                            "show sidebar on"})
         CHECK(!parse_message(bad));
     CHECK(!parse_message("query " + std::string(kFindQueryMax + 1, 'a')));
     CHECK(text(("query " + std::string(kFindQueryMax, 'a')).c_str()) ==

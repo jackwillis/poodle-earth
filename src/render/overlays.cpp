@@ -103,6 +103,8 @@ std::optional<Selection> Overlays::pick(const Camera& camera, ScreenPoint at) co
 }
 InfoCard Overlays::information_card(const Model& model, Frontend frontend) {
     const Selection s = model.selection;
+    if (model.information.controls)
+        return help_card(frontend);
     switch (model.information.subject) {
     case InfoSubject::Distance: {
         View measured;
@@ -110,8 +112,6 @@ InfoCard Overlays::information_card(const Model& model, Frontend frontend) {
         measured.measure_b = model.information.to;
         return measure_card(measured, model.prefs.units);
     }
-    case InfoSubject::Controls:
-        return help_card(frontend);
     case InfoSubject::Selected:
         break;
     }
