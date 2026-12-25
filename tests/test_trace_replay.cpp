@@ -27,6 +27,8 @@ struct Options {
     std::uint64_t turn_ms = 4; // how long each loop turn takes
     int job_turns = 20;        // turns a refinement needs; 0 never finishes
     std::uint64_t interrupt_ms = 0, kill_ms = 0;
+    // Drag frames cost this much with country names off, and this much more with them on.
+    std::uint64_t frame_us = 40000, place_us = 500, draw_us = 3000;
     bool ignore_copying = false; // negative control: call the frame settled once it is rendered
 };
 struct Session {
@@ -43,7 +45,11 @@ struct Session {
     std::vector<std::uint64_t> screen = std::vector<std::uint64_t>(kRows, 0);
     int job_left = -1;
     bool job_unfinished = false, redraw = true, dirty = false, update_event = false;
-    unsigned settles = 0, updates = 0;
+    unsigned settles = 0, updates = 0, drags = 0, toggles = 0;
+    bool country_names = true;
+    DragCounts drag;
+    std::vector<DragCounts> drag_records;
+    std::vector<Camera> drag_cameras; // of every held frame
     std::vector<Msg> sent;
     std::vector<ReplayWait> waits;
     std::vector<bool> screen_whole; // at each wait's end: every row shows the working frame
@@ -58,7 +64,19 @@ struct Session {
     void apply(const Msg& msg) {
         const auto generation = model.generation;
         const auto stage = model.stage;
+        const bool was_held = presentation_held(model);
+        if (std::holds_alternative<PointerDown>(msg))
+            drag = {};
         const auto fx = update(model, msg);
+        if (std::holds_alternative<PointerUp>(msg) && was_held && drag.frames != 0) {
+            drag.country_names = country_names;
+            drag.cadence = 4;
+            const auto on_disk = file.size();
+            CHECK(log_drag_record(log, since(), drag));
+            CHECK(file.size() == on_disk);
+            drag_records.push_back(drag);
+            ++drags;
+        }
         if (generation != model.generation) {
             presentation.cancel();
             job_left = -1;
@@ -95,7 +113,7 @@ struct Session {
         if (redraw || !replay.active())
             return false;
         const auto step = replay.poll(now, replay.waiting() && settled());
-        CHECK(!(step.msg && step.wait));
+        CHECK((step.msg ? 1 : 0) + (step.wait ? 1 : 0) + (step.country_names ? 1 : 0) <= 1);
         if (step.msg) {
             sent.push_back(*step.msg);
             if (std::holds_alternative<Repaint>(*step.msg))
@@ -106,6 +124,14 @@ struct Session {
                     model.stage != QualityStage::Moving && !redraw)
                     presentation.request(model.generation);
             }
+        }
+        if (step.country_names && *step.country_names != country_names) {
+            CHECK(settled()); // the wait before it saw to that
+            country_names = !country_names;
+            ++toggles;
+            ++frame; // the composed frame differs, as present() says
+            dirty = true;
+            presentation.request(model.generation);
         }
         if (step.wait) {
             waits.push_back(*step.wait);
@@ -158,6 +184,19 @@ struct Session {
                 image = ++frame;
                 std::fill(screen.begin(), screen.end(), image);
                 redraw = dirty = false;
+                if (presentation_held(model)) {
+                    const auto us = opt.frame_us + (country_names ? opt.place_us + opt.draw_us : 0);
+                    drag.frame_us += us;
+                    drag.frame_max_us = std::max(drag.frame_max_us, us);
+                    if (country_names) {
+                        drag.selections += drag.name_frames % 4 == 0 ? 1 : 0;
+                        ++drag.name_frames;
+                        drag.place_us += opt.place_us;
+                        drag.draw_us += opt.draw_us;
+                    }
+                    ++drag.frames;
+                    drag_cameras.push_back(model.camera);
+                }
             }
             if (!presentation_held(model))
                 present_step();
@@ -198,7 +237,10 @@ struct Session {
             }
         }
         auto quit = log.record("quit");
-        quit.number("t_ms", since()).number("settles", settles).number("dropped", log.dropped());
+        quit.number("t_ms", since())
+            .number("settles", settles)
+            .number("drags", drags)
+            .number("dropped", log.dropped());
         log.commit(quit);
         flush();
         quit_cleanly = true;
@@ -236,6 +278,13 @@ void test_lines() {
                             "wait settled -5", "wait settled 5s", "wait settled 5 6",
                             "wait refined 5", "waits settled 5", "wait settled 9999999999"})
         CHECK(kind(bad) == K::Invalid);
+    CHECK(kind("names country on") == K::Names && kind(" names\tcountry off ") == K::Names);
+    CHECK(classify_replay_line("names country on").names_on);
+    CHECK(!classify_replay_line("names country off").names_on);
+    for (const char* bad : {"names", "names country", "names country maybe", "names city off",
+                            "names country off now", "names country ON", "name country on"})
+        CHECK(kind(bad) == K::Invalid);
+    CHECK(!parse_message("names country off"));
     CHECK(kind("") == K::Ignored && kind("# wait settled 5") == K::Ignored);
     CHECK(kind("down 0 1 2") == K::Message && kind("expose") == K::Message);
     CHECK(kind("down 0 1") == K::Invalid && kind("hello") == K::Invalid);
@@ -264,6 +313,15 @@ void test_check() {
     CHECK(is("tick 1\nbogus\ntick 2\n", S::Invalid, 2));
     CHECK(is("tick 1\nrefined 1 0\n", S::Unsupported, 2));
     CHECK(is("move 5 100 45.123\nmove 9 100 45.1", S::CutOff, 2)); // still parses, but was cut
+    // A names line stands directly between two waits; comments do not count, and the implicit final
+    // wait does.
+    CHECK(is("wait settled 5\n# c\nnames country off\n\nwait settled 5\ntick 1\n", S::Ready, 0));
+    CHECK(is("wait settled 5\nnames country off\n", S::Ready, 0));
+    CHECK(check_replay("wait settled 5\nnames country off\n").messages == 1);
+    CHECK(is("names country off\nwait settled 5\n", S::Misplaced, 1));
+    CHECK(is("tick 1\nnames country off\nwait settled 5\n", S::Misplaced, 2));
+    CHECK(is("wait settled 5\nnames country off\ntick 1\n", S::Misplaced, 3));
+    CHECK(is("wait settled 5\nnames country off\nnames country on\n", S::Misplaced, 3));
     CHECK(is("tick 5\ntick 4\n", S::BadTime, 2));
     CHECK(is("tick 5\nexpose\ntick 60005\n", S::Ready, 0));
     CHECK(is("tick 5\nexpose\ntick 60006\n", S::BadTime, 3));
@@ -431,7 +489,50 @@ void test_fixtures(const std::string& root) {
     }
     CHECK(replayed >= 5);
 }
-int emit(std::string_view name) {
+// The #346 comparison: nine turns along one path, the same number of frames in each, the names off
+// and on in the planned order, and a settled frame between a change of setting and the next turn.
+void test_names_cost(const std::string& root) {
+    const std::string text = read_text(root + "/tests/classic-replay/names_cost.txt");
+    for (const std::uint64_t slow : {4U, 60U, 250U}) {
+        Session s;
+        Options options;
+        options.turn_ms = slow;
+        s.run(text, options);
+        CHECK(s.replay.outcome() == ReplayOutcome::Completed && s.log.dropped() == 0);
+        CHECK(s.screen_whole == std::vector<bool>(s.waits.size(), true));
+        CHECK(s.drags == 9 && s.drag_records.size() == 9 && s.toggles == 5);
+        CHECK(count(s.file, "\"kind\":\"drag\"") == 9);
+        const bool on[] = {true, false, true, true, false, false, true, true, false};
+        for (std::size_t i = 0; i < std::min<std::size_t>(9, s.drag_records.size()); ++i) {
+            const auto& drag = s.drag_records[i];
+            CHECK(drag.country_names == on[i] && drag.frames == 60);
+            CHECK(drag.name_frames == (on[i] ? 60 : 0) && drag.selections == (on[i] ? 15 : 0));
+        }
+        CHECK(s.drag_cameras.size() == 9 * 60);
+        for (std::size_t i = 60; i < s.drag_cameras.size(); ++i) {
+            const auto &a = s.drag_cameras[i], &b = s.drag_cameras[i % 60];
+            CHECK(a.forward.x == b.forward.x && a.forward.y == b.forward.y &&
+                  a.forward.z == b.forward.z && a.up.x == b.up.x && a.up.y == b.up.y &&
+                  a.up.z == b.up.z && a.radius_px == b.radius_px);
+        }
+    }
+    std::vector<Msg> out;
+    CHECK(!load_trace(text, out, true).ok); // X11 --strict-script refuses it
+}
+// The other two traces of the acceptance kit (tools/classic-kit) also run to the end, and the held
+// one gets both of its uncovers and publishes nothing until the release.
+void test_kit_traces(const std::string& root) {
+    for (const char* name : {"smoke.txt", "held_drag.txt"}) {
+        Session s;
+        s.run(read_text(root + "/tests/classic-replay/" + name), {});
+        CHECK(s.replay.outcome() == ReplayOutcome::Completed && s.quit_cleanly);
+        CHECK(s.screen_whole == std::vector<bool>(s.waits.size(), true));
+        CHECK(s.log.dropped() == 0 && s.drags == 1);
+        if (std::strcmp(name, "held_drag.txt") == 0)
+            CHECK(s.updates == 2 && s.settles == 2);
+    }
+}
+int emit(std::string_view name, const char* trace) {
     Options options;
     std::string text = kTwoWaits;
     if (name == "timeout")
@@ -442,6 +543,8 @@ int emit(std::string_view name) {
         options.kill_ms = 30;
     else if (name == "refused")
         text = "tick 1\nbogus\n";
+    else if (name == "names-cost" && trace != nullptr)
+        text = read_text(trace);
     else if (name == "trace") {
         std::fwrite(text.data(), 1, text.size(), stdout);
         return 0;
@@ -455,7 +558,7 @@ int emit(std::string_view name) {
 } // namespace
 int main(int argc, char** argv) {
     if (argc > 2 && std::string_view(argv[1]) == "--emit")
-        return emit(argv[2]);
+        return emit(argv[2], argc > 3 ? argv[3] : nullptr);
     test_lines();
     test_check();
     test_line_ends();
@@ -463,7 +566,10 @@ int main(int argc, char** argv) {
     test_complete();
     test_settled_facts();
     test_endings();
-    if (argc > 1)
+    if (argc > 1) {
         test_fixtures(argv[1]);
+        test_names_cost(argv[1]);
+        test_kit_traces(argv[1]);
+    }
     return TEST_MAIN_RESULT();
 }

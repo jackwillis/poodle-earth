@@ -1,0 +1,11 @@
+# Poodle Earth smoke replay: settle, turn, settle, zoom, settle, quit.
+wait settled 120000
+down 1000 300 300
+move 1040 322 302
+move 1080 350 305
+move 1120 380 309
+move 1160 405 312
+up 1200
+wait settled 120000
+wheel 1300 2
+wait settled 120000

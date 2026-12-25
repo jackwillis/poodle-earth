@@ -17,19 +17,27 @@ With no trace file the program runs as usual. A trace that is refused is not rep
 program logs why and quits. If the log cannot be written, nothing is replayed, and the window title
 says "log off".
 
+`tools/classic-kit/` packs a timing build, three traces, instructions and the judging scripts into one
+kit for a session on a Mac ([how to make it](../tools/classic-kit/README.md)).
+
 ## The trace
 
-An ordinary trace (`include/globe/trace.hpp`), up to 32 KB, with any line ends, plus one line that
+An ordinary trace (`include/globe/trace.hpp`), up to 32 KB, with any line ends, plus two lines that
 only this replay understands:
 
 ```text
 wait settled TIMEOUT_MS
+names country on|off
 ```
 
-It holds the next line until the shown frame has settled, for at most 1 to 600000 ms. It is not a
+`wait` holds the next line until the shown frame has settled, for at most 1 to 600000 ms. It is not a
 trace message, so existing traces keep their meaning, and X11 `--strict-script` refuses a file that
 has one. Every replay ends with a final wait of up to 120 seconds, so a trace that must also run on
 X11 needs no wait line.
+
+`names` sets the View menu's Country Names, by the menu item's own code, for the comparison below. It
+must stand directly between two waits, so the setting changes on a settled frame and no turn starts
+before the change is on the screen. Nothing is saved. X11 `--strict-script` refuses it too.
 
 *Settled* means that the refinement finished, its last image was converted and all of its bands were
 copied to the window, the settle was logged, and no redraw, update event or pending click is left.
@@ -50,10 +58,42 @@ there, use a later `tick` line.
 |---|---|
 | `replay` | which file was found: size, CRC-32 (after line ends become LF), planned messages and waits, or why it was refused |
 | `wait` | that a wait settled or timed out, by the program's own state, and how long it took |
+| `drag` | one held drag, from press to release: the names setting, the cadence, the frames really drawn, their total and longest time, and the time spent placing and drawing names |
 | `replay_end` | completed, timeout or interrupted, with the messages sent and waits settled |
 | `quit` | the program left its event loop normally |
 
-The report calls a run complete only if every planned step was done, every wait settled, and the
-records run unbroken from `launch` to `quit`. Anything else is inconclusive. A complete run does
+The report calls a run complete only if every planned step was done, every wait settled within its
+timeout, and the records run unbroken from `launch` to `quit`. With `--trace` the counts and waits
+must also be the file's own. A log that contradicts itself (a negative number, time running
+backwards) is damaged. Anything short of complete is inconclusive. A complete run does
 **not** show that the pixels on the screen were right, that a person would find the motion smooth,
 or anything about night mode, measuring, hover or help, which traces do not carry (#344).
+
+## The cost of country names during a drag
+
+`tests/classic-replay/names_cost.txt` measures the incremental cost of enabling country names (#346):
+everything the setting adds to a drag frame, not only the drawing of text. It turns the globe nine
+times along one path, 60 frames each, in one launch: a warm-up, then four pairs with names off/on,
+on/off, off/on and on/off. Judge the log with:
+
+```sh
+tools/classic_names_cost.py LOG --revision HASH --trace tests/classic-replay/names_cost.txt
+```
+
+A frame's time covers the render, the conversion, the names and the copy to the window. It leaves out
+the event loop and the replay itself. The rules were fixed before any native run:
+
+- **Valid evidence:** a complete replay of the approved trace, unchanged (the tool holds its
+  SHA-256), and nine drag records with the planned setting, cadence 4, 60 frames, 15 selections of
+  names or none, and times that can all be true at once.
+- **Pass:** all four differences (mean frame with names on, minus off) are at or below 5 ms.
+- **Fail:** all four are above 5 ms.
+- **Inconclusive:** mixed differences, incomplete evidence, or names-off means that spread by more
+  than 10% of their median. A spread of 2.5 ms or more is flagged even within 10%.
+- **Rerun:** the whole experiment, at most once: after incomplete evidence; after an unstable
+  baseline, once any outside disturbance is dealt with; and, if wanted, after mixed results, with
+  both results reported. If the second is inconclusive too, stop. Never rerun single pairs, drop a
+  valid result or change these rules.
+
+These are engineering decision rules, not statistical significance. A complete replay, the budget
+verdict and how smooth the motion looks are three separate results; only a person can give the last.

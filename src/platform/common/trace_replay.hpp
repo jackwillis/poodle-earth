@@ -4,13 +4,16 @@
 // allocation-free: the front end reads the file, supplies the clock and the settled facts, applies
 // the messages and writes the records. Release builds do not include this header.
 //
-// The file is an ordinary trace (globe/trace.hpp) plus one line that only this runner reads:
+// The file is an ordinary trace (globe/trace.hpp) plus two lines that only this runner reads:
 //
 //   wait settled TIMEOUT_MS      1..600000; go on once the shown frame has settled
+//   names country on|off         the View menu's Country Names, for a comparison run (#346)
 //
-// It is not a Msg and parse_message still rejects it, so no existing trace changes meaning, and X11
-// --strict-script refuses a file that has one instead of replaying it without the wait. Every
-// replay ends with an implicit final wait, so a trace needs no wait line to be replayed here.
+// They are not Msgs and parse_message still rejects them, so no existing trace changes meaning, and
+// X11 --strict-script refuses a file that has one instead of replaying it without. Every replay
+// ends with an implicit final wait, so a trace needs no wait line to be replayed here. A names line
+// stands directly between two waits: the setting changes on a settled frame, and nothing is
+// replayed until its own change is on the screen.
 //
 // The whole file is checked before anything is replayed. Each message goes out in an event-loop
 // turn of its own, no sooner after the step before it than the trace recorded, and is stamped with
@@ -60,11 +63,12 @@ template <std::size_t Index = 0> std::uint64_t* message_time(Msg& msg) {
     return nullptr;
 }
 
-enum class ReplayLineKind : std::uint8_t { Ignored, Message, Wait, Unsupported, Invalid };
+enum class ReplayLineKind : std::uint8_t { Ignored, Message, Wait, Names, Unsupported, Invalid };
 struct ReplayLine {
     ReplayLineKind kind = ReplayLineKind::Invalid;
     std::optional<Msg> msg;       // set exactly when kind is Message
     std::uint32_t timeout_ms = 0; // of a Wait
+    bool names_on = false;        // of a Names
 };
 // Unsupported lines are valid trace messages that would make the replay lie: `refined` and
 // `elevation` report work and data the application reports itself, `resize` needs new native
@@ -92,6 +96,11 @@ inline ReplayLine classify_replay_line(std::string_view line) {
             return {};
         return {ReplayLineKind::Wait, std::nullopt, value};
     }
+    if (count > 0 && words[0] == "names") {
+        if (count != 3 || words[1] != "country" || (words[2] != "on" && words[2] != "off"))
+            return {};
+        return {ReplayLineKind::Names, std::nullopt, 0, words[2] == "on"};
+    }
     const TraceLine trace = classify_trace_line(line);
     if (trace.kind == TraceLineKind::ignored)
         return {ReplayLineKind::Ignored, std::nullopt, 0};
@@ -117,6 +126,7 @@ enum class ReplayStatus : std::uint8_t {
     Invalid,     // a line that is neither a trace line nor a wait
     Unsupported, // see classify_replay_line
     BadTime,     // time runs backwards, or jumps more than kReplayMaxGapMs
+    Misplaced,   // a names line that does not stand directly between two waits
 };
 inline const char* replay_status_name(ReplayStatus status) {
     switch (status) {
@@ -138,13 +148,16 @@ inline const char* replay_status_name(ReplayStatus status) {
         return "unsupported";
     case ReplayStatus::BadTime:
         return "bad-time";
+    case ReplayStatus::Misplaced:
+        return "misplaced";
     }
     return "unknown";
 }
 struct ReplayCheck {
     ReplayStatus status = ReplayStatus::NoTrace;
-    std::size_t line = 0;                  // 1-based line at fault, or 0
-    std::uint32_t messages = 0, waits = 0; // waits include the final one
+    std::size_t line = 0; // 1-based line at fault, or 0
+    // Names lines count as messages: both are steps to send. Waits include the final one.
+    std::uint32_t messages = 0, waits = 0;
 };
 
 // Checks a whole file (LF line ends). Nothing may be replayed unless the result is Ready.
@@ -157,6 +170,7 @@ inline ReplayCheck check_replay(std::string_view text) {
         return fail(ReplayStatus::TooLarge, 0);
     std::optional<std::uint64_t> last_time;
     std::size_t number = 0;
+    auto before = ReplayLineKind::Ignored; // the last line that was a step
     for (std::size_t at = 0; at < text.size();) {
         ++number;
         const auto end = text.find('\n', at);
@@ -164,6 +178,11 @@ inline ReplayCheck check_replay(std::string_view text) {
             return fail(ReplayStatus::CutOff, number);
         ReplayLine line = classify_replay_line(text.substr(at, end - at));
         at = end + 1;
+        if ((line.kind == ReplayLineKind::Names && before != ReplayLineKind::Wait) ||
+            (line.kind == ReplayLineKind::Message && before == ReplayLineKind::Names))
+            return fail(ReplayStatus::Misplaced, number);
+        if (line.kind != ReplayLineKind::Ignored)
+            before = line.kind;
         switch (line.kind) {
         case ReplayLineKind::Ignored:
             break;
@@ -173,6 +192,9 @@ inline ReplayCheck check_replay(std::string_view text) {
             return fail(ReplayStatus::Unsupported, number);
         case ReplayLineKind::Wait:
             ++check.waits;
+            break;
+        case ReplayLineKind::Names:
+            ++check.messages;
             break;
         case ReplayLineKind::Message:
             ++check.messages;
@@ -234,9 +256,10 @@ struct ReplayWait {
     std::uint64_t waited_ms = 0;
     std::uint32_t timeout_ms = 0;
 };
-// At most one of the two is set.
+// At most one is set.
 struct ReplayStep {
     std::optional<Msg> msg;
+    std::optional<bool> country_names; // show them or not, by the menu item's own path
     std::optional<ReplayWait> wait;
 };
 
@@ -288,8 +311,10 @@ class TraceReplay {
             }
         } else if (now_ms >= due_ms_) {
             step.msg = next_;
-            if (auto* time = message_time(*step.msg))
-                *time = now_ms;
+            step.country_names = next_names_;
+            if (step.msg)
+                if (auto* time = message_time(*step.msg))
+                    *time = now_ms;
             ++sent_;
             fetch(now_ms);
         }
@@ -317,6 +342,8 @@ class TraceReplay {
     void fetch(std::uint64_t now_ms) {
         const std::uint32_t waits = waits_;
         wait_ = {};
+        next_.reset();
+        next_names_.reset();
         since_ms_ = due_ms_ = now_ms;
         while (at_ < text_.size()) {
             const auto end = text_.find('\n', at_);
@@ -325,6 +352,10 @@ class TraceReplay {
             ++line_;
             if (line.kind == ReplayLineKind::Wait) {
                 wait_ = {waits_ = waits + 1, line_, false, 0, line.timeout_ms};
+                return;
+            }
+            if (line.kind == ReplayLineKind::Names) {
+                next_names_ = line.names_on;
                 return;
             }
             if (line.kind == ReplayLineKind::Message) {
@@ -342,7 +373,8 @@ class TraceReplay {
 
     std::string_view text_;
     std::size_t at_ = 0, line_ = 0;
-    std::optional<Msg> next_;
+    std::optional<Msg> next_; // the step to send: this or next_names_
+    std::optional<bool> next_names_;
     std::optional<std::uint64_t> trace_ms_; // the recorded time of the last timed message
     std::uint64_t due_ms_ = 0, since_ms_ = 0;
     ReplayWait wait_; // number 0: not waiting
