@@ -219,7 +219,7 @@ class Application {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
             city_candidates_.reserve(kMaxLabelCandidates); // so a frame never allocates
-            dot_boxes_.reserve(places_->count());
+            dot_boxes_.reserve(places_->count() + 1);      // every dot, and the pointer
         }
         overlays_.attach(countries_ ? &*countries_ : nullptr,
                          country_scene_ ? &*country_scene_ : nullptr, places_ ? &*places_ : nullptr,
@@ -887,7 +887,8 @@ class Application {
             TextSize(10);
             GetFontInfo(&info);
             if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+                place_scene_->dot_boxes(model_.camera, dot_boxes_,
+                                        selected_place(model_.selection));
             taken_count = place_labels(model_.camera, country_labels_, measure, &info,
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
                                        std::span<const std::size_t>(kept_countries_).first(kept));
@@ -1133,14 +1134,14 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const auto picked = overlays_.click(model_.camera, at, model_.selection);
+        const auto picked = overlays_.click(model_.camera, at, model_.selection, sidebar_.card());
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);
             SetPortWindowPort(window_);
         }
         if (picked)
-            apply(PickResolved{*picked}); // redraws when the country focus changed
+            apply(PickResolved{*picked}); // shows the frame again when the selection changed
     }
     // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
     // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).

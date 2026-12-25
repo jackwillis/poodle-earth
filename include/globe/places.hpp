@@ -35,9 +35,16 @@ class PlaceScene {
   public:
     static std::optional<PlaceScene> create(Places data);
     void draw(Framebuffer& fb, const Camera& camera) const;
+    // Points at the selected place (#394): a small filled triangle with a black edge above its dot,
+    // or below it when the window's top edge would cut it off. It stands beside the dot instead of
+    // changing it, so it stays apart from the size-class and capital symbols (#88). Draws nothing
+    // for an unknown id or a place behind the globe. Returns whether it drew.
+    bool draw_pointer(Framebuffer& fb, const Camera& camera, std::uint32_t id, Rgb565 color) const;
     // Boxes of the dots `draw` paints at this camera, with a pixel around each, as label avoid
-    // boxes. Only candidate and box are meaningful (candidate is the place index).
-    void dot_boxes(const Camera& camera, std::vector<PlacedLabel>& out) const;
+    // boxes, and last the box of the pointer at `pointed` when it is drawn. Only candidate and box
+    // are meaningful (candidate is the place index).
+    void dot_boxes(const Camera& camera, std::vector<PlacedLabel>& out,
+                   std::optional<std::uint32_t> pointed = std::nullopt) const;
     std::optional<std::uint32_t> pick(const Camera& camera, ScreenPoint pointer,
                                       double radius_px = 6) const;
 

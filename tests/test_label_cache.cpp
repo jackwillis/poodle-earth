@@ -177,6 +177,8 @@ int main() {
         CHECK(same(RefinementFinished{m.generation, m.refine_level})); // the next level starts
         CHECK(same(PointerDown{t, 10, 10}));                           // a press alone
 
+        // A city's pointer is something country names step aside for (#394).
+        CHECK(!same(PickResolved{Selection{Selection::Kind::Place, 4}}));
         CHECK(!same(CommandIssued{t, Command::Left}));
         CHECK(!same(CommandIssued{t, Command::ZoomIn}));
         CHECK(!same(Wheel{t, 1}));
@@ -244,7 +246,7 @@ int main() {
         CHECK(drag_selection_due(0, 0) && drag_selection_due(0, 1) && drag_selection_due(9, 1));
         CHECK(!drag_selection_due(0, 4) && !drag_selection_due(1, 4) && !drag_selection_due(2, 4));
         CHECK(drag_selection_due(3, 4) && drag_selection_due(5, 4));
-        const LabelPlacementKey a{1, 640, 480, true, false, 3};
+        const LabelPlacementKey a{1, 640, 480, true, false, 3, std::nullopt};
         LabelPlacementKey b = a;
         b.generation = 2;
         CHECK(same_label_inputs(a, b));
