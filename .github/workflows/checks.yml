@@ -209,6 +209,8 @@ jobs:
             podman genisoimage faketime hfsutils unar
       - name: Verify hybrid CD format and negative cases
         run: python3 -m unittest discover -s tests -p test_package_cd.py -v
+      - name: Verify the release disc tool and its manifests
+        run: python3 -m unittest discover -s tests -p test_hybrid_disc.py -v
       - name: Compile core and feature probe
         run: |
           out=$(tools/probe-retro68.sh "$RETRO68_IMAGE" 2>&1) || { echo "$out"; exit 1; }
