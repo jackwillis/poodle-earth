@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+# Twenty-one large cities reviewed and approved on 2026-12-25 (#429). Same projection and aggregation
+# as cities-large.sparql, with the items listed explicitly. Most have a class the large query's filter
+# does not return; Q8646 Hong Kong is in that response, past the per-country cap. The builder adds
+# these outside the cap. The retained response is the pin.
+SELECT ?item (SAMPLE(?label) AS ?itemLabel) (SAMPLE(?c) AS ?coord) (MAX(?p) AS ?pop) (SAMPLE(?country) AS ?country) WHERE {
+  VALUES ?item { wd:Q65 wd:Q90 wd:Q340 wd:Q1335 wd:Q1348 wd:Q1352 wd:Q1353 wd:Q1354 wd:Q1486 wd:Q1741 wd:Q1781 wd:Q1899 wd:Q3616 wd:Q3624 wd:Q3630 wd:Q3692 wd:Q3838 wd:Q5806 wd:Q8646 wd:Q23430 wd:Q35765 }
+  ?item wdt:P1082 ?p; wdt:P625 ?c.
+  ?item rdfs:label ?label. FILTER(LANG(?label) = "en")
+  OPTIONAL { ?item wdt:P17 ?country. }
+} GROUP BY ?item
+ORDER BY ?item

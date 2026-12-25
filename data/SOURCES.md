@@ -234,6 +234,41 @@ SHA-256 `b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663`, 1 ro
 population is the item's largest best-rank statement, and `SAMPLE()` makes re-running the query
 non-reproducible; the retained response is the pin.
 
+## Reviewed large cities (retrieved 2026-12-25)
+
+Wikidata Query Service (`https://query.wikidata.org/sparql`), structured data under CC0, as above.
+Twenty-one large cities that the selection above misses, approved by the owner as a list on 2026-12-25
+(#429). Most have a Wikidata class that the large query's filter does not return. Q8646 Hong Kong is in
+that response, but past the cap of 30 per country (its country there is Q148).
+
+| Retained response, unmodified | Query in `tools/places-builder/` | Bytes | Rows | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `data/wikidata-cities-reviewed-20261225.json` | `cities-reviewed.sparql` | 14,009 | 21 | `787539c5220ab53d2eff7ec47633b9770c035077962ee3193305c363b289cdb5` |
+| `data/wikidata-cities-reviewed-identity-20261225.json` | `cities-reviewed-identity.sparql` | 21,055 | 22 | `85b0b2a59ab438593fde233fb0784516fc937733e01e9ce4ca54c6365c5e16eb` |
+
+One POST request each, HTTP 200, no retry. The builder reads only the first. The second is review
+evidence: each item's description, classes, country, and best-rank population statements with their
+year. Montreal has two. `tests/test_place_builder.py` checks that the two agree.
+
+The additions pass the one-million floor and are added after the selection, outside the cap, so all 302
+earlier cities stay. Generated `data/cities.gplc`: 323 cities, tiers 31, 47, 49 and 196, 10,234 bytes,
+SHA-256 `d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed`. The command is the one above.
+
+**Population is used only to choose the size tier, and is not in the pack or on any card.** The figures
+are not comparable with each other:
+
+- **Reference years run from 2011 to 2026:** 2011 Kolkata; 2015 Ulaanbaatar (the statement Wikidata
+  prefers; an ordinary-rank one for 2019 is larger, in the same tier); 2016 Delhi and Tehran; 2017 Dhaka;
+  2020 Kinshasa and Los Angeles; 2021 Hong Kong and Osaka; 2022 Buenos Aires, Kyiv, Mecca and Riyadh; 2023
+  Montevideo; 2024 Addis Ababa, Chennai, Jakarta and Montreal; 2025 Paris and Vienna; 2026 Budapest.
+- **Areas differ.** Some items are a municipality, as Paris is. Others are first-level divisions that
+  hold more than the built-up city or less than its metropolitan area: Delhi (a union territory),
+  Jakarta and Kinshasa (provinces), Vienna (a state), Hong Kong (a special administrative region).
+
+The pack and the cards name no country for a city, so the additions make no administrative claim. Left
+out: Hyderabad in India (Q1361) would repeat the shipped name of Hyderabad in Pakistan. Dublin,
+Amsterdam, Athens, Lisbon, Washington and San Francisco are under the floor.
+
 ## GL-34 land classes — source check, 2026-11-02
 
 Chosen: **RESOLVE Ecoregions 2017**, Dinerstein et al. (2017), *An Ecoregion-Based Approach to
