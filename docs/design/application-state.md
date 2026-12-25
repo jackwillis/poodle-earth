@@ -14,7 +14,7 @@ The drafts form one stack, and each step needs the one before it:
 | #422 | night, measuring and names wanted into `Model::view`; contains #419 (Classic acts on the effects) and #420 (the controller map) |
 | #432 | Find and Information into `Model`; no front end changes |
 | #433 | X11 uses it |
-| the collapsible sidebar | X11 hides and shows Information (#404) |
+| #435 | X11 hides and shows Information (#404) |
 
 Everything from #422 on changes Classic code, so it waits for the G4 run of `0a42d9b`. #431 was a
 rehearsal of these merges and is kept as evidence only.
