@@ -343,18 +343,79 @@ Model initial_model(int width, int height) {
 
 namespace {
 
-bool& shown_flag(View& view, Shown which) {
-    switch (which) {
+void set_shown(Model& model, SetShown message, Effects& fx) {
+    const auto set = [&](bool& flag) {
+        const bool changed = flag != message.on;
+        flag = message.on;
+        return changed;
+    };
+    View& view = model.view;
+    Information& info = model.information;
+    switch (message.which) {
     case Shown::Night:
-        return view.night;
+        fx.recompose = set(view.night);
+        break;
     case Shown::Measure:
-        return view.measuring;
+        fx.recompose = set(view.measuring);
+        if (fx.recompose && !message.on) {
+            view.measure_a.reset();
+            view.measure_b.reset();
+        }
+        if (message.on && info.subject == InfoSubject::Controls) {
+            info.subject = InfoSubject::Selected; // measuring needs the pane next
+            fx.information = true;
+        }
+        break;
     case Shown::CountryNames:
-        return view.country_names;
+        fx.relabel = set(view.country_names);
+        break;
     case Shown::CityNames:
+        fx.relabel = set(view.city_names);
+        break;
+    case Shown::Find:
+        // Asked for again while open, it still reports: the front end brings it forward.
+        fx.find = set(model.find.open) || message.on;
+        break;
+    case Shown::Information:
+        fx.information = set(info.open);
+        break;
+    case Shown::Controls:
+        if (message.on != (info.subject == InfoSubject::Controls)) {
+            info.subject = message.on ? InfoSubject::Controls : InfoSubject::Selected;
+            fx.information = true;
+        }
         break;
     }
-    return view.city_names;
+}
+// The one place the selection changes, so the card cannot name a place that is not selected. A
+// place's card replaces whatever was shown, also when the same place is picked again. Clearing
+// takes down the card of what was cleared; a distance card is not a city's card and stays (#394).
+void select(Model& model, Selection next, Effects& fx) {
+    const auto before = model.selection.kind;
+    model.selection = next;
+    Information& info = model.information;
+    if (next.kind == Selection::Kind::Nothing &&
+        (before == Selection::Kind::Nothing ||
+         (before == Selection::Kind::Place && info.subject == InfoSubject::Distance)))
+        return;
+    info.subject = InfoSubject::Selected;
+    fx.information = true;
+}
+// A different search starts from its best match.
+void search_changed(FindSession& find, Effects& fx) {
+    find.highlighted = {};
+    ++find.revision;
+    fx.find = true;
+}
+// The card follows a measurement that was finished, or whose units changed (Effects::measured).
+void show_distance(Model& model, Effects& fx) {
+    const View& view = model.view;
+    if (fx.measured && view.measure_a && view.measure_b) {
+        model.information.subject = InfoSubject::Distance;
+        model.information.from = *view.measure_a;
+        model.information.to = *view.measure_b;
+        fx.information = true;
+    }
 }
 // The first click of a measurement starts it, the second ends it, a third starts another.
 void place_measure_point(View& view, const Camera& camera, ScreenPoint at) {
@@ -521,6 +582,7 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
                     place_measure_point(model.view, model.camera, model.pick_pos);
                     fx.recompose = true;
                     fx.measured = model.view.measure_b.has_value();
+                    show_distance(model, fx);
                 }
             } else {
                 const auto left = static_cast<std::uint32_t>(model.pick_due_ms - message.time_ms);
@@ -559,25 +621,16 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         }
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
         // Only text and units change: no redraw, no new generation.
-        fx.measured = message.prefs.units != model.prefs.units && model.view.measure_b.has_value();
+        const bool units = message.prefs.units != model.prefs.units;
+        fx.measured = units && model.view.measure_b.has_value();
+        fx.information = units && model.information.subject == InfoSubject::Distance;
         model.prefs = message.prefs;
+        show_distance(model, fx);
     } else if constexpr (std::is_same_v<Message, SetShown>) {
-        bool& shown = shown_flag(model.view, message.which);
-        if (shown != message.on) {
-            shown = message.on;
-            const bool names =
-                message.which == Shown::CountryNames || message.which == Shown::CityNames;
-            fx.relabel = names;
-            fx.recompose = !names;
-            if (message.which == Shown::Measure && !message.on) {
-                model.view.measure_a.reset();
-                model.view.measure_b.reset();
-            }
-        }
+        set_shown(model, message, fx);
     } else if constexpr (std::is_same_v<Message, PickResolved>) {
-        model.selection = message.selection; // no camera, generation or render change, no redraw
+        select(model, message.selection, fx); // no camera, generation or render change, no redraw
     } else if constexpr (std::is_same_v<Message, FindChosen>) {
-        model.selection = message.selection;
         model.pick_pending = false; // a click still waiting must not replace the chosen place
         const LatLon a = message.anchor;
         if (message.selection.kind != Selection::Kind::Nothing && std::isfinite(a.lat_deg) &&
@@ -587,6 +640,23 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
             input_ms = message.time_ms;
             if (input)
                 model.last_input_ms = message.time_ms;
+        }
+        select(model, message.selection, fx);
+    } else if constexpr (std::is_same_v<Message, SetFindText>) {
+        if (model.find.open && !(message.text == model.find.text)) {
+            model.find.text = message.text;
+            search_changed(model.find, fx);
+        }
+    } else if constexpr (std::is_same_v<Message, SetFindFilter>) {
+        if (model.find.open && message.filter != model.find.filter) {
+            model.find.filter = message.filter;
+            search_changed(model.find, fx);
+        }
+    } else if constexpr (std::is_same_v<Message, HighlightFound>) {
+        if (model.find.open && message.revision == model.find.revision &&
+            message.selection != model.find.highlighted) {
+            model.find.highlighted = message.selection;
+            fx.find = true;
         }
     } else if constexpr (std::is_same_v<Message, Repaint>) {
         fx.present_only = true; // the model is unchanged: show the existing pixels again

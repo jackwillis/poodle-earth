@@ -87,6 +87,42 @@ std::optional<Selection> Overlays::click(const Camera& camera, ScreenPoint at,
     }
     return picked;
 }
+std::optional<Selection> Overlays::pick(const Camera& camera, ScreenPoint at) const {
+    const double x = (at.x - camera.center_x) / camera.radius_px;
+    const double y = (at.y - camera.center_y) / camera.radius_px;
+    if (!(x * x + y * y <= 1) || country_scene_ == nullptr || countries_ == nullptr)
+        return std::nullopt;
+    if (place_scene_ != nullptr)
+        if (const auto city = place_scene_->pick(camera, at))
+            return Selection{Selection::Kind::Place, *city};
+    const auto v = unproject_to_sphere(camera, at);
+    const auto world = camera.right * v.x + camera.up * v.y + camera.forward * v.z;
+    if (const auto id = country_scene_->pick(from_unit_vector(world)))
+        return Selection{Selection::Kind::Country, *id};
+    return Selection{};
+}
+InfoCard Overlays::information_card(const Model& model, Frontend frontend) {
+    const Selection s = model.selection;
+    switch (model.information.subject) {
+    case InfoSubject::Distance: {
+        View measured;
+        measured.measure_a = model.information.from;
+        measured.measure_b = model.information.to;
+        return measure_card(measured, model.prefs.units);
+    }
+    case InfoSubject::Controls:
+        return help_card(frontend);
+    case InfoSubject::Selected:
+        break;
+    }
+    // A row the installed catalog does not have (a trace from another edition) names nothing.
+    if (s.kind == Selection::Kind::Country && countries_ != nullptr &&
+        s.index < countries_->count())
+        return country_card(*countries_, s.index, card_lines_);
+    if (s.kind == Selection::Kind::Place && places_ != nullptr && s.index < places_->count())
+        return place_card(*places_, s.index, card_lines_);
+    return nothing_selected_card();
+}
 bool Overlays::clickable_at(const Camera& camera, ScreenPoint at, bool measuring) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;

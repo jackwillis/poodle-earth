@@ -6,6 +6,7 @@
 // re-render and no pin moves.
 #pragma once
 #include "globe/app.hpp"
+#include "globe/controls.hpp"
 #include "globe/countries.hpp"
 #include "globe/framebuffer.hpp"
 #include "globe/highlight.hpp"
@@ -42,6 +43,12 @@ class Overlays {
     // The distance card of a finished measurement (Effects::measured). Text stays valid until the
     // next one.
     InfoCard measure_card(const View& view, Units units);
+    // The card for the Model's Information state (Effects::information): the selected place,
+    // "nothing selected", the distance or the controls of `frontend`. Text stays valid until the
+    // next card.
+    InfoCard information_card(const Model& model, Frontend frontend);
+    // The same pick as `click`, without a card: for a front end that shows information_card.
+    std::optional<Selection> pick(const Camera& camera, ScreenPoint at) const;
     // A click that survived the double-click wait and is not a measure click (Effects::pick), at
     // screen point `at`. Returns the new selection to send as PickResolved; empty off the globe or
     // with no pick data (the selection then stays as it is). A card to show, if any, is taken with
