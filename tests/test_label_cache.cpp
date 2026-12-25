@@ -258,6 +258,9 @@ int main() {
         b = a;
         b.fonts = 4;
         CHECK(!same_label_inputs(a, b));
+        b = a;
+        b.pointed = 0; // a city was selected: names must be placed again around its pointer
+        CHECK(!same_label_inputs(a, b));
     }
     return TEST_MAIN_RESULT();
 }
