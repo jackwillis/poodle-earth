@@ -1072,8 +1072,6 @@ class Application {
         const bool was_held = presentation_held(model_);
         const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
-        if (focused_country(model_.selection) != focus)
-            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -1104,6 +1102,11 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
+        // The highlight follows the Model's selection, also from a replayed pick. A Find choice can
+        // turn the globe too: then the working frame still shows the old view, so this comes after
+        // the redraw is noted, and the render that is owed brings the highlight (#256).
+        if (focused_country(model_.selection) != focus)
+            reshow();
 #ifdef GLOBE_TIMING_TITLE
         if (pointer_up && was_held && drag_frames_ != 0)
             log_drag();
