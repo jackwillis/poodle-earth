@@ -25,6 +25,16 @@ BLOCK = 2048
 CD_LIMIT = 332800 * BLOCK
 ALIASES = ("CLASSIC/POODLE.SIT", "LINUX/X86_64/POODLE.TGZ", "NETBSD/AMD64/POODLE.TGZ",
            "NETBSD/MACPPC/POODLE.TGZ", "SOURCE.TGZ", "SOURCE/UNIXSRC.TGZ")
+# The name each file must have, so that a manifest with two entries swapped is refused. VERSION is the
+# manifest's; REV is the start of its revision. START.TXT names the same NetBSD release.
+NETBSD = "11.1"
+FILENAMES = dict(zip(ALIASES, (
+    r"PoodleEarth-VERSION-(?P<rev>REV)\.sit",
+    r"poodle-earth-VERSION-(?P<rev>REV)-linux-x86_64\.tar\.gz",
+    r"poodle-earth-VERSION-NetBSD-NETBSD-amd64(-[a-z-]+)?\.tgz",
+    r"poodle-earth-VERSION-NetBSD-NETBSD-macppc(-[a-z-]+)?\.tgz",
+    r"PoodleEarth-VERSION-(?P<rev>REV)-source\.tar\.gz",
+    r"poodle-earth-VERSION-(?P<rev>REV)-source\.tar\.gz")))
 NOTICES = {
     "NOTICES/LICENSE.TXT": "LICENSE",
     "NOTICES/DATACRED.TXT": "data/DATA-CREDITS.txt",
@@ -66,6 +76,14 @@ def matches(pattern, value):
     return isinstance(value, str) and re.fullmatch(pattern, value) is not None
 
 
+def names_its_file(alias, name, version, revision):
+    """Whether a filename is the right kind of file for its place on the disc."""
+    pattern = FILENAMES[alias].replace("-NetBSD-NETBSD-", f"-NetBSD-{re.escape(NETBSD)}-")
+    pattern = pattern.replace("VERSION", re.escape(version)).replace("REV", "[0-9a-f]{7,40}")
+    found = re.fullmatch(pattern, name) if isinstance(name, str) else None
+    return found is not None and revision.startswith(found.groupdict().get("rev") or "")
+
+
 def positive(value):
     return type(value) is int and value > 0  # bool is an int subclass
 
@@ -89,10 +107,10 @@ def load_manifest(path, approved):
         require(isinstance(entry, dict) and set(entry) == {"filename", "bytes", "sha256"},
                 f"unexpected fields: {alias}")
         name, size, sha256 = entry["filename"], entry["bytes"], entry["sha256"]
-        require(matches(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) and f"-{version}-" in name
-                and positive(size) and matches(r"[0-9a-f]{64}", sha256), f"invalid manifest entry: {alias}")
+        require(names_its_file(alias, name, version, revision) and positive(size)
+                and matches(r"[0-9a-f]{64}", sha256), f"invalid manifest entry: {alias}")
         inputs[alias] = (name, size, sha256)
-    require(len({name for name, _, _ in inputs.values()}) == len(ALIASES), "repeated input file")
+    require(len({sha256 for _, _, sha256 in inputs.values()}) == len(ALIASES), "repeated input file")
     return Manifest(version, revision, epoch, inputs, approved)
 
 
@@ -100,11 +118,15 @@ def git(repo, *args):
     return run("git", "-C", repo, *args, capture_output=True).stdout
 
 
-def disc_inputs(repo, inputs, work, manifest):
+def check_repo(repo, manifest):
+    """Require the clean checkout of the pinned revision. Its helpers are imported only after this."""
     require(git(repo, "rev-parse", "HEAD").decode().strip() == manifest.revision, "wrong helper revision")
     require(not git(repo, "status", "--porcelain"), "dirty helper checkout")
     require(int(git(repo, "show", "-s", "--format=%ct", manifest.revision)) == manifest.epoch,
             "manifest time is not the commit time")
+
+
+def disc_inputs(repo, inputs, work, manifest):
     payloads = {}
     for alias, (filename, size, sha256) in manifest.inputs.items():
         raw = (inputs / filename).read_bytes()
@@ -149,7 +171,7 @@ def disc_inputs(repo, inputs, work, manifest):
              "Classic Mac: copy Poodle Earth in the HFS view with Finder and open the copy,",
              "or expand CLASSIC/POODLE.SIT with StuffIt Expander. See ReadMe.",
              "Linux: extract LINUX/X86_64/POODLE.TGZ and see INSTALL.txt in the archive.",
-             "NetBSD 11.1: use NETBSD/AMD64 or NETBSD/MACPPC and install with pkg_add.",
+             f"NetBSD {NETBSD}: use NETBSD/AMD64 or NETBSD/MACPPC and install with pkg_add.",
              "Classic source is Source.tar.gz in HFS (SOURCE.TGZ in ISO 9660).",
              "Linux and both NetBSD packages share SOURCE/UNIXSRC.TGZ.",
              "Notices are in NOTICES/ and the packages. SHA256.TXT uses ISO 9660 paths.",
@@ -358,7 +380,12 @@ def main():
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--evidence", type=Path)
     args = parser.parse_args()
+    if args.evidence and args.mode == "assemble":
+        parser.error("--evidence belongs to verify; assemble checks nothing")
+    # An old file here would look like the result of a check that fails.
+    require(not (args.evidence and args.evidence.exists()), f"evidence already exists: {args.evidence}")
     manifest = load_manifest(args.manifest, args.manifest_sha256)
+    check_repo(args.repo, manifest)
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(args.repo / "tools"))
     from package_cd import file_macbinary, hybrid_partition
