@@ -601,7 +601,7 @@ Effects update(Model& model, const Msg& msg) {
     Effects fx;
     const auto initial_generation = model.generation;
     const auto initial_stage = model.stage;
-    const auto initial_focus = focused_country(model.selection);
+    const Selection initial_selection = model.selection;
     bool input = false;
     std::uint64_t input_ms = 0;
     detail::dispatch_message(
@@ -619,7 +619,7 @@ Effects update(Model& model, const Msg& msg) {
         fx.cancel_refinement = true;
         fx.redraw = fx.redraw || initial_stage == QualityStage::Refine;
     }
-    fx.recompose = fx.recompose || focused_country(model.selection) != initial_focus;
+    fx.recompose = fx.recompose || model.selection != initial_selection;
     return fx;
 }
 
