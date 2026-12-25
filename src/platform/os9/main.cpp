@@ -1140,6 +1140,8 @@ class Application {
     }
     // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
     // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    // The choice dismisses Find, which would otherwise cover the place on a small screen. The next
+    // turn renders the new view before it takes the update event for the uncovered area.
     bool choose_found(Selection chosen, std::uint64_t time) {
         const Countries* countries = countries_ ? &*countries_ : nullptr;
         const Places* places = places_ ? &*places_ : nullptr;
@@ -1150,6 +1152,8 @@ class Application {
         else
             return false;
         help_shown_ = false;
+        if (find_)
+            find_->close(); // hidden, not disposed: opening it again shows the same search
         SetPortWindowPort(window_);
         return apply(FindChosen{time, chosen, find_anchor(chosen, countries, places)});
     }
