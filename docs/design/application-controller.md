@@ -100,18 +100,19 @@ the X11 half can be proved by comparing placements.
 
 ### Night, measuring and names wanted
 
-A prototype moves them into `Model`, with a trace verb (draft #422). X11 output is identical, and so are
-the settled pictures in an emulator. #344 kept this state out of the model until there was a need, so it
-is Jack's decision.
+Draft #422 moves them into `Model`, with a trace verb. X11 output is identical, and so are the
+settled pictures in an emulator. Jack chose this direction on 2026-12-25; the draft is still to be
+reviewed. It does not make a trace a complete visual replay: the sun's time, units and native
+presentation are not in it.
 
 ## What is left, in order
 
 | | Work | Kind | Needs |
 | --- | --- | --- | --- |
-| 1 | Classic shows the old view after a Find choice (#421) | defect, seen in an emulator | Jack; a native run |
-| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418; a native run |
-| 3 | Night, measuring and names wanted in the model | design, prototype done | Jack |
-| 4 | Choosing which names to draw, in one place | refactoring | #346 and Classic evidence settled first |
+| 1 | Classic shows the old view after a Find choice (#421) | defect, seen in an emulator | the round after `0a42d9b` has run on a G4 |
+| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418; then the same round as #421 |
+| 3 | Night, measuring and names wanted in the model (#422) | direction chosen | review; #421; a native run |
+| 4 | Choosing which names to draw, in one place | refactoring | not to start yet; best planned with map styling and FLTK |
 | 5 | `pick_at()` and `choose_found()` as one shared function | refactoring | little gain until a third front end needs it |
 | 6 | Hold ended by a second press | edge case | a decision that it matters |
 
@@ -178,10 +179,9 @@ drew the same pictures as the native build. It is not a port: no browser has sho
    background, and a drag should end the same way.
 4. Names need native text measuring, as on the other front ends.
 
-## The open decision
+## The D6 decision
 
 D6 accepts some duplication and rejects a coordinator. #418 adds three facts to `Effects` and no new
-type. The alternative in #357 is a shared function around `update()`. Both remove the comparisons.
-Adding to `Effects` keeps one entry point, and X11's behaviour was identical over 7.2 million lines of
-compared output. Neither is needed for a third front end to start. No new ADR is proposed here. If
-Jack reads D6 as excluding #418, a D6 amendment is the way forward and #418 should wait.
+type. Jack confirmed on 2026-12-25 that this fits D6, and that work continues with Model, Msg,
+`update()` and Effects rather than a second entry point such as the one in #357. ADR 0008 itself is
+still Proposed; closing it out is a separate decision.
