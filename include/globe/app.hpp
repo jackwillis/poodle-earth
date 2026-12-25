@@ -54,9 +54,17 @@ struct Selection {
     std::uint32_t index = 0; // row index of `kind`; 0 for Nothing (X11 defines None as a macro)
     bool operator==(const Selection&) const = default;
 };
-// The country highlighted over the map. A selected place highlights nothing and does not count.
+// The country highlighted over the map. A selected place gets a pointer instead (overlays.hpp) and
+// does not count.
 constexpr std::optional<std::uint32_t> focused_country(const Selection& selection) {
     if (selection.kind == Selection::Kind::Country)
+        return selection.index;
+    return std::nullopt;
+}
+
+// The city pointed at on the map.
+constexpr std::optional<std::uint32_t> selected_place(const Selection& selection) {
+    if (selection.kind == Selection::Kind::Place)
         return selection.index;
     return std::nullopt;
 }

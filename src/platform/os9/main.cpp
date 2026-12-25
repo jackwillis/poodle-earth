@@ -218,7 +218,7 @@ class Application {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
             city_candidates_.reserve(kMaxLabelCandidates); // so a frame never allocates
-            dot_boxes_.reserve(places_->count());
+            dot_boxes_.reserve(places_->count() + 1);      // every dot, and the pointer
         }
         overlays_.attach(countries_ ? &*countries_ : nullptr,
                          country_scene_ ? &*country_scene_ : nullptr, places_ ? &*places_ : nullptr,
@@ -883,7 +883,8 @@ class Application {
             TextSize(10);
             GetFontInfo(&info);
             if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+                place_scene_->dot_boxes(model_.camera, dot_boxes_,
+                                        selected_place(model_.selection));
             taken_count = place_labels(model_.camera, country_labels_, measure, &info,
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
                                        std::span<const std::size_t>(kept_countries_).first(kept));
@@ -1070,10 +1071,8 @@ class Application {
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
-        const auto focus = focused_country(model_.selection);
+        const auto selection = model_.selection;
         auto fx = update(model_, msg);
-        if (focused_country(model_.selection) != focus)
-            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -1104,6 +1103,11 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
+        // The highlight or pointer follows the Model's selection, also from a replayed pick. A Find
+        // choice can turn the globe too: then the working frame still shows the old view, so this
+        // comes after the redraw is noted, and the render that is owed brings the highlight (#256).
+        if (model_.selection != selection)
+            reshow();
 #ifdef GLOBE_TIMING_TITLE
         if (pointer_up && was_held && drag_frames_ != 0)
             log_drag();
@@ -1124,19 +1128,21 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto result = overlays_.click(model_.camera, at, model_.selection, sidebar_.card());
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);
             SetPortWindowPort(window_);
         }
         if (result.picked)
-            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+            apply(PickResolved{*result.picked}); // shows the frame again when the selection changed
         if (result.measured)
             reshow();
     }
     // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
     // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
+    // The choice dismisses Find, which would otherwise cover the place on a small screen. The next
+    // turn renders the new view before it takes the update event for the uncovered area.
     bool choose_found(Selection chosen, std::uint64_t time) {
         const Countries* countries = countries_ ? &*countries_ : nullptr;
         const Places* places = places_ ? &*places_ : nullptr;
@@ -1147,6 +1153,8 @@ class Application {
         else
             return false;
         help_shown_ = false;
+        if (find_)
+            find_->close(); // hidden, not disposed: opening it again shows the same search
         SetPortWindowPort(window_);
         return apply(FindChosen{time, chosen, find_anchor(chosen, countries, places)});
     }

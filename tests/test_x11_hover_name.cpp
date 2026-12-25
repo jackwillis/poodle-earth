@@ -287,8 +287,11 @@ int main(int argc, char** argv) {
     leave(200000);
     usleep(1500000);
     leave(300000);
+    // The clicked city keeps its pointer (#394), so the view is no longer the bare one.
     const auto before_zoom = pixels();
-    shown();
+    CHECK(before_zoom != bare);
+    motion(first.x, first.y, kDwellWait);
+    CHECK(pixels() != before_zoom); // the tooltip, over the pointed-at view
     button(Button4, true, first.x, first.y, 20000);
     button(Button4, false, first.x, first.y, 100000);
     CHECK(pixels() != with_tip); // zoomed: the bubble belongs to a view that is gone

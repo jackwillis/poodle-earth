@@ -147,7 +147,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
             city_candidates_.reserve(kMaxLabelCandidates);
-            dot_boxes_.reserve(places_->count());
+            dot_boxes_.reserve(places_->count() + 1); // every dot, and the pointer
             drawn_cities_.reserve(2 * kMaxPlacedLabels);
         }
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
@@ -442,7 +442,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto result = overlays_.click(model_.camera, at, model_.selection, info_.card());
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             info_.show(*card);
@@ -450,7 +450,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             ++info_cards_;
         }
         if (result.picked)
-            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+            apply(PickResolved{*result.picked}); // shows the frame again when the selection changed
         if (result.measured)
             reshow();
     }
@@ -911,7 +911,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             // Country names are bold and duck the city dots.
             XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
             if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+                place_scene_->dot_boxes(model_.camera, dot_boxes_,
+                                        selected_place(model_.selection));
             taken_count = place_labels(model_.camera, country_labels_, measure, font,
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
                                        std::span<const std::size_t>(kept_countries_).first(kept));
