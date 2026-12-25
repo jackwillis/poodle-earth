@@ -1,7 +1,7 @@
 # The application controller: who decides what
 
 Status: a map of the code, with proposals marked as such. Written 2026-12-24 for
-[#256](https://github.com/jackwillis/poodle-earth/issues/256) against main `0ff7737` plus drafts #417
+[#256](https://github.com/jackwillis/poodle-earth/issues/256) against main `0a42d9b` plus drafts #417
 and #418. It changes no accepted decision. [ADR 0002](../adr/0002-rendering-shared-code-and-usability.md)
 D6 still governs what may be shared, and ADR 0008 (#357) is still only proposed.
 
@@ -42,11 +42,14 @@ Clocks, fonts, cards, windows, menus and whether the native image is still valid
 Classic must cancel its row slices before it cancels the runner.
 
 **The same by accident of copying.** `pick_at()` / `pick()` and `choose_found()` are nearly line for
-line equal. On main and until #419, Classic also repeats the cancel, redraw and highlight comparisons
+line equal. `place_map_labels()` is about 75 lines in each and makes the same choices in the same
+order. On main and until #419, Classic also repeats the cancel, redraw and highlight comparisons
 and the repaint, reshow and release rules.
 
 **Different without a stated reason.**
 
+- When to keep a released drag's names: X11 decides inside its placement function, Classic before it
+  calls it.
 - Turning country or city names on or off: X11 shows the change at once with `reshow()`; Classic calls
   `present()`, which queues a snapshot. Both respect a held drag.
 - The last refined frame: X11 shows it before it sends `RefinementFinished`, Classic after.
@@ -57,30 +60,60 @@ and the repaint, reshow and release rules.
   accepted (`Model::stage_needs_time`), or settling starts one delay late.
 - Native buffers must exist before `Resize` is sent. A refused allocation sends nothing.
 - `recompose` must be acted on after `redraw` is noted. Otherwise the old view is shown with the new
-  country outlined. X11 had this fault (fixed in #417). Classic still has it.
+  country outlined. X11 had this fault (fixed in #417). Classic still has it; draft #421 fixes it.
 - A recorded trace is not the whole state. Night and measuring live in `Overlays`. Names, help and
   hover live in the adapters. The `Tick` after a resize is not recorded
   ([#344](https://github.com/jackwillis/poodle-earth/issues/344)). A replay of messages alone can
   therefore reach the same `Model` and a different picture.
-- After #412, a new generation during Refine always asks for a redraw by itself. The extra rule in
-  `update()` then only guards against a future message that forgets.
+- Since #412, a new generation during Refine always asks for a redraw by itself. The extra rule in
+  `update()` now only guards against a future message that forgets.
 - A second `PointerDown` with no `PointerUp` between ends a hold without the release rule running.
   A frame withheld by the first hold then waits for the next thing that shows a frame.
   Seen by reading; no window system here is known to send it.
 
+## What is left in the adapters, and what would help FLTK
+
+FLTK is the test for sharing: a responsibility is worth moving if a third front end would otherwise
+copy it. "Draft" is #184 as it stands. This is from reading its source; it has not been built here.
+
+| Responsibility | Would sharing it make FLTK easier? | State |
+| --- | --- | --- |
+| Noticing obsolete work and a stale refined frame | **Yes.** The draft copies both comparisons. | #418 |
+| What an uncover, overlay change and release may show | **Yes.** The draft has its own rule. | shared already; adopt `retained_frame.hpp` |
+| Night, measuring and names wanted | **Yes.** The draft has none of them; it would need three effects and one message instead of its own state. | prototype, see below |
+| Choosing which names to draw: cache, cadence during a drag, keeping names steady, countries before large before small cities | **Yes, the most code.** About 75 lines in each front end; the draft draws no names yet. | not started, see below |
+| Turning a pick or a Find choice into a card and a message | **A little.** About 12 lines each; the draft's pick does not yet send `PickResolved`. | not started |
+| Reading the packs and connecting scenes, overlays and runner | **A little.** About 15 lines, and easy to leave a step out. | not started |
+| Showing the last refined frame before or after `RefinementFinished` | **No.** About five lines, and Classic needs native evidence to change. | leave |
+| Showing cards, menus, help, Preferences | **No.** Their contents are shared already (`InfoCard`, `menu_choice()`). The rest is widgets. | leave native |
+| Event loop, wake deadline, upload pacing, row slices | **No.** FLTK brings its own loop and draws from a cached image. | leave native |
+| Pixel format, native image, resize allocation, fonts, clocks | **No.** Different on every system. | leave native |
+
+### Names: the next piece worth sharing
+
+`place_labels()` already takes a function that measures text, so the loop around it has nothing
+native in it except the choice of font. A portable function could own the cache and the order, and
+ask the front end to measure a string in one of three sizes. Drawing stays native. The counters the
+Classic timing build logs must keep their meaning, and the result must be the same placement for the
+same measurements. This changes Classic presentation code, so it waits for the native evidence, but
+the X11 half can be proved by comparing placements.
+
+### Night, measuring and names wanted
+
+A prototype moves them into `Model`, with a trace verb (draft #422). X11 output is identical, and so are
+the settled pictures in an emulator. #344 kept this state out of the model until there was a need, so it
+is Jack's decision.
+
 ## What is left, in order
 
-| | Responsibility | Kind | Needs |
+| | Work | Kind | Needs |
 | --- | --- | --- | --- |
-| 1 | Classic shows the old view after a Find choice | defect, seen in an emulator | Jack: Classic presentation changes are paused |
-| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418, a native run |
-| 3 | Night, measuring and names as messages, so a trace holds all that is shown | design | Jack: it decides whether `Overlays` state moves into `Model` |
-| 4 | `pick_at()` and `choose_found()` as one shared function | refactoring | little gain; best when a third front end needs it |
-| 5 | One rule for showing the last refined frame | refactoring | native evidence for Classic; the saving is about five lines |
+| 1 | Classic shows the old view after a Find choice (#421) | defect, seen in an emulator | Jack; a native run |
+| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418; a native run |
+| 3 | Night, measuring and names wanted in the model | design, prototype done | Jack |
+| 4 | Choosing which names to draw, in one place | refactoring | #346 and Classic evidence settled first |
+| 5 | `pick_at()` and `choose_found()` as one shared function | refactoring | little gain until a third front end needs it |
 | 6 | Hold ended by a second press | edge case | a decision that it matters |
-
-Not worth sharing: the event loop, wake deadline, throttle and slicing. They answer different
-constraints.
 
 ## Size, before and after
 
@@ -91,6 +124,8 @@ Code lines without blanks and comments, and branch points (`if`, `case`, `&&`, `
 | X11 lines / branches | 77 / 39 | 81 / 38 | 64 / 34 | 64 / 34 |
 | Classic lines / branches | 56 / 23 | 56 / 23 | 56 / 23 | 53 / 22 |
 | Model comparisons per front end | 3 and 3 | 3 and 3 | 0 and 3 | 0 and 0 |
+
+Counted before main took #409, which added drag logging to the Classic function.
 
 #417 moves the release rule into X11's `apply()`, which is why that column grows. The Classic function
 hardly shrinks. What it gains is that the rules are the ones the generated tests run.
@@ -122,7 +157,8 @@ predates `take_outcome()`, `Selection` in `Model`, and held uncovers.
 1. Update the draft to current interfaces and use the effects. This removes both comparisons.
 2. Replace its release and publish conditions with `retained_frame.hpp`.
 3. Drive it with the generated steps before looking at widgets.
-4. Then menus, cards and names. `menu_choice()` and `card_text()` already serve that.
+4. Then menus and cards. `menu_choice()` and `card_text()` already serve that.
+5. Names last, and only after the choosing is shared. Otherwise the draft needs a third copy.
 
 Its cached RGB image already answers an uncover without converting again.
 
