@@ -529,6 +529,53 @@ void test_pick_delay() {
     }
 }
 
+// A drag that the latitude limit stops completely is still a drag: releasing it selects nothing,
+// and it neither redraws nor restarts refinement.
+void test_drag_against_the_latitude_limit() {
+    Model m = fresh();
+    update(m, Tick{0});
+    for (std::uint64_t i = 0; i < 12; ++i)
+        update(m, CommandIssued{1000 + i, Command::Down});
+    update(m, Tick{1300});
+    update(m, Tick{1600});
+    CHECK(m.stage == QualityStage::Refine);
+    const Model before = m;
+    update(m, PointerDown{2000, 80.0, 40.0});
+    auto fx = update(m, PointerMove{2050, 80.0, 100.0});
+    CHECK(same_orientation(m.camera, before.camera)); // the premise: the globe could not turn
+    CHECK(m.drag_active && !m.drag_moved);
+    CHECK(!fx.redraw && fx.wake_after_ms == 0);
+    CHECK(m.stage == QualityStage::Refine && m.generation == before.generation);
+    Model released = m;
+    fx = update(released, PointerUp{2100});
+    CHECK(!fx.redraw && !fx.pick && !released.pick_pending);
+    CHECK(!update(released, Tick{2100 + kPickDelayMs}).pick);
+    // The same drag still turns the globe once the pointer moves away from the limit.
+    fx = update(m, PointerMove{2150, 80.0, 60.0});
+    CHECK(fx.redraw && m.drag_moved && m.generation != before.generation);
+    CHECK(m.stage == QualityStage::Moving && fx.wake_after_ms == kSettleDelayMs);
+}
+
+// Choosing a place in Find replaces a click still waiting out the double-click window, even when
+// the place is already centred and the camera does not change.
+void test_find_replaces_a_waiting_click() {
+    Model m = fresh();
+    const Selection place{Selection::Kind::Country, 3};
+    update(m, FindChosen{0, place, {10.0, 20.0}});
+    update(m, Tick{200});
+    update(m, Tick{400});
+    CHECK(m.stage == QualityStage::Refine);
+    update(m, PointerDown{1000, 80.0, 60.0});
+    update(m, PointerUp{1010});
+    CHECK(m.pick_pending);
+    const auto generation = m.generation;
+    const auto fx = update(m, FindChosen{1100, place, {10.0, 20.0}});
+    CHECK(!fx.redraw && m.generation == generation); // the premise: already centred
+    CHECK(!m.pick_pending);
+    CHECK(!update(m, Tick{1010 + kPickDelayMs}).pick);
+    CHECK(m.selection == place);
+}
+
 void test_styles() {
     auto m = fresh();
     CHECK(m.terrain_style == TerrainStyle::Map);
@@ -856,7 +903,7 @@ void test_click_changes_nothing() {
     CHECK(fx.wake_after_ms == (before.stage == QualityStage::Refine ? kPickDelayMs : 0));
     CHECK(m.stage == before.stage && m.generation == before.generation &&
           same_camera(m.camera, before.camera));
-    // The release of a click still ends the press (platforms pick on dragging && !drag_moved).
+    // The release of a click still ends the press (it picks: the slop was never passed).
     // One pixel past the slop is a drag: the globe follows from the press position, not the
     // point where the slop was crossed.
     m.drag_mode = DragMode::Trackball; // exact grab-the-point behavior
@@ -1428,6 +1475,8 @@ int main(int argc, char** argv) {
     test_keys();
     test_resize_and_expose();
     test_pick_delay();
+    test_drag_against_the_latitude_limit();
+    test_find_replaces_a_waiting_click();
     test_styles();
     test_elevation_selection();
     test_refine_progress();
