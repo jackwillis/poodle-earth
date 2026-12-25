@@ -287,6 +287,16 @@ void release_publishes_by_either_path(Display* display, const Scene& scene, Elev
         CHECK(d.app.t_.pack_ms.size() == uploads + 1 && !d.app.upload_dirty_);
     }
 }
+
+// A resize message carries no time. The adapter gives the settle clock its start at once, not
+// when the settle delay's wake comes.
+void resize_starts_the_clock(Display* display, const Scene& scene, ElevationPacks& packs,
+                             const Options& options) {
+    Driver d(display, scene, packs, options);
+    CHECK(d.app.make_buffers(kW - 40, kH - 20));
+    d.app.apply(Resize{kW - 40, kH - 20});
+    CHECK(d.app.need_redraw_ && !d.app.model_.stage_needs_time && d.app.wake_at_ms_ != 0);
+}
 } // namespace
 // NOLINTEND(bugprone-unchecked-optional-access)
 
@@ -304,6 +314,7 @@ int main() {
     options.height = kH;
     find_waits_for_its_view(display, *scene, packs, options);
     release_publishes_by_either_path(display, *scene, packs, options);
+    resize_starts_the_clock(display, *scene, packs, options);
     for (std::uint32_t seed = 0; seed != 40 && test::failures() == 0; ++seed)
         generated(display, *scene, packs, options, seed);
     XCloseDisplay(display);

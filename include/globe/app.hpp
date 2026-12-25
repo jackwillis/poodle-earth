@@ -177,8 +177,18 @@ using Msg =
                  RegisterElevation, RefinementFinished, SetPreferences, PickResolved, FindChosen>;
 
 struct Effects {
+    // The view or the data changed: a job started before this message is obsolete. Stop it, and any
+    // native submission still working from its frames, before acting on anything below. Set exactly
+    // when the generation changed.
+    bool cancel_refinement = false;
     std::optional<Refine> refine;
+    // Render the view. Also set when a cancelled refinement leaves its refined frame of the old
+    // generation on screen.
     bool redraw = false;
+    // What is drawn over the globe for the selection changed: a country's highlight or a city's
+    // pointer. Compose and show the current frame again, unless a redraw is owed: the working frame
+    // then still shows the old view, and the render brings the highlight.
+    bool recompose = false;
     bool quit = false;
     // Request a wake (a Tick message) after this delay; 0 means no new request. A new request
     // replaces any earlier one that has not fired: platforms keep a single deadline (an X11 select

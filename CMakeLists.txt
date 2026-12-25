@@ -254,7 +254,7 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script timing_log timing_title trace_replay)
+  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame lifecycle wall_clock trace_script timing_log timing_title trace_replay)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)

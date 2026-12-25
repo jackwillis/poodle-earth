@@ -491,27 +491,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
     }
     bool apply(const Msg& msg) {
-        // Repaint is a presentation request. Keep the cached frame and any in-flight job. While a
-        // drag holds presentation, the frame being refined is not approved: show the packed image
-        // from the last upload again instead of converting the live frame over it.
-        if (std::holds_alternative<Repaint>(msg)) {
-            if (need_redraw_ || !fb_)
-                return false; // the pending render presents
-            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
-            case RetainedRepaint::Convert:
-                upload(0, fb_->height());
-                break;
-            case RetainedRepaint::Replay:
-                resend();
-                break;
-            case RetainedRepaint::LeaveBackground:
-                break;
-            }
-            return false;
-        }
-        const auto old_generation = model_.generation;
-        const auto old_stage = model_.stage;
-        const auto selection = model_.selection;
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool was_held = presentation_held(model_);
         const bool release_drag_labels =
@@ -520,12 +499,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
-        Effects fx = update(model_, msg);
-        if (model_.generation != old_generation) {
+        const Effects fx = update(model_, msg);
+        if (fx.cancel_refinement)
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
-            if (old_stage == QualityStage::Refine)
-                fx.redraw = true;
-        }
         if (fx.refine) {
             ++refinement_jobs_;
             next_upload_ms_ = 0;
@@ -539,16 +515,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                      "grid; terrain not refined (#266)\n");
             }
         }
-        if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
-                          std::holds_alternative<RegisterElevation>(msg))) {
-            fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
-        }
         need_redraw_ |= fx.redraw;
-        // The highlight or pointer follows the Model's selection, also from a replayed pick. A Find
-        // choice can turn the globe too: then the working frame still shows the old view, and the
-        // render that is owed brings the highlight.
-        if (model_.selection != selection)
-            reshow();
+        if (fx.recompose)
+            reshow(); // after the redraw is noted: see Effects::recompose
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
             released_names_.released(model_, release_drag_labels && placement_.countries != 0);
@@ -561,16 +530,26 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                                    upload_dirty_, need_redraw_, frame_valid_))
                 upload(0, fb_->height());
         }
-        if (fx.present_only) {
-            // Expose or update: show the pixels we already have; render only if there are none.
-            if (frame_valid_)
+        if (fx.present_only && fb_ && !need_redraw_) { // else the pending render presents
+            // While a drag holds presentation, the frame being refined is not approved: show the
+            // packed image from the last upload again instead of converting the live frame over it.
+            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
+            case RetainedRepaint::Convert:
+                upload(0, fb_->height());
+                break;
+            case RetainedRepaint::Replay:
                 resend();
-            else
-                need_redraw_ = true;
+                break;
+            case RetainedRepaint::LeaveBackground:
+                break;
+            }
         }
         if (fx.pick)
             pick_at(fx.pick_at);
-        if (fx.wake_after_ms != 0) {
+        if (fx.redraw && model_.stage_needs_time) {
+            // An accepted Resize or RegisterElevation carries no time: start the settle clock now.
+            apply(Tick{monotonic_ns() / 1000000ULL});
+        } else if (fx.wake_after_ms != 0) {
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
