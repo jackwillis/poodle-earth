@@ -195,10 +195,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         depth_ = DefaultDepth(dpy_, screen);
         visual_ = visual;
-        win_ =
-            XCreateSimpleWindow(dpy_, RootWindow(dpy_, screen), 0, 0,
-                                static_cast<unsigned>(opt_.width + StyleWindow::kWidth),
-                                static_cast<unsigned>(opt_.height), 0, 0, BlackPixel(dpy_, screen));
+        window_width_ = opt_.width + sidebar_width();
+        window_height_ = opt_.height;
+        win_ = XCreateSimpleWindow(
+            dpy_, RootWindow(dpy_, screen), 0, 0, static_cast<unsigned>(window_width_),
+            static_cast<unsigned>(window_height_), 0, 0, BlackPixel(dpy_, screen));
         XStoreName(dpy_, win_, "Poodle Earth");
         XSelectInput(dpy_, win_,
                      ExposureMask | StructureNotifyMask | ButtonPressMask | ButtonReleaseMask |
@@ -215,7 +216,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         }
         toolbar_ = XCreateSimpleWindow(dpy_, RootWindow(dpy_, screen), 0, opt_.height + 20,
-                                       kToolbarWidth, kToolbarHeight + 56, 1,
+                                       kToolbarWidth, kToolbarHeight + 84, 1,
                                        BlackPixel(dpy_, screen), WhitePixel(dpy_, screen));
         XStoreName(dpy_, toolbar_, "Poodle Earth tools");
         XSetTransientForHint(dpy_, toolbar_, win_);
@@ -493,6 +494,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (!std::holds_alternative<SetPreferences>(msg) &&
                 !std::holds_alternative<SetShown>(msg))
                 ++info_cards_;
+            if (toolbar_)
+                draw_toolbar(); // its Sidebar button
         }
         if (fx.find && find_)
             find_->follow(model_.find, std::holds_alternative<SetShown>(msg));
@@ -534,12 +537,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         } else if (fx.wake_after_ms != 0) {
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
-        if (model_.information.open != model_.information.shown) // it cannot be hidden here (#404)
-            apply(InformationSettled{model_.information.open, false});
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
         follow_preferences();
         if (std::holds_alternative<Resize>(msg))
             layout_sidebar();
+        settle_sidebar();
         if (toolbar_ && std::holds_alternative<Resize>(msg))
             XMoveWindow(dpy_, toolbar_, 0, model_.camera.height + 20);
         if (toolbar_ && toolbar_state(model_) != toolbar_cache_)
@@ -555,6 +557,27 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_prefs_ = model_.prefs;
         reshow(); // the scale on the map follows the units
         prefs_pane_.sync(model_.prefs);
+    }
+    // The columns the sidebar takes from the window: looks, units and Information.
+    int sidebar_width() const { return model_.information.shown ? StyleWindow::kWidth : 0; }
+    // Shows or hides the sidebar as the model wants (#404). The window keeps its size and the globe
+    // takes or gives up the columns, if there is a frame and an image of that size to be had.
+    // Otherwise the layout stays as it is, and so does the globe.
+    void settle_sidebar() {
+        const bool wanted = model_.information.open;
+        if (wanted == model_.information.shown)
+            return;
+        const int width = window_width_ - (wanted ? StyleWindow::kWidth : 0);
+        const bool fits = width == model_.camera.width && window_height_ == model_.camera.height;
+        const bool accepted = fits || make_buffers(width, window_height_);
+        apply(InformationSettled{wanted, accepted});
+        if (!accepted)
+            return;
+        apply(Resize{width, window_height_});
+        if (wanted)
+            XMapSubwindows(dpy_, win_); // the sidebar's three panes are the only ones
+        else
+            XUnmapSubwindows(dpy_, win_);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
     void layout_sidebar() {
@@ -578,9 +601,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (need_redraw_) {
                 if (const auto* r = std::get_if<Resize>(&msg)) {
                     (void)r;
-                    XResizeWindow(dpy_, win_,
-                                  static_cast<unsigned>(model_.camera.width + StyleWindow::kWidth),
-                                  static_cast<unsigned>(model_.camera.height));
+                    window_width_ = model_.camera.width + sidebar_width();
+                    window_height_ = model_.camera.height;
+                    XResizeWindow(dpy_, win_, static_cast<unsigned>(window_width_),
+                                  static_cast<unsigned>(window_height_));
                 }
                 present();
                 need_redraw_ = false;
@@ -1225,7 +1249,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const int screen = DefaultScreen(dpy_);
         const auto white = WhitePixel(dpy_, screen), black = BlackPixel(dpy_, screen);
         XSetForeground(dpy_, gc_, white);
-        XFillRectangle(dpy_, toolbar_, gc_, 0, 0, kToolbarWidth, kToolbarHeight + 56);
+        XFillRectangle(dpy_, toolbar_, gc_, 0, 0, kToolbarWidth, kToolbarHeight + 84);
         for (std::size_t i = 0; i < kCommandCount; ++i) {
             const auto state = toolbar_cache_[i];
             if (!state.visible)
@@ -1252,6 +1276,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 43, city_label,
                         static_cast<int>(std::strlen(city_label)));
         }
+        XSetForeground(dpy_, gc_, black);
+        XDrawRectangle(dpy_, toolbar_, gc_, 8, kSidebarButtonY, 122, 22);
+        const char* sidebar = model_.information.open ? "[x] Sidebar" : "[ ] Sidebar";
+        XDrawString(dpy_, toolbar_, gc_, 13, kSidebarButtonY + 15, sidebar,
+                    static_cast<int>(std::strlen(sidebar)));
     }
     bool handle(XEvent& ev) {
         const std::uint64_t now = monotonic_ns() / 1000000ULL;
@@ -1292,6 +1321,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     draw_toolbar();
                     return false;
                 }
+                if (ev.xbutton.x >= 8 && ev.xbutton.x <= 130 && ev.xbutton.y >= kSidebarButtonY &&
+                    ev.xbutton.y <= kSidebarButtonY + 22)
+                    return apply(SetShown{Shown::Information, !model_.information.open});
                 const auto hit = toolbar_hit({double(ev.xbutton.x), double(ev.xbutton.y)});
                 if (hit) {
                     const auto state = toolbar_state(model_)[static_cast<std::size_t>(*hit)];
@@ -1340,8 +1372,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
             return false;
         case ConfigureNotify: {
-            const int w = ev.xconfigure.width - StyleWindow::kWidth;
-            const int h = ev.xconfigure.height;
+            window_width_ = ev.xconfigure.width;
+            window_height_ = ev.xconfigure.height;
+            const int w = window_width_ - sidebar_width();
+            const int h = window_height_;
             if ((w != model_.camera.width || h != model_.camera.height) && make_buffers(w, h))
                 return apply(Resize{w, h});
             // The WM already changed the native window. On refusal keep the old viewport at
@@ -1478,6 +1512,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
             return apply(SetShown{Shown::Find, true});
         }
+        if (!command && ch == 'i') // the sidebar with Information (#404)
+            return apply(SetShown{Shown::Information, !model_.information.open});
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
@@ -1514,6 +1550,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections
     Preferences shown_prefs_{};
+    static constexpr int kSidebarButtonY = kToolbarHeight + 56; // in the toolbar window
     static constexpr int kInfoTop = StyleWindow::kHeight + PrefsPane::kHeight;
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
@@ -1543,6 +1580,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Overlays overlays_;
     std::size_t info_cards_ = 0;
     Window win_ = 0, toolbar_ = 0;
+    int window_width_ = 0, window_height_ = 0; // as the server last said, also after a refusal
     std::array<Cursor, 4> cursors_{};
     CursorIntent cursor_ = CursorIntent::Arrow;
     ScreenPoint pointer_{-1e20, -1e20};

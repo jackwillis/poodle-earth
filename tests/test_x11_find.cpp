@@ -263,12 +263,23 @@ int main() {
         key(app, app.win_, XK_Escape);
         CHECK(app.info_.card().title == "New Zealand");
 
-        // This window cannot hide Information yet: a trace that asks is refused, and the model says
-        // what is on screen.
+        // A trace hides the sidebar as the I key does (test_x11_resize), and its own record of the
+        // answer and of the resize then changes nothing.
         const auto width = app.model_.camera.width;
         trace("show information off");
-        CHECK(app.model_.information.open && app.model_.information.shown);
-        CHECK(app.model_.camera.width == width);
+        CHECK(!app.model_.information.open && !app.model_.information.shown);
+        CHECK(app.model_.camera.width == width + StyleWindow::kWidth);
+        const auto hidden = app.model_.generation;
+        trace("settled information off accepted");
+        trace("resize " + std::to_string(width + StyleWindow::kWidth) + " 240");
+        CHECK(app.model_.generation == hidden);
+        // Choosing a result does not bring it back; the card is right when the reader does.
+        trace("filter all");
+        trace("query peru");
+        app.apply(*app.find_->list().choose(monotonic_ns() / 1000000ULL));
+        CHECK(!app.model_.information.shown && app.info_.card().title == "Peru");
+        trace("show information on");
+        CHECK(app.model_.information.shown && app.model_.camera.width == width);
     } // the App and its windows go before the display
 
     XCloseDisplay(display);
