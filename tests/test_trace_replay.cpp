@@ -28,7 +28,7 @@ struct Options {
     int job_turns = 20;        // turns a refinement needs; 0 never finishes
     std::uint64_t interrupt_ms = 0, kill_ms = 0;
     // Drag frames cost this much with country names off, and this much more with them on.
-    std::uint64_t frame_us = 40000, names_us = 3500;
+    std::uint64_t frame_us = 40000, place_us = 500, draw_us = 3000;
     bool ignore_copying = false; // negative control: call the frame settled once it is rendered
 };
 struct Session {
@@ -185,12 +185,14 @@ struct Session {
                 std::fill(screen.begin(), screen.end(), image);
                 redraw = dirty = false;
                 if (presentation_held(model)) {
-                    const auto us = opt.frame_us + (country_names ? opt.names_us : 0);
+                    const auto us = opt.frame_us + (country_names ? opt.place_us + opt.draw_us : 0);
                     drag.frame_us += us;
                     drag.frame_max_us = std::max(drag.frame_max_us, us);
                     if (country_names) {
                         drag.selections += drag.name_frames % 4 == 0 ? 1 : 0;
                         ++drag.name_frames;
+                        drag.place_us += opt.place_us;
+                        drag.draw_us += opt.draw_us;
                     }
                     ++drag.frames;
                     drag_cameras.push_back(model.camera);

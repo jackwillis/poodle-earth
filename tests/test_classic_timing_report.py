@@ -140,6 +140,32 @@ def replay_logs(program):
         expect(''.join(json.dumps({**r, 'seq': i}) + '\n' for i, r in enumerate(swapped)).encode(),
                1, 'out of order')
 
+        # Records that contradict the trace, themselves or the clock. The log's waits are at line 6
+        # (5000 ms) and the final one.
+        waits = [i for i, r in enumerate(lines) if r['kind'] == 'wait']
+        ends = [i for i, r in enumerate(lines) if r['kind'] in ('replay', 'replay_end')]
+
+        def damaged(where, **fields):
+            return ''.join(json.dumps({**r, **(fields if i in where else {})}) + '\n'
+                           for i, r in enumerate(lines)).encode()
+        trace.write_bytes(emit('trace'))
+        expect(damaged(()), 0, ': complete', args=given)
+        expect(damaged(ends, messages=0), 1, 'the file has 5 message(s) and 2 wait(s), but the '
+               'program counted 0 and 2', args=given)
+        expect(damaged(waits[:1], line=5), 1, "do not follow the file's wait lines", args=given)
+        expect(damaged(waits[:1], timeout_ms=6000), 1, "do not follow the file's", args=given)
+        expect(damaged(waits[1:], line=8), 1, "do not follow the file's", args=given)
+        for args in ((), given):
+            expect(damaged(waits, wait=1), 1, 'wait record 2 is numbered 1', args=args)
+            expect(damaged(waits[:1], waited_ms=5001), 1, 'says settled after 5001 of 5000 ms',
+                   args=args)
+            expect(damaged(waits[:1], waited_ms=5000), 0, ': complete', args=args)
+            expect(damaged(waits[:1], waited_ms=None), 1, 'does not say how long', args=args)
+        late = [json.loads(text) for text in emit('timeout').splitlines()]
+        next(r for r in late if r['kind'] == 'wait')['waited_ms'] = 5000
+        expect(''.join(json.dumps(r) + '\n' for r in late).encode(), 1,
+               'says timeout after 5000 of 5000 ms')
+
 
 def main():
     complete = session()
@@ -196,6 +222,18 @@ def main():
     expect(complete.replace(b'"settle"', b'"drag"', 1), 1, 'counted 0 drag(s) but the log has 1')
     expect(lines[1] + lines[0], 1, 'no launch record at the start')
     expect(complete + lines[2], 1, 'records after the clean-quit record')
+    second_quit = json.loads(lines[-1])
+    second_quit['seq'] += 1
+    expect(complete + json.dumps(second_quit).encode() + b'\n', 1, 'more than one clean-quit record')
+    expect(complete.replace(b'"timing_build":true', b'"timing_build":false'), 1,
+           'not a timing build')
+    expect(complete.replace(b'"timing_build":true,', b''), 0, 'timing build: not measured')
+
+    # Values the program cannot write: it has only whole numbers from zero, and one clock.
+    expect(complete.replace(b'"names":14', b'"names":-14', 1), 1, 'line 2 has an impossible names: -14')
+    expect(complete.replace(b'"names":14', b'"names":1.5', 1), 1, 'line 2 has an impossible names: 1.5')
+    expect(complete.replace(b'"t_ms":4000', b'"t_ms":13001'), 1, 'line 3 is timed before')
+    expect(complete.replace(b'"t_ms":4000', b'"t_ms":13000'), 0, ': complete')
 
     # A value the program did not write is "not measured", never a number.
     sparse = complete.replace(b',"max_step_ms":17', b'').replace(b',"system_version":2338', b'')

@@ -59,8 +59,10 @@ there, use a later `tick` line.
 | `replay_end` | completed, timeout or interrupted, with the messages sent and waits settled |
 | `quit` | the program left its event loop normally |
 
-The report calls a run complete only if every planned step was done, every wait settled, and the
-records run unbroken from `launch` to `quit`. Anything else is inconclusive. A complete run does
+The report calls a run complete only if every planned step was done, every wait settled within its
+timeout, and the records run unbroken from `launch` to `quit`. With `--trace` the counts and waits
+must also be the file's own. A log that contradicts itself (a negative number, time running
+backwards) is damaged. Anything short of complete is inconclusive. A complete run does
 **not** show that the pixels on the screen were right, that a person would find the motion smooth,
 or anything about night mode, measuring, hover or help, which traces do not carry (#344).
 
@@ -78,10 +80,17 @@ tools/classic_names_cost.py LOG --revision HASH --trace tests/classic-replay/nam
 A frame's time covers the render, the conversion, the names and the copy to the window. It leaves out
 the event loop and the replay itself. The rules were fixed before any native run:
 
+- **Valid evidence:** a complete replay of the approved trace, unchanged (the tool holds its
+  SHA-256), and nine drag records with the planned setting, cadence 4, 60 frames, 15 selections of
+  names or none, and times that can all be true at once.
 - **Pass:** all four differences (mean frame with names on, minus off) are at or below 5 ms.
 - **Fail:** all four are above 5 ms.
 - **Inconclusive:** mixed differences, incomplete evidence, or names-off means that spread by more
   than 10% of their median. A spread of 2.5 ms or more is flagged even within 10%.
+- **Rerun:** the whole experiment, at most once: after incomplete evidence; after an unstable
+  baseline, once any outside disturbance is dealt with; and, if wanted, after mixed results, with
+  both results reported. If the second is inconclusive too, stop. Never rerun single pairs, drop a
+  valid result or change these rules.
 
 These are engineering decision rules, not statistical significance. A complete replay, the budget
 verdict and how smooth the motion looks are three separate results; only a person can give the last.
