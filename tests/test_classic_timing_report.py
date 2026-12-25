@@ -222,6 +222,12 @@ def main():
     expect(complete.replace(b'"settle"', b'"drag"', 1), 1, 'counted 0 drag(s) but the log has 1')
     expect(lines[1] + lines[0], 1, 'no launch record at the start')
     expect(complete + lines[2], 1, 'records after the clean-quit record')
+    second_quit = json.loads(lines[-1])
+    second_quit['seq'] += 1
+    expect(complete + json.dumps(second_quit).encode() + b'\n', 1, 'more than one clean-quit record')
+    expect(complete.replace(b'"timing_build":true', b'"timing_build":false'), 1,
+           'not a timing build')
+    expect(complete.replace(b'"timing_build":true,', b''), 0, 'timing build: not measured')
 
     # Values the program cannot write: it has only whole numbers from zero, and one clock.
     expect(complete.replace(b'"names":14', b'"names":-14', 1), 1, 'line 2 has an impossible names: -14')

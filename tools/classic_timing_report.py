@@ -237,6 +237,8 @@ def check(run, revision=None, trace=None):
                         'or was still running when the log was copied')
     elif kinds[-1] != 'quit':
         problems.append('records after the clean-quit record')
+    if kinds.count('quit') > 1:
+        problems.append('more than one clean-quit record')
     quit_record = next((r for _, r in records if r.get('kind') == 'quit'), None)
     if quit_record and quit_record.get('dropped', 0):
         problems.append(f'the program dropped {quit_record["dropped"]} record(s) it could '
@@ -250,6 +252,8 @@ def check(run, revision=None, trace=None):
         problems.append(f'the program counted {quit_record.get("drags", 0)} drag(s) but the log has '
                         f'{drags}')
     launch = next((r for _, r in records if r.get('kind') == 'launch'), None)
+    if launch and launch.get('timing_build', True) is not True:
+        problems.append('the launch record says it is not a timing build')
     if revision and launch:
         built = str(launch.get('revision', ''))
         if not built.startswith(revision):

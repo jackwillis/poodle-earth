@@ -155,6 +155,8 @@ def main():
         run(replaced('wait', wait=1), 3, 'wait record 2 is numbered 1')
         run(replaced('wait', waited_ms=120001), 3, 'says settled after 120001 of 120000 ms')
         run(replaced('wait', waited_ms=120000), 0)
+        run(written(lines + lines[-1:]), 3, 'more than one clean-quit record')
+        run(replaced('launch', timing_build=False), 3, 'not a timing build')
         # A turn logged on the wrong side of a wait.
         moved = lines[:]
         moved.insert(at[1] - 1, moved.pop(at[1]))
