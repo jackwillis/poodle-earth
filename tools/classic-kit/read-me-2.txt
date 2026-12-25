@@ -1,0 +1,34 @@
+POODLE EARTH, RUN 2 OF 4: THE HELD GLOBE (about 1 minute)
+
+1. Drag this whole folder to the hard disk. Keep its files together.
+2. Quit other programs. Open "Poodle Earth" in this folder.
+3. Hands off the mouse and keyboard, and watch the globe.
+
+   It settles, makes one quick turn, then stands still for about
+   20 seconds, as if you were holding the button down. Then it
+   lets go, and the finished picture appears. About 5 seconds
+   later it quits by itself.
+
+4. Answer yes, no or not sure:
+
+   Q1. During the 20 seconds, did the globe stay exactly the same,
+       including its country names?
+   Q2. When it let go, did the finished picture appear without a
+       flash, and without names vanishing and coming back?
+       (A few country names changing once is normal. So are city
+       names appearing.)
+   Q3. At the end, did the globe look right: no doubled names, no
+       leftover bits, nothing stale?
+
+   Q3b. Did a thin line appear across the bottom of the globe,
+       through the scale bar, during the 20 seconds? Note it here,
+       and answer Q1 for everything else.
+
+   The hoped-for answer to Q1, Q2 and Q3 is yes, and to Q3b no.
+   "Not sure" is a good answer. Run it again to look twice; the
+   file keeps every run.
+
+5. Keep the new file PoodleEarth-timing.jsonl.
+
+If it has not quit after 10 minutes, press Command-Q. Keep the file
+anyway. That run is inconclusive, which is not a failure.
