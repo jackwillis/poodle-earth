@@ -122,6 +122,9 @@ the same placer in a second call that treats the country labels as already taken
 covers a country name. A city label sits four pixels right of its dot and keeps two pixels from
 every other label.
 
+The pointer at a selected city (#394) counts as one more box that country names duck, so choosing a
+city can move or drop the name that would cover it. City names do not avoid it.
+
 Which cities appear depends on zoom. GPLC v2 stores a population tier per city (0 is 10 million or
 more, then 5 million, 2.5 million, and the rest; see [place-format.md](../place-format.md)).
 `max_place_tier` takes the radius as a fraction of the shorter window side: under 0.8 only tier 0,

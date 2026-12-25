@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 // Everything drawn over a finished frame, shared by the front ends: the night side, a measured
-// great-circle arc and the focused country. The rendered frame is never changed; `compose` returns
-// a copy with the overlays on it, so clearing one needs no re-render and no pin moves.
+// great-circle arc, and the focused country or the pointer at the selected city. The rendered frame
+// is never changed; `compose` returns a copy with the overlays on it, so clearing one needs no
+// re-render and no pin moves.
 #pragma once
 #include "globe/app.hpp"
 #include "globe/countries.hpp"
@@ -36,7 +37,8 @@ class Overlays {
     bool measuring() const { return measuring_; }
     // True when something is drawn over the frame; `selection` is the Model's.
     bool active(const Selection& selection) const {
-        return night_ || focused_country(selection).has_value() || measure_a_.has_value();
+        return night_ || focused_country(selection).has_value() ||
+               pointed_place(selection).has_value() || measure_a_.has_value();
     }
     void toggle_night() { night_ = !night_; }
     // Units for card text (the shell takes them from Model). A finished measurement's distance card
@@ -67,12 +69,16 @@ class Overlays {
     // `unix_seconds` is UTC; the sun position is refreshed at most every 30 s. With `quick` (frames
     // that move, or are still refining) the night side is only a terminator line and the country
     // is outlined without the dither fill, so dragging stays fast; the full overlays come with the
-    // settled frame. A Country `selection` (the Model's) is highlighted; Nothing or Place draws
-    // none.
+    // settled frame. A Country `selection` (the Model's) is highlighted, a Place gets a pointer
+    // at its dot (the same in quick frames), and Nothing draws none.
     Framebuffer* compose(const Framebuffer& frame, const Camera& camera, std::int64_t unix_seconds,
                          bool quick = false, const Selection& selection = {});
 
   private:
+    // The selected place, when the scene to draw it from is attached.
+    std::optional<std::uint32_t> pointed_place(const Selection& selection) const {
+        return place_scene_ != nullptr ? selected_place(selection) : std::nullopt;
+    }
     void measure_click(LatLon point);
     void make_measure_card(LatLon a, LatLon p);
     const Countries* countries_ = nullptr;

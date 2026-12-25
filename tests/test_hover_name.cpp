@@ -199,15 +199,15 @@ int main(int argc, char** argv) {
         };
         const auto sea = where(0, 60);
         const Selection place_zero{Selection::Kind::Place, 0};
-        // The front end sends PickResolved through apply() and redraws when the focused country
-        // changed (or a measure click happened). apply() is not reachable from a host test, so this
-        // models the same decision on the Model's selection.
+        // The front end sends PickResolved through apply() and shows the frame again when the
+        // selection changed (or a measure click happened). apply() is not reachable from a host
+        // test, so this models the same decision on the Model's selection.
         const auto click = [&](Overlays& o, Model& m, ScreenPoint point) {
-            const auto before = focused_country(m.selection);
+            const auto before = m.selection;
             const auto result = o.click(view, point, m.selection);
             if (result.picked)
                 update(m, PickResolved{*result.picked});
-            return result.measured || focused_country(m.selection) != before;
+            return result.measured || m.selection != before;
         };
         Overlays full;
         full.attach(&*countries, &*country_scene, &*dot_places, &*dot_scene);
@@ -215,22 +215,25 @@ int main(int argc, char** argv) {
         CHECK(!full.place_at(view, where(0, 40)));
 
         // Country -> Place: the country focus is cleared, the redraw decision is true, the place
-        // card replaces the country card.
+        // card replaces the country card, and the pointer (#394) replaces the highlight.
         Model m = initial_model(160, 120);
         CHECK(click(full, m, where(0, 40)) && focused_country(m.selection) == 2u);
         const auto country_card_shown = full.take_card();
         CHECK(country_card_shown && country_card_shown->title == "Hole country");
         CHECK(click(full, m, dot)); // redraw: the highlight must go
         CHECK(m.selection == place_zero);
-        CHECK(!focused_country(m.selection).has_value() && !full.active(m.selection));
+        CHECK(!focused_country(m.selection).has_value() && full.active(m.selection));
         const auto dot_card = full.take_card();
         CHECK(dot_card && dot_card->title == "Dot");
 
-        // A sea click after a Place: no "nothing selected" card (the place left no country focus,
-        // so there is nothing to clear), no redraw, and the selection becomes Nothing.
-        CHECK(!click(full, m, sea));
-        CHECK(m.selection == Selection{});
-        CHECK(!full.take_card());
+        // A sea click after a Place clears it as it clears a country (#394): the pointer goes, so
+        // the redraw decision is true and the card says nothing is selected rather than naming a
+        // place that is no longer marked. A second one has nothing to clear.
+        CHECK(click(full, m, sea));
+        CHECK(m.selection == Selection{} && !full.active(m.selection));
+        const auto cleared = full.take_card();
+        CHECK(cleared && cleared->title == "Selection");
+        CHECK(!click(full, m, sea) && !full.take_card());
 
         // A place hit with the place scene attached but no place table: the place still wins the
         // pick and clears a country focus, but there is no place card, so the card falls through

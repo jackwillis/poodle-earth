@@ -147,7 +147,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
             city_candidates_.reserve(kMaxLabelCandidates);
-            dot_boxes_.reserve(places_->count());
+            dot_boxes_.reserve(places_->count() + 1); // every dot, and the pointer
             drawn_cities_.reserve(2 * kMaxPlacedLabels);
         }
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
@@ -450,7 +450,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             ++info_cards_;
         }
         if (result.picked)
-            apply(PickResolved{*result.picked}); // redraws when the country focus changed
+            apply(PickResolved{*result.picked}); // shows the frame again when the selection changed
         if (result.measured)
             reshow();
     }
@@ -511,7 +511,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         const auto old_generation = model_.generation;
         const auto old_stage = model_.stage;
-        const auto focus = focused_country(model_.selection);
+        const auto selection = model_.selection;
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool was_held = presentation_held(model_);
         const bool release_drag_labels =
@@ -544,10 +544,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
         }
         need_redraw_ |= fx.redraw;
-        // The highlight follows the Model's selection, also from a replayed pick. A Find choice can
-        // turn the globe too: then the working frame still shows the old view, and the render that
-        // is owed brings the highlight.
-        if (focused_country(model_.selection) != focus)
+        // The highlight or pointer follows the Model's selection, also from a replayed pick. A Find
+        // choice can turn the globe too: then the working frame still shows the old view, and the
+        // render that is owed brings the highlight.
+        if (model_.selection != selection)
             reshow();
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
@@ -932,7 +932,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             // Country names are bold and duck the city dots.
             XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
             if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_);
+                place_scene_->dot_boxes(model_.camera, dot_boxes_,
+                                        selected_place(model_.selection));
             taken_count = place_labels(model_.camera, country_labels_, measure, font,
                                        taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
                                        std::span<const std::size_t>(kept_countries_).first(kept));

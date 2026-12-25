@@ -14,20 +14,28 @@ namespace globe {
 // What a placement depends on, besides the candidate lists, which are fixed for the run.
 // Placement reads the camera and the city-dot boxes derived from it; every accepted camera, size,
 // data or style change bumps the generation, so the generation stands for both. It also reads the
-// viewport, which name sets are on and the measured fonts. It never reads terrain or overlays, so
-// refinement steps, Expose, update events, tooltip clears and overlay changes keep it valid.
+// viewport, which name sets are on, the measured fonts and which city is pointed at (#394), whose
+// pointer country names keep clear of. It never reads terrain or the other overlays, so refinement
+// steps, Expose, update events, tooltip clears and overlay changes keep it valid.
 struct LabelPlacementKey {
     std::uint64_t generation = 0;
     int width = 0, height = 0;
     bool countries = false, cities = false;
     // The front end's font-role revision: a number it changes whenever a label face changes.
     std::uint32_t fonts = 0;
+    std::optional<std::uint32_t> pointed; // the selected city
     bool operator==(const LabelPlacementKey&) const = default;
 };
 
 constexpr LabelPlacementKey label_placement_key(const Model& model, bool countries, bool cities,
                                                 std::uint32_t fonts) {
-    return {model.generation, model.camera.width, model.camera.height, countries, cities, fonts};
+    return {model.generation,
+            model.camera.width,
+            model.camera.height,
+            countries,
+            cities,
+            fonts,
+            selected_place(model.selection)};
 }
 
 // The last placement, as counts into the front end's own PlacedLabel storage (laid out in
@@ -55,10 +63,10 @@ inline std::size_t previous_country_candidates(const LabelPlacement& placement,
     return count;
 }
 
-// Whether two keys differ only by camera generation: the same pane, name sets and fonts.
+// Whether two keys differ only by camera generation: the same pane, name sets, fonts and city.
 constexpr bool same_label_inputs(const LabelPlacementKey& a, const LabelPlacementKey& b) {
     return a.width == b.width && a.height == b.height && a.countries == b.countries &&
-           a.cities == b.cities && a.fonts == b.fonts;
+           a.cities == b.cities && a.fonts == b.fonts && a.pointed == b.pointed;
 }
 
 // Drag-label cadence (#346 experiment). A held drag selects country names afresh (sticky
