@@ -38,6 +38,7 @@ class FindPlacesWindow {
 
   private:
     void draw();
+    void take_focus();
     int row_height() const;
     int list_top() const;
     Display* display_;
@@ -49,7 +50,7 @@ class FindPlacesWindow {
     Atom wm_delete_ = 0;
     GC gc_ = nullptr;
     XFontStruct* font_ = nullptr;
-    bool open_ = false;
+    bool open_ = false, wants_focus_ = false;
     Time last_click_ = 0;
     std::size_t last_row_ = static_cast<std::size_t>(-1);
 };

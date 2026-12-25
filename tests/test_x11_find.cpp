@@ -58,6 +58,13 @@ void click(App& app, Window w, int x, int y, Time time) {
     XSendEvent(app.dpy_, w, False, ButtonPressMask, &e);
     drain(app);
 }
+// The window the server sends the reader's typing to.
+Window focused(App& app) {
+    Window window = None;
+    int revert = 0;
+    XGetInputFocus(app.dpy_, &window, &revert);
+    return window;
+}
 std::string_view name_of(const App& app, Selection s) {
     return s.kind == Selection::Kind::Country ? app.countries_->name(s.index)
                                               : app.places_->name(s.index);
@@ -106,6 +113,9 @@ int main() {
         XWindowAttributes attributes{};
         XGetWindowAttributes(app.dpy_, find, &attributes);
         CHECK(attributes.map_state == IsViewable);
+        // Typing goes there without a click: on the globe the same letters are shortcuts, and `q`
+        // quits.
+        CHECK(focused(app) == find);
         CHECK(app.find_->list().results().size() == 500);
         const auto index_ink = inked(app);
         CHECK(index_ink > 0);
@@ -171,8 +181,14 @@ int main() {
         // Escape closes Find; `/` reopens it with the last query.
         key(app, find, XK_Escape);
         CHECK(!app.find_->is_open());
+        CHECK(focused(app) != find);
         key(app, app.win_, XK_slash);
         CHECK(app.find_->is_open() && app.find_->list().query() == "madison");
+        CHECK(focused(app) == find);
+        // Asked for again while open, it takes the focus back.
+        XSetInputFocus(app.dpy_, app.win_, RevertToParent, CurrentTime);
+        key(app, app.win_, XK_f);
+        CHECK(focused(app) == find);
 
         // The window manager's close box closes Find and does not quit the program.
         XEvent close{};
