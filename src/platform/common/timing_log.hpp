@@ -7,7 +7,8 @@
 //
 // Every line starts {"v":1,"run":"<id>","seq":<n>,"kind":"<kind>"; seq counts from 0 within a run,
 // so the reader can tell a missing line from one that was never written. Kinds: "launch" first,
-// "settle" once per finished refinement, "quit" last. A log whose run has no "quit" line is
+// "settle" once per finished refinement, "drag" once per released drag that drew frames, "quit"
+// last. A log whose run has no "quit" line is
 // inconclusive: the program crashed, was killed, or was still running when the file was copied.
 #pragma once
 #include "settle_timer.hpp"
@@ -175,6 +176,33 @@ inline bool log_settle_record(TimingLog& log, std::uint64_t t_ms, const SettleTi
         .number("pane_height",
                 static_cast<std::uint64_t>(counts.pane_height < 0 ? 0 : counts.pane_height))
         .number("unknown_events", settle.unknown_count());
+    return log.commit(record);
+}
+
+// One held drag, from press to release (#346). The front end already keeps these for the window
+// title and clears them at each press. `frame_*` time whole frames: render, conversion, names into
+// the GWorld and the copy to the window. A frame is counted when it was drawn, not when it was due.
+struct DragCounts {
+    bool country_names = false; // the setting, and there are names to show
+    unsigned cadence = 0;       // drag frames per selection of names
+    std::uint64_t frames = 0, frame_us = 0, frame_max_us = 0;
+    std::uint64_t name_frames = 0, selections = 0; // frames drawn with names; full selections
+    std::uint64_t place_us = 0, draw_us = 0;       // selecting or moving the names; drawing them
+};
+
+// Queues one drag record at release. It only fills memory: the next settle or wait writes it.
+inline bool log_drag_record(TimingLog& log, std::uint64_t t_ms, const DragCounts& counts) {
+    auto record = log.record("drag");
+    record.number("t_ms", t_ms)
+        .flag("country_names", counts.country_names)
+        .number("cadence", counts.cadence)
+        .number("frames", counts.frames)
+        .number("frame_us", counts.frame_us)
+        .number("frame_max_us", counts.frame_max_us)
+        .number("name_frames", counts.name_frames)
+        .number("selections", counts.selections)
+        .number("place_us", counts.place_us)
+        .number("draw_us", counts.draw_us);
     return log.commit(record);
 }
 
