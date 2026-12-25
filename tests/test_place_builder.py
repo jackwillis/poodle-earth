@@ -11,10 +11,18 @@ records=m.source(ROOT/'data/wikidata-cities-20261101.json')
 assert len(records)==19 and all(r[0]!=3139 for r in records)
 assert m.encode([(1,'Front',0,0,0),(2,'Back',150,0,3)],2)==(ROOT/'tests/data/places-v2.gplc').read_bytes()
 assert m.encode(records)==(ROOT/'tests/data/cities-starter19.gplc').read_bytes()
-# The bundled pack: population >= 1,000,000, at most 30 per country, from the pinned large snapshot.
-large=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
+import hashlib
+# The bundled pack: the capped selection below, plus the reviewed additions (#429).
+pack=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
+assert m.encode(pack,2)==(ROOT/'data/cities.gplc').read_bytes()
+assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[31,47,49,196]
+assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed'
+# The capped selection: population >= 1,000,000, at most 30 per country, from the pinned large
+# snapshot. It is byte for byte the pack that shipped before the additions, so none was displaced.
+large=m.capped_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert 300<=len(large)<=500 and len(large)<=4096, len(large)
-assert m.encode(large,2)==(ROOT/'data/cities.gplc').read_bytes()
+assert hashlib.sha256(m.encode(large,2)).hexdigest()=='beda7b6ad31d5f3c6a851b1f14c472f27e24b6484fb7f9eb81b9dab0d7d2d475'
+assert len(large)==302 and pack[:302]==large
 assert [sum(r[4]==t for r in large) for t in range(4)]==[27,42,44,189]
 assert len({r[0] for r in large})==len(large)
 names={r[1] for r in large}
@@ -29,23 +37,70 @@ assert any(b['item']['value'].endswith('/Q56037') for b in lr) and 56037 in m.EX
 assert [r[1:] for r in large if r[0]==64]==[('Berlin',13.383333333,52.516666666,2)]
 assert not [r for r in large if r[0]==56037]
 assert [r for r in large if r[0]!=64]==m.select_large(lr)
-import hashlib,shutil,tempfile
+import shutil,tempfile
 with tempfile.TemporaryDirectory() as d:
     shutil.copy(ROOT/'data/wikidata-cities-large-20261102.json',d)
     target=Path(d)/'wikidata-cities-large-20261102.json'
     # A changed include response fails its hash.
     (Path(d)/m.INCLUDE_NAME).write_bytes((ROOT/'data'/m.INCLUDE_NAME).read_bytes()+b' ')
-    try:m.large_source(target)
+    try:m.capped_source(target)
     except ValueError as e:assert 'include hash' in str(e)
     else:raise AssertionError('changed include response accepted')
     # An include response that repeats an item of the large response is refused, even when pinned.
     repeat=json.dumps({'results':{'bindings':lr[:1]}}).encode()
     (Path(d)/m.INCLUDE_NAME).write_bytes(repeat)
     pinned=m.INCLUDE_SHA;m.INCLUDE_SHA=hashlib.sha256(repeat).hexdigest()
-    try:m.large_source(target)
+    try:m.capped_source(target)
     except ValueError as e:assert 'repeats' in str(e)
     else:raise AssertionError('repeated item accepted')
     finally:m.INCLUDE_SHA=pinned
+# The reviewed additions: exactly the approved items, by Q number and name.
+approved={65:'Los Angeles',90:'Paris',340:'Montreal',1335:'Montevideo',1348:'Kolkata',1352:'Chennai',
+    1353:'Delhi',1354:'Dhaka',1486:'Buenos Aires',1741:'Vienna',1781:'Budapest',1899:'Kyiv',3616:'Tehran',
+    3624:'Addis Ababa',3630:'Jakarta',3692:'Riyadh',3838:'Kinshasa',5806:'Mecca',8646:'Hong Kong',
+    23430:'Ulaanbaatar',35765:'Osaka'}
+added=pack[302:]
+assert {r[0]:r[1] for r in added}==approved and len(added)==21
+# What the additions repeat in the pack: nothing. (Names already shared by shipped cities may stay.)
+shown=[m.ascii_name(r[1]) for r in pack]
+assert all(shown.count(m.ascii_name(n))==1 for n in approved.values())
+# The identity response names the same items, and its best-rank population is the one used.
+def rows(name):return json.loads((ROOT/'data'/name).read_bytes())['results']['bindings']
+def q(b):return int(b['item']['value'].rsplit('/Q',1)[1])
+identity_raw=(ROOT/'data/wikidata-cities-reviewed-identity-20261225.json').read_bytes()
+assert hashlib.sha256(identity_raw).hexdigest()=='85b0b2a59ab438593fde233fb0784516fc937733e01e9ce4ca54c6365c5e16eb'
+identity={}
+for b in rows('wikidata-cities-reviewed-identity-20261225.json'):identity.setdefault(q(b),[]).append(b)
+reviewed=rows(m.REVIEWED_NAME)
+assert set(identity)==set(approved)=={q(b) for b in reviewed} and len(reviewed)==21
+for b in reviewed:
+    seen=identity[q(b)]
+    assert all(s['label']['value']==b['itemLabel']['value'] and s['description']['value'] for s in seen)
+    assert max(float(s['pop']['value']) for s in seen)==float(b['pop']['value']) and 'year' in seen[0]
+# Hong Kong is in the large response too, past the cap; it is the same record there. The others are not.
+both=[b for b in lr if q(b) in approved]
+assert [q(b) for b in both]==[8646] and not [r for r in large if r[0]==8646]
+assert all(both[0][k]['value']==b[k]['value'] for b in reviewed if q(b)==8646 for k in ('coord','pop','country'))
+# With the cap, the additions would displace shipped cities. That is why they are outside it.
+squeezed={r[0] for r in m.select_large(lr+inc+[b for b in reviewed if q(b)!=8646])}
+assert sorted(r[1] for r in large if r[0] not in squeezed)==['Aurangabad','Guwahati','Navi Mumbai']
+def refused(message,bindings,selected=large):
+    try:m.add_reviewed(selected,bindings)
+    except ValueError as e:assert message in str(e),e
+    else:raise AssertionError('accepted: '+message)
+def changed(**values):return [dict(reviewed[0],**{k:{'value':v} for k,v in values.items()})]+reviewed[1:]
+assert m.add_reviewed(large,reviewed)==pack
+refused('not added',changed(pop='999999'))                 # under the floor
+refused('not added',changed(item='http://www.wikidata.org/entity/Q3139')) # an excluded item
+refused('already selected',[b for b in lr if q(b)==large[0][0]])
+refused('repeats a name',changed(itemLabel=large[0][1]))
+refused('repeats a name',changed(itemLabel=reviewed[1]['itemLabel']['value']))
+with tempfile.TemporaryDirectory() as d:
+    for name in ('wikidata-cities-large-20261102.json',m.INCLUDE_NAME):shutil.copy(ROOT/'data'/name,d)
+    (Path(d)/m.REVIEWED_NAME).write_bytes((ROOT/'data'/m.REVIEWED_NAME).read_bytes()+b' ')
+    try:m.large_source(Path(d)/'wikidata-cities-large-20261102.json')
+    except ValueError as e:assert 'reviewed hash' in str(e)
+    else:raise AssertionError('changed reviewed response accepted')
 # A display-name override changes the shown text of its own record and nothing else.
 bindings=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
 label={int(b['item']['value'].rsplit('/Q',1)[1]):b['itemLabel']['value'] for b in bindings}
