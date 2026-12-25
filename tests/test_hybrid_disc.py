@@ -20,8 +20,11 @@ from macbinary_rename import crc16_xmodem
 from package_cd import file_macbinary, hybrid_partition
 
 MANIFESTS = ROOT / "docs" / "release-discs"
-# The approved v0.1.5 manifest. A committed manifest does not change; a new release adds a file.
-APPROVED = {"v0.1.5.json": "426249b4f705dec463aae7b94bc24115f0a22862401f16be197b99934969e7b0"}
+# The approved manifests. A committed manifest does not change; a new release adds a file.
+APPROVED = {
+    "v0.1.5.json": "426249b4f705dec463aae7b94bc24115f0a22862401f16be197b99934969e7b0",
+    "v0.1.6.json": "009d45aad61aa8dcbf6983c5bda1c9f7f8167d7c0c40d75933a7051ef6a43119",
+}
 
 
 def sha256(raw):
