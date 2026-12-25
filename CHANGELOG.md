@@ -5,6 +5,10 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- Find a country or city by name, or browse every place in the atlas: `F` or `/`
+  on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
+  selects it and centers the globe on it.
+- Tanzania is labelled Tanzania rather than "United Republic of Tanzania".
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 - Berlin replaces the historical East Berlin record in the city pack.
 - A city's information card shows its coordinates. A reviewed country's card
@@ -27,6 +31,8 @@ remain under **Unreleased** until the release is published.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.
+- Classic timing builds (not releases) log each launch, settle and quit to a
+  file beside the application, and a host command turns the log into a report.
 - Country names now follow the moving globe during an active drag, chosen
   afresh every fourth frame; between choices the names already shown move with
   the globe. City names return when refinement is visible after release.
@@ -52,8 +58,6 @@ remain under **Unreleased** until the release is published.
   12 pixels from its anchor, and is left out if no such step is clear.
   Previously a wide name could move about 40 pixels, over the sea or a
   neighbouring country.
-- Classic timing builds (not releases) log each launch, settle and quit to a
-  file beside the application, and a host command turns the log into a report.
 
 [Multi-system CD image](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) ·
 [Release notes and standalone downloads](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) ·
