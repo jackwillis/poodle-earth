@@ -28,6 +28,7 @@
 #include "pascal_title.hpp"
 #include "pixel_format.hpp"
 #include "prefs_window.hpp"
+#include "retained_frame.hpp"
 #include "scale_label.hpp"
 #include "settle_timer.hpp"
 #include "sidebar.hpp"
@@ -496,10 +497,12 @@ class Application {
                     SetPortWindowPort(window_);
                 } else if (reinterpret_cast<WindowPtr>(event.message) == window_) {
                     BeginUpdate(window_);
-                    const auto repaint = presentation_.repaint(presentation_held(model_),
-                                                               foreground_, model_.generation);
-                    if (repaint != ClassicRepaint::LeaveBackground)
-                        copy(0, fb_->height(), repaint == ClassicRepaint::Convert);
+                    const auto repaint =
+                        retained_repaint(presentation_held(model_),
+                                         foreground_ && !presentation_.pending(model_.generation),
+                                         presentation_.has_image());
+                    if (repaint != RetainedRepaint::LeaveBackground)
+                        copy(0, fb_->height(), repaint == RetainedRepaint::Convert);
                     sidebar_.draw();
                     EndUpdate(window_);
                 }
@@ -1069,15 +1072,12 @@ class Application {
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool release_drag_labels = pointer_up && country_labels_during_drag(model_) &&
                                          model_.view.country_names && country_names_available();
-        const auto generation = model_.generation;
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
-        auto fx = update(model_, msg);
-        if (generation != model_.generation) {
-            presentation_.cancel();
+        const Effects fx = update(model_, msg);
+        if (fx.cancel_refinement) {
+            presentation_.cancel(); // before the runner: no row slice may outlive its frame
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
-            if (stage == QualityStage::Refine)
-                fx.redraw = true;
         }
         if (fx.refine && stage != QualityStage::Refine) {
             settle_.start(now_ms());
@@ -1098,10 +1098,6 @@ class Application {
 #endif
             }
         }
-        if (std::holds_alternative<Resize>(msg))
-            fx.wake_after_ms = update(model_, Tick{now_ms()}).wake_after_ms;
-        if (fx.wake_after_ms)
-            wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
         if (fx.measured) {
             help_shown_ = false;
@@ -1112,6 +1108,10 @@ class Application {
             reshow(); // after a job started and the redraw is noted: see Effects::recompose
         if (fx.relabel && fb_)
             present(0, fb_->height()); // the names go into the next snapshot
+        if (fx.redraw && model_.stage_needs_time)
+            apply(Tick{now_ms()}); // an accepted Resize carries no time: start the settle clock
+        else if (fx.wake_after_ms)
+            wake_ = now_ms() + fx.wake_after_ms;
 #ifdef GLOBE_TIMING_TITLE
         if (pointer_up && was_held && drag_frames_ != 0)
             log_drag();
@@ -1123,8 +1123,9 @@ class Application {
             // working frame can already contain some or all of the refinement.
             if (release_drag_labels && !redraw_)
                 dirty_ = true;
-            if (was_held || model_.stage != QualityStage::Moving)
-                presentation_.release(model_.generation, dirty_, redraw_, foreground_);
+            if (retained_publish_on_release(was_held, model_.stage == QualityStage::Moving, dirty_,
+                                            redraw_, foreground_))
+                presentation_.request(model_.generation);
         }
         if (fx.pick)
             pick(fx.pick_at);
@@ -1158,10 +1159,10 @@ class Application {
     }
     // Shows the current frame again (an overlay changed); no render, no refine.
     void reshow() {
-        const auto action = ClassicPresentation::reshow(presentation_held(model_), redraw_);
-        if (action == ClassicReshow::Defer)
+        const auto action = retained_reshow(presentation_held(model_), redraw_);
+        if (action == RetainedReshow::Defer)
             dirty_ = true;
-        else if (action == ClassicReshow::Convert && fb_)
+        else if (action == RetainedReshow::Convert && fb_)
             copy(0, fb_->height());
     }
     // An overlay or window the front end handles itself, from a shortcut key or a menu item.
