@@ -86,8 +86,8 @@ to center the place at the current zoom, and its information card opens.
 - A city row shows coordinates, which tell places with similar names apart.
 - Find knows only the names in the atlas, spelled as they are on the map: "United
   States" works and "USA" does not. Type names without accents.
-- The atlas holds 177 countries and territories and 302 cities. Some famous cities,
-  among them Paris, Los Angeles, Delhi and Buenos Aires, are missing.
+- The atlas holds 177 countries and territories and 323 cities. Most cities of
+  under one million people are missing, among them Dublin, Amsterdam and Washington.
 - A chosen country is outlined. A chosen city has a small orange pointer beside its
   dot. Click the sea to clear either one.
 - On the Classic Mac, Find closes when you choose a place, so the place is in view.
@@ -128,7 +128,7 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
   Page Up / Page Down or `+` / `-`. A wheel driver may map to those keys.
 - **Unfinished globe edge in v0.1.0:** turn or zoom to repaint.
 - **Missing island, country or city:** this compact atlas uses 1:110 million-scale
-  outlines, one-degree terrain and 302 cities. Being large or famous does not mean a
+  outlines, one-degree terrain and 323 cities. Being large or famous does not mean a
   city is included. It is not a street atlas.
 
 ## Linux and NetBSD

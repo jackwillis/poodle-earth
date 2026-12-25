@@ -62,8 +62,8 @@ KNOWN LIMITS
  - The original v0.1.0 could leave an unfinished globe edge; turn or zoom
    to repaint.
  - The data is small: 1:110 million-scale coastlines and borders,
-   one-degree terrain, 302 large cities. Small islands, small countries
-   and many cities, some of them famous (Paris, Los Angeles, Delhi), are
+   one-degree terrain, 323 large cities. Small islands, small countries
+   and many cities, some of them famous (Dublin, Amsterdam, Washington), are
    missing, and Find cannot find them. It is a globe, not a street atlas.
  - Place names are plain ASCII. The window has no icon of its own yet.
  - The window size is limited by the memory available to the application.
