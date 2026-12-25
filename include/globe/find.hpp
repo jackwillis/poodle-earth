@@ -18,11 +18,6 @@
 #include <string_view>
 namespace globe {
 
-enum class FindFilter : std::uint8_t { All, Countries, Cities };
-
-// The longest query kept; longer text is cut. Names in the installed packs are at most 35 bytes.
-constexpr std::size_t kFindQueryMax = 64;
-
 // Writes the places matching `query` into `out`, best first, and returns how many were written
 // (at most out.size()). Matching ignores ASCII case and leading and trailing spaces. Order: the
 // exact name, then names starting with the query, then names with a word starting with it, then
@@ -69,6 +64,16 @@ class FindList {
     FindFilter filter() const { return filter_; }
     std::span<const Selection> results() const { return storage_.first(count_); }
     std::size_t highlighted() const { return highlighted_; }
+    // The Model's session decides the text, the filter and the highlight; this list is then only
+    // the results derived from it. Searches when the text or filter differs from the last search,
+    // and returns whether it did. A front end uses either this or the editing calls above.
+    bool follow(const FindSession& session);
+    // What to send when the reader moves to a row, or by `rows` from the highlighted one. Nothing
+    // when there is no such result.
+    std::optional<HighlightFound> to_row(std::size_t row) const;
+    std::optional<HighlightFound> by_rows(int rows) const;
+    // What to send when the reader chooses the highlighted result.
+    std::optional<FindChosen> choose(std::uint64_t time_ms) const;
     // The highlighted result, or nothing when there are no results.
     std::optional<Selection> current() const;
     // The first row to draw in a list `rows` high so the highlight stays in view; remembers it.
@@ -84,6 +89,7 @@ class FindList {
     std::span<Selection> storage_;
     char query_[kFindQueryMax] = {};
     std::size_t length_ = 0, count_ = 0, highlighted_ = 0, top_ = 0;
+    std::uint32_t revision_ = 0; // of the session last followed
     FindFilter filter_ = FindFilter::All;
 };
 

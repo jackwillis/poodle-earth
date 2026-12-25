@@ -47,7 +47,17 @@ struct ShownEntry {
 constexpr ShownEntry kShown[] = {{"night", Shown::Night},
                                  {"measure", Shown::Measure},
                                  {"country_names", Shown::CountryNames},
-                                 {"city_names", Shown::CityNames}};
+                                 {"city_names", Shown::CityNames},
+                                 {"find", Shown::Find},
+                                 {"information", Shown::Information},
+                                 {"controls", Shown::Controls}};
+
+struct FilterEntry {
+    const char* name;
+    FindFilter filter;
+};
+constexpr FilterEntry kFilters[] = {
+    {"all", FindFilter::All}, {"countries", FindFilter::Countries}, {"cities", FindFilter::Cities}};
 
 // Splits a NUL-terminated copy of the line in place; returns the token count, or kMaxTokens + 1
 // if there are too many.
@@ -94,6 +104,43 @@ bool parse_int(const char* s, int lo, int hi, int& out) {
         return false;
     }
     out = static_cast<int>(v);
+    return true;
+}
+
+// Find text as one token: a space is %20 and a percent sign %25, so 64 characters take at most 192.
+// Any %XX of a printable character is accepted. Text that would be cut or dropped is refused.
+bool parse_text(const char* s, FindText& out) {
+    const auto hex = [](char c) {
+        return c >= '0' && c <= '9'   ? c - '0'
+               : c >= 'A' && c <= 'F' ? c - 'A' + 10
+               : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                                      : -1;
+    };
+    for (; *s != '\0'; ++s) {
+        char c = *s;
+        if (c == '%') {
+            const int high = hex(s[1]);
+            const int low = high < 0 ? -1 : hex(s[2]);
+            if (low < 0)
+                return false;
+            c = static_cast<char>(high * 16 + low);
+            s += 2;
+        }
+        if (!out.append(c))
+            return false;
+    }
+    return true;
+}
+
+// "country N" or "place N".
+bool parse_selection(const char* kind, const char* index, Selection& out) {
+    const bool country = std::strcmp(kind, "country") == 0;
+    std::uint64_t value = 0;
+    if ((!country && std::strcmp(kind, "place") != 0) || !parse_u64(index, value) ||
+        value > UINT32_MAX)
+        return false;
+    out = {country ? Selection::Kind::Country : Selection::Kind::Place,
+           static_cast<std::uint32_t>(value)};
     return true;
 }
 
@@ -303,6 +350,25 @@ std::optional<Msg> parse_message(std::string_view line) {
                 if (std::strcmp(tok[1], e.name) == 0)
                     return Msg{SetShown{e.which, on}};
         }
+    } else if (verb == "settled" && n == 4 && std::strcmp(tok[1], "information") == 0) {
+        const bool wanted = std::strcmp(tok[2], "on") == 0;
+        const bool accepted = std::strcmp(tok[3], "accepted") == 0;
+        if ((wanted || std::strcmp(tok[2], "off") == 0) &&
+            (accepted || std::strcmp(tok[3], "refused") == 0))
+            return Msg{InformationSettled{wanted, accepted}};
+    } else if (verb == "query" && n <= 2) {
+        FindText text;
+        if (n == 1 || parse_text(tok[1], text))
+            return Msg{SetFindText{text}};
+    } else if (verb == "filter" && n == 2) {
+        for (const auto& e : kFilters)
+            if (std::strcmp(tok[1], e.name) == 0)
+                return Msg{SetFindFilter{e.filter}};
+    } else if (verb == "highlight" && (n == 3 || n == 4) && parse_u64(tok[1], t) &&
+               t <= UINT32_MAX) {
+        Selection selection;
+        if (n == 3 ? std::strcmp(tok[2], "none") == 0 : parse_selection(tok[2], tok[3], selection))
+            return Msg{HighlightFound{static_cast<std::uint32_t>(t), selection}};
     } else if (verb == "expose" && n == 1) {
         return Msg{Repaint{}};
     }
@@ -385,6 +451,40 @@ template <typename Message> bool format_tokens(Writer& w, const Message& message
             if (e.which == message.which)
                 w.token(e.name);
         w.token(message.on ? "on" : "off");
+    } else if constexpr (std::is_same_v<Message, InformationSettled>) {
+        w.token("settled");
+        w.token("information");
+        w.token(message.wanted ? "on" : "off");
+        w.token(message.accepted ? "accepted" : "refused");
+    } else if constexpr (std::is_same_v<Message, SetFindText>) {
+        w.token("query");
+        char text[3 * kFindQueryMax + 1];
+        std::size_t n = 0;
+        for (const char c : message.text.view()) {
+            if (c == ' ' || c == '%') {
+                text[n++] = '%';
+                text[n++] = '2';
+                text[n++] = c == ' ' ? '0' : '5';
+            } else
+                text[n++] = c;
+        }
+        text[n] = '\0';
+        if (n != 0)
+            w.token(text);
+    } else if constexpr (std::is_same_v<Message, SetFindFilter>) {
+        w.token("filter");
+        for (const auto& e : kFilters)
+            if (e.filter == message.filter)
+                w.token(e.name);
+    } else if constexpr (std::is_same_v<Message, HighlightFound>) {
+        w.token("highlight");
+        w.u64(message.revision);
+        if (message.selection.kind == Selection::Kind::Nothing) {
+            w.token("none");
+        } else {
+            w.token(message.selection.kind == Selection::Kind::Country ? "country" : "place");
+            w.u64(message.selection.index);
+        }
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
         return false; // SetPreferences has no trace verb
     } else {

@@ -36,6 +36,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 using namespace globe;
@@ -116,11 +117,19 @@ enum class Fault : std::uint8_t {
     LoseWake,            // a requested wake is dropped
     ForgetDeferred,      // an overlay changed during a hold is not marked as withheld
     ResizeKeepsApproval, // a new surface keeps the old one's approval
+    InterfaceReshows,    // a change of Find or Information shows the frame again (#114)
     CityMarkStale,       // only a changed country is shown, not a changed city (#394)
 };
-constexpr const char* kFaultNames[] = {
-    "none",      "keep job",        "held convert",          "drop release",   "early reshow",
-    "lose wake", "forget deferred", "resize keeps approval", "city mark stale"};
+constexpr const char* kFaultNames[] = {"none",
+                                       "keep job",
+                                       "held convert",
+                                       "drop release",
+                                       "early reshow",
+                                       "lose wake",
+                                       "forget deferred",
+                                       "resize keeps approval",
+                                       "interface reshows",
+                                       "city mark stale"};
 
 struct Rng {
     std::uint32_t state;
@@ -135,6 +144,14 @@ struct Rng {
 bool same_point(const std::optional<LatLon>& a, const std::optional<LatLon>& b) {
     return a.has_value() == b.has_value() &&
            (!a || (a->lat_deg == b->lat_deg && a->lon_deg == b->lon_deg));
+}
+// Messages about Find and Information alone. No frame, job or wake may follow from them.
+bool interface_only(const Msg& msg) {
+    if (const auto* s = std::get_if<SetShown>(&msg))
+        return s->which == Shown::Find || s->which == Shown::Information ||
+               s->which == Shown::Controls;
+    return std::holds_alternative<SetFindText>(msg) || std::holds_alternative<SetFindFilter>(msg) ||
+           std::holds_alternative<HighlightFound>(msg);
 }
 class Sim {
   public:
@@ -163,6 +180,12 @@ class Sim {
         const bool was_held = presentation_held(model_);
         const Selection selection = model_.selection;
         const View view = model_.view;
+        const bool interface_message = interface_only(msg);
+        const Pixels image_before = interface_message ? image_ : Pixels{};
+        const auto frame_state = [&] {
+            return std::tuple{approved_, ahead_, redraw_, wake_, runner_.active()};
+        };
+        const auto frame_before = frame_state();
         if (!std::holds_alternative<SetPreferences>(msg))
             sent_.push_back(msg); // a preference has no trace form
         const Effects fx = update(model_, msg);
@@ -210,6 +233,11 @@ class Sim {
             if (click)
                 send(PickResolved{*click});
         }
+        if (fault_ == Fault::InterfaceReshows && (fx.find || fx.information) && rendered_)
+            convert_and_show();
+        expect(!interface_message || (frame_state() == frame_before && image_ == image_before &&
+                                      model_.generation == generation && model_.stage == stage),
+               "an interface message touched the frame");
         if (!was_held && presentation_held(model_))
             held_image_ = image_;
     }
@@ -485,7 +513,15 @@ class Sim {
         return model.generation == model_.generation && model.selection == model_.selection &&
                a.night == b.night && a.measuring == b.measuring &&
                a.country_names == b.country_names && a.city_names == b.city_names &&
-               same_point(a.measure_a, b.measure_a) && same_point(a.measure_b, b.measure_b);
+               same_point(a.measure_a, b.measure_a) && same_point(a.measure_b, b.measure_b) &&
+               model.find.open == model_.find.open && model.find.text == model_.find.text &&
+               model.find.filter == model_.find.filter &&
+               model.find.highlighted == model_.find.highlighted &&
+               model.find.revision == model_.find.revision &&
+               model.information.open == model_.information.open &&
+               model.information.shown == model_.information.shown &&
+               model.information.controls == model_.information.controls &&
+               model.information.subject == model_.information.subject;
     }
 
   private:
@@ -532,16 +568,27 @@ struct Step {
     int width = 0, height = 0;
 };
 constexpr Shown kShown[] = {Shown::Night,   Shown::Night,        Shown::Night,
-                            Shown::Measure, Shown::CountryNames, Shown::CityNames};
+                            Shown::Measure, Shown::CountryNames, Shown::CityNames,
+                            Shown::Find,    Shown::Information,  Shown::Controls};
 Step random_step(Rng& rng, bool pressed) {
     using K = Step::Kind;
     Step s;
     s.wait = rng.below(4) == 0 ? rng.below(500) : rng.below(30);
     const double x = rng.real(0, 64), y = rng.real(0, 48);
     const unsigned pick = rng.below(100);
-    if (pick < 40)
+    if (pick < 34)
         return s;
     s.kind = K::Message;
+    if (pick < 40) {
+        constexpr const char* kTexts[] = {"", "p", "pe", "peru"};
+        if (pick < 38)
+            s.msg = SetFindText{FindText(kTexts[rng.below(4)])};
+        else if (pick < 39)
+            s.msg = SetFindFilter{static_cast<FindFilter>(rng.below(3))};
+        else
+            s.msg = HighlightFound{rng.below(4), {Selection::Kind::Country, rng.below(170)}};
+        return s;
+    }
     if (pick < 50)
         s.msg = pressed ? Msg{PointerUp{0}} : Msg{PointerDown{0, x, y}};
     else if (pick < 66)

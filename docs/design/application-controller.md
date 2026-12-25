@@ -21,6 +21,7 @@ D6 still governs what may be shared, and ADR 0008 (#357) is still only proposed.
 | Whether a late completion counts | `update()`, by generation and level |
 | Whether running work is obsolete, whether a refined frame must be replaced | `Effects::cancel_refinement`, `redraw` (#418) |
 | Whether the outline or city pointer needs a new picture | `Effects::recompose` (#418), for any change of selection |
+| Find session, what the Information card is about | `Model::find`, `Model::information` ([application state](application-state.md), prototype) |
 | Whether a drag holds presentation | `presentation_held()` |
 | What an uncover, an overlay change and a release may show | `retained_frame.hpp` |
 | Full or quick overlays, when names may appear, the progress bar | `frame_settled()`, `labels_ready()`, `bar_progress()` |

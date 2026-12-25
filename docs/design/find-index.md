@@ -59,6 +59,8 @@ their own drag. This note, `include/globe/find.hpp` and the `FindChosen` comment
 - **Country anchors:** `Countries::label_anchor()` is the reviewed label point the map labels
   use. For an atlas edition without those anchors, `find_anchor` falls back to the country's
   first boundary point. That keeps the country in view but is not its centre.
+- **Session** (prototype, [application state](application-state.md)): `Model::find` can hold the text,
+  filter, highlighted place and whether Find is open. `FindList::follow` then derives the results.
 - **Native:** `src/platform/x11/find_window.cpp` and `src/platform/os9/find_window.cpp` (class
   `FindPlacesWindow`; the Toolbox already has a `FindWindow`). They only draw and turn events into
   `FindList` calls.
