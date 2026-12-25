@@ -36,7 +36,8 @@ double initial_bearing_deg(LatLon a, LatLon b) {
     if (x == 0.0 && y == 0.0)
         return 0.0;
     const double degrees = std::atan2(y, x) / kDeg;
-    return degrees < 0 ? degrees + 360.0 : degrees;
+    const double turned = degrees < 0 ? degrees + 360.0 : degrees;
+    return turned < 360.0 ? turned : 0.0; // a tiny negative angle rounds up to exactly 360
 }
 void draw_measure_point(Framebuffer& fb, const Camera& camera, LatLon a, Rgb565 color) {
     const auto p = project(camera, to_unit_vector(a));

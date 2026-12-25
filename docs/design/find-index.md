@@ -11,8 +11,8 @@ window placement and the navigation contract stay open.
   country and territory records and 302 cities. A filter row narrows it to countries or cities
   (Tab cycles the filter).
 - **Search:** typing filters as you go, ignoring case. Order: the exact name, then names starting
-  with the text, then names with a word starting with it ("Tanz" finds "United Republic of
-  Tanzania"), then any other match inside a name. Alphabetical within each group.
+  with the text, then names with a word starting with it ("Kore" finds "North Korea" and
+  "South Korea"), then any other match inside a name. Alphabetical within each group.
 - **Read a row:** "Mexico - country or territory"; "Mexico City - city, 19.4 N, 99.1 W". Cities
   show coordinates, not a country, because no city-to-country relationship is reviewed data (the
   [navigation contract](entity-navigation-contract.md), #356).
