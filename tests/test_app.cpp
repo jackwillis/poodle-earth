@@ -1104,6 +1104,18 @@ void test_trace_line_limits() {
     CHECK(format_message(PickResolved{}, exact, 11) == 0);
 }
 
+// The country's highlight and the city's pointer are both drawn over the frame, so any change of
+// selection has to be shown, and picking the same place again has not (#394).
+void test_selection_is_shown() {
+    auto m = fresh();
+    const Selection country{Selection::Kind::Country, 3}, first{Selection::Kind::Place, 3},
+        second{Selection::Kind::Place, 4};
+    for (const Selection next :
+         {first, second, Selection{}, country, first, country, Selection{}}) {
+        CHECK(update(m, PickResolved{next}).recompose);
+        CHECK(!update(m, PickResolved{next}).recompose);
+    }
+}
 // PickResolved replaces the selection and nothing else: no camera, stage, generation, drag, click
 // or refinement state moves, and no effect is requested.
 void test_pick_resolved_update() {
@@ -1490,6 +1502,7 @@ int main(int argc, char** argv) {
     test_trace_text_round_trip();
     test_trace_line_limits();
     test_trace_parse_rejects_malformed();
+    test_selection_is_shown();
     test_pick_resolved_update();
     test_selection_cursor_semantics();
     test_pick_replay_round_trip();

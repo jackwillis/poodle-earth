@@ -61,7 +61,7 @@ and the repaint, reshow and release rules.
   accepted (`Model::stage_needs_time`), or settling starts one delay late.
 - Native buffers must exist before `Resize` is sent. A refused allocation sends nothing.
 - `recompose` must be acted on after `redraw` is noted. Otherwise the old view is shown with the new
-  country outlined. X11 had this fault (fixed in #417). Classic still has it; draft #421 fixes it.
+  country outlined. Both front ends had this fault; #417 and #421 fixed it.
 - A recorded trace is not the whole state. Night and measuring live in `Overlays`. Names, help and
   hover live in the adapters. The `Tick` after a resize is not recorded
   ([#344](https://github.com/jackwillis/poodle-earth/issues/344)). A replay of messages alone can
@@ -110,9 +110,9 @@ presentation are not in it.
 
 | | Work | Kind | Needs |
 | --- | --- | --- | --- |
-| 1 | Classic shows the old view after a Find choice (#421) | defect, seen in an emulator | the round after `0a42d9b` has run on a G4 |
-| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418; then the same round as #421 |
-| 3 | Night, measuring and names wanted in the model (#422) | direction chosen | review; #421; a native run |
+| 1 | Classic shows the old view after a Find choice (#421) | defect, seen in an emulator | merged; a native run |
+| 2 | Classic acts on the shared effects and rules (#419) | refactoring | #418; the G4 run of `0a42d9b` |
+| 3 | Night, measuring and names wanted in the model (#422) | direction chosen | review; #419, which it now contains; a native run |
 | 4 | Choosing which names to draw, in one place | refactoring | not to start yet; best planned with map styling and FLTK |
 | 5 | `pick_at()` and `choose_found()` as one shared function | refactoring | little gain until a third front end needs it |
 | 6 | Hold ended by a second press | edge case | a decision that it matters |

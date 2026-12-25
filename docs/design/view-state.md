@@ -1,8 +1,9 @@
 # Night, Measure and name settings in the Model
 
 Status: Jack chose this direction on 2026-12-25 (#256), so that interactions can be reproduced and
-further front ends prepared. The code is a separate candidate (#422) and still needs review, and
-its Classic part a native run. #344 stays a documentation correction.
+further front ends prepared. The code is a separate candidate (#422) and still needs review. It
+contains the Classic half of the shared effects (#419), so both wait for the G4 run of `0a42d9b` and
+then need a native run. #344 stays a documentation correction.
 
 ## What moved
 

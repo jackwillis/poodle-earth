@@ -22,6 +22,7 @@
 #include "globe/app.hpp"
 #include "globe/countries.hpp"
 #include "globe/elevation.hpp"
+#include "globe/find.hpp"
 #include "globe/overlays.hpp"
 #include "globe/refine_runner.hpp"
 #include "globe/shown_frame.hpp"
@@ -781,6 +782,37 @@ void test_generated(World& world, std::uint32_t first, std::uint32_t count) {
         }
     }
 }
+// Both cities are in the view, so the frame shows a pointer before and another, or none, after. The
+// view has finished refining by then: nothing else brings a new picture.
+void test_selected_city(World& world) {
+    using K = Step::Kind;
+    constexpr Selection kFirst{Selection::Kind::Place, 0};
+    const auto at = [&](Selection s) { return find_anchor(s, nullptr, &*world.places); };
+    const Vec3 a = to_unit_vector(at(kFirst));
+    // Another city some way off, but still well inside the disc.
+    Selection other;
+    for (std::uint32_t i = 1; i != world.places->count(); ++i) {
+        const Selection s{Selection::Kind::Place, i};
+        const Vec3 b = to_unit_vector(at(s));
+        const double near = a.x * b.x + a.y * b.y + a.z * b.z;
+        if (near > 0.7 && near < 0.95)
+            other = s;
+    }
+    CHECK(other.kind == Selection::Kind::Place);
+    for (const Selection next : {other, Selection{}}) {
+        std::vector<Step> steps(62);
+        for (auto& s : steps)
+            s.wait = 200;
+        steps.front().kind = steps.back().kind = K::Message;
+        steps.front().msg = FindChosen{0, kFirst, at(kFirst)};
+        steps.back().msg = PickResolved{next};
+        for (const auto& c : kConfigs) {
+            CHECK(run(world, c.frontend, c.levels, Fault::None, 1, steps).broken == nullptr);
+            CHECK(run(world, c.frontend, c.levels, Fault::CityMarkStale, 1, steps).broken !=
+                  nullptr);
+        }
+    }
+}
 // Every rule must be able to fail: each wrong adapter is caught by one of the same seeds.
 void test_controls(World& world, std::uint32_t count) {
     for (unsigned f = 1; f < std::size(kFaultNames); ++f)
@@ -807,6 +839,7 @@ int main(int argc, char** argv) {
     const auto number = [&](int i, unsigned long fallback) {
         return static_cast<std::uint32_t>(argc > i ? std::strtoul(argv[i], nullptr, 10) : fallback);
     };
+    test_selected_city(world);
     test_generated(world, number(3, 0), number(4, 300));
     if (argc <= 3)
         test_controls(world, 300);
