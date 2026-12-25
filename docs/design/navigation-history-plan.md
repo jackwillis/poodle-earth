@@ -64,8 +64,8 @@ a pack. This slice stores today's `Selection`: a kind and a row of the installed
 
 A row means the same place for the whole session because:
 
-- Both front ends read the country and city catalogs once, in their constructors, from data compiled into
-  the program, and never replace them. No message can change them.
+- Both front ends read the country and city catalogs once, while starting, from data compiled into the
+  program, and never replace them. No message can change them.
 - The history is part of `Model` and ends with the program. It starts empty.
 
 The slice must keep that true:
