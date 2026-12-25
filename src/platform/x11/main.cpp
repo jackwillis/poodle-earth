@@ -488,7 +488,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         need_redraw_ |= fx.redraw;
         if (fx.information) {
-            // Information::open has no control here yet (#404), so the pane is always there.
             info_.show(overlays_.information_card(model_, Frontend::X11));
             // A new card, not the old one in new units, and not the controls coming or going.
             if (!std::holds_alternative<SetPreferences>(msg) &&
@@ -535,6 +534,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         } else if (fx.wake_after_ms != 0) {
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
+        if (model_.information.open != model_.information.shown) // it cannot be hidden here (#404)
+            apply(InformationSettled{model_.information.open, false});
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
         follow_preferences();
         if (std::holds_alternative<Resize>(msg))
@@ -1481,7 +1482,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (!command)
             command = binding.command;
         // Escape hides Help before it can quit.
-        const bool controls = model_.information.subject == InfoSubject::Controls;
+        const bool controls = model_.information.controls;
         if (controls && ch == 27)
             return apply(SetShown{Shown::Controls, false});
         if (command)

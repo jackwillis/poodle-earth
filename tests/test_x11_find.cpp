@@ -262,6 +262,13 @@ int main() {
         CHECK(app.info_.card().title != "New Zealand" && app.model_.selection == *found);
         key(app, app.win_, XK_Escape);
         CHECK(app.info_.card().title == "New Zealand");
+
+        // This window cannot hide Information yet: a trace that asks is refused, and the model says
+        // what is on screen.
+        const auto width = app.model_.camera.width;
+        trace("show information off");
+        CHECK(app.model_.information.open && app.model_.information.shown);
+        CHECK(app.model_.camera.width == width);
     } // the App and its windows go before the display
 
     XCloseDisplay(display);
