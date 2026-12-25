@@ -400,7 +400,7 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
                 fx = set_camera(model, drag_camera(model, model.drag_last, to));
                 model.drag_moved |= fx.redraw;
                 model.drag_last = to;
-                input = true;
+                input = fx.redraw; // a move that cannot turn the globe further is not input
                 input_ms = message.time_ms;
                 model.last_input_ms = message.time_ms;
             }
@@ -413,7 +413,7 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         fx.redraw = model.dragging && model.drag_moved && model.layers.graticule && !refining;
         // Only a drag that changed the view restarts the settle clock; a plain click does not.
         input = model.dragging && model.drag_moved && !refining;
-        if (model.dragging && !model.drag_moved) {
+        if (model.dragging && !model.drag_active) {
             // A plain click: pick after the double-click window, unless a second click comes.
             // While settling, the settle wakes already serve the pending pick (see Tick).
             model.pick_pending = true;
@@ -532,6 +532,7 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         model.selection = message.selection; // no camera, generation or render change, no redraw
     } else if constexpr (std::is_same_v<Message, FindChosen>) {
         model.selection = message.selection;
+        model.pick_pending = false; // a click still waiting must not replace the chosen place
         const LatLon a = message.anchor;
         if (message.selection.kind != Selection::Kind::Nothing && std::isfinite(a.lat_deg) &&
             std::isfinite(a.lon_deg) && a.lat_deg >= -90.0 && a.lat_deg <= 90.0) {
