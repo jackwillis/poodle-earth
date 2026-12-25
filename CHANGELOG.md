@@ -35,6 +35,8 @@ remain under **Unreleased** until the release is published.
   retained image. Overlay changes can wait for the next globe presentation.
 - On Classic Mac OS, a thin line no longer crosses the bottom of the globe after
   the window is uncovered, activated or deactivated.
+- On Classic Mac OS, choosing a country in Find no longer shows the new country's
+  outline over the old view before the globe turns.
 
 ## 0.1.5 — 2026-12-15
 
