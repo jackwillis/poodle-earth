@@ -1,0 +1,12 @@
+POODLE EARTH, RUN 1 OF 4: SMOKE TEST (about 1 minute)
+
+1. Drag this whole folder to the hard disk. Keep its files together.
+2. Quit other programs. Open "Poodle Earth" in this folder.
+3. Hands off the mouse and keyboard. The globe settles, turns,
+   zooms in, settles again and quits by itself.
+4. Keep the new file PoodleEarth-timing.jsonl.
+
+Go on to runs 2 and 3 only if this one quit by itself.
+
+If it has not quit after 10 minutes, press Command-Q. Keep the file
+anyway. That run is inconclusive, which is not a failure.
