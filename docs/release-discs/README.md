@@ -40,7 +40,7 @@ checks the application's two forks, its Finder identity and the disc's own `SHA2
 evidence file records the hashes of the manifest, the tool and the image.
 
 Two builds from the same files are not identical. genisoimage writes the clock and the staging
-folder's change times into the image, and the order of the files on it can differ. So approve one image by its SHA-256 and keep it;
-`verify` checks what is on it, not that a rebuild would match.
+folder's change times into the image, and the order of the files on it can differ. So approve one
+image by its SHA-256 and keep it; `verify` checks what is on it, not that a rebuild would match.
 
 Passing does not show that a disc mounts, burns or runs. Those are native checks.
