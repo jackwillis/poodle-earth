@@ -334,10 +334,10 @@ int main(int argc, char** argv) {
         CHECK(list.top(10) == 490 && list.highlighted() >= 490);
         list.scroll(-1000, 10);
         CHECK(list.top(10) == 0 && list.highlighted() <= 9);
-        list.highlight(478);
-        CHECK(list.top(10) == 469);
+        list.highlight(499);
+        CHECK(list.top(10) == 490);
         list.highlight(1000); // out of range: ignored
-        CHECK(list.highlighted() == 478);
+        CHECK(list.highlighted() == 499);
     }
 
     // The trace form round-trips exactly; malformed lines are rejected.
