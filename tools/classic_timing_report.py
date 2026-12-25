@@ -31,7 +31,7 @@ import zlib
 from pathlib import Path
 
 LOG_VERSION = 1
-KINDS = ('launch', 'replay', 'settle', 'wait', 'replay_end', 'quit')
+KINDS = ('launch', 'replay', 'settle', 'drag', 'wait', 'replay_end', 'quit')
 SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'copy ms'),
                   ('max_turn_ms', 'max turn ms'), ('max_step_ms', 'max step ms'),
                   ('bands', 'bands'), ('names', 'names'), ('cities', 'cities'),
@@ -39,6 +39,10 @@ SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'co
 WAIT_COLUMNS = (('wait', 'wait'), ('line', 'trace line'), ('outcome', 'outcome'),
                 ('waited_ms', 'waited ms'), ('timeout_ms', 'timeout ms'),
                 ('generation', 'generation'))
+DRAG_COLUMNS = (('t_ms', 't (s)'), ('country_names', 'country names'), ('cadence', 'cadence'),
+                ('frames', 'frames'), ('frame_us', 'mean frame ms'),
+                ('frame_max_us', 'longest frame ms'), ('name_frames', 'frames with names'),
+                ('selections', 'selections'), ('place_us', 'placing ms'), ('draw_us', 'drawing ms'))
 NOT_MEASURED = 'not measured'
 
 
@@ -187,6 +191,10 @@ def check(run, revision=None, trace=None):
     if quit_record and quit_record.get('settles', settles) != settles:
         problems.append(f'the program counted {quit_record["settles"]} settle(s) but the log has '
                         f'{settles}')
+    drags = sum(kind == 'drag' for kind in kinds)
+    if quit_record and quit_record.get('drags', 0) != drags:
+        problems.append(f'the program counted {quit_record.get("drags", 0)} drag(s) but the log has '
+                        f'{drags}')
     launch = next((r for _, r in records if r.get('kind') == 'launch'), None)
     if revision and launch:
         built = str(launch.get('revision', ''))
@@ -197,6 +205,7 @@ def check(run, revision=None, trace=None):
     run['replay'] = next((r for _, r in records if r.get('kind') == 'replay'), {})
     run['waits'] = [r for _, r in records if r.get('kind') == 'wait']
     run['settles'] = [r for _, r in records if r.get('kind') == 'settle']
+    run['drags'] = [r for _, r in records if r.get('kind') == 'drag']
     run['quit'] = quit_record
     run['verdict'] = 'inconclusive' if problems else 'complete'
     return run
@@ -208,6 +217,13 @@ def value(record, key):
     v = record[key]
     if key == 't_ms' and isinstance(v, int):
         return f'{v / 1000:.1f}'
+    if key == 'country_names':
+        return 'on' if v else 'off'
+    if key == 'frame_us':
+        frames = record.get('frames')
+        return f'{v / frames / 1000:.2f}' if frames else NOT_MEASURED
+    if key.endswith('_us') and isinstance(v, int):
+        return f'{v / 1000:.2f}'
     if key == 'pane_width':
         h = record.get('pane_height')
         return f'{v}×{h}' if h is not None else f'{v}×?'
@@ -290,6 +306,14 @@ def report(runs, orphans, source, digest, unwrapped):
         else:
             out.append(f'Settles: {NOT_MEASURED}.')
         out.append('')
+        if run['drags']:
+            out += ['Drags (placing and drawing are totals for the whole drag):', '',
+                    '| ' + ' | '.join(['#'] + [title for _, title in DRAG_COLUMNS]) + ' |',
+                    '|' + '---|' * (len(DRAG_COLUMNS) + 1)]
+            for index, drag in enumerate(run['drags'], 1):
+                cells = [str(index)] + [value(drag, key) for key, _ in DRAG_COLUMNS]
+                out.append('| ' + ' | '.join(cells) + ' |')
+            out.append('')
     return '\n'.join(out)
 
 

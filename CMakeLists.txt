@@ -264,6 +264,8 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME classic_timing_report COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_SOURCE_DIR}/tests/test_classic_timing_report.py $<TARGET_FILE:test_timing_log>
       $<TARGET_FILE:test_trace_replay>)
+    add_test(NAME classic_names_cost COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_SOURCE_DIR}/tests/test_classic_names_cost.py $<TARGET_FILE:test_trace_replay>)
   endif()
   if(TARGET globe-bench AND Python3_FOUND)
     add_test(NAME bench_memory COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_bench_memory.py

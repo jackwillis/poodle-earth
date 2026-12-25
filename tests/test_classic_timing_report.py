@@ -192,7 +192,8 @@ def main():
     expect(complete, 0, ': complete', args=('--revision', REVISION[:7].upper()))
     expect(complete, 2, 'at least 7 hex digits', args=('--revision', '0123'))
     expect(complete.replace(b'"v":1', b'"v":2', 1), 1, 'log version 2')
-    expect(complete.replace(b'"settle"', b'"drag"', 1), 1, "unknown kind 'drag'")
+    expect(complete.replace(b'"settle"', b'"drug"', 1), 1, "unknown kind 'drug'")
+    expect(complete.replace(b'"settle"', b'"drag"', 1), 1, 'counted 0 drag(s) but the log has 1')
     expect(lines[1] + lines[0], 1, 'no launch record at the start')
     expect(complete + lines[2], 1, 'records after the clean-quit record')
 
