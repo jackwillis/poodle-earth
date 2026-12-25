@@ -22,8 +22,9 @@ remain under **Unreleased** until the release is published.
   the pointer on release, or restarts refinement of a finished view. A place
   chosen in Find is no longer replaced by a click made just before it.
 - The X11 edition settles in one pass, as the Classic edition does. It no
-  longer has built-in half-degree terrain; to see finer terrain when zoomed
-  in, load `--elevation data/elevation-0.5deg.gelv`.
+  longer has built-in half-degree terrain, so coasts and islands look coarser
+  when zoomed in. The finer file is in the source archive: run
+  `poodle-earth --elevation data/elevation-0.5deg.gelv` from there.
 - On X11, a long information-card title wraps onto a second row instead of
   being cut off at the card's edge.
 - On the Classic Mac, the information-card heading is set in Helvetica Bold

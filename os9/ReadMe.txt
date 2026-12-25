@@ -38,15 +38,19 @@ INSTALL
 USE
  Drag the globe to turn it (arrow keys also turn it). Double-click to
  center and zoom in. Click a country or city for its card; Copy in the Edit
- menu copies the card. The Map and Relief looks are in the list at the right
- and the View menu.
+ menu copies the card. Edit > Find (Command-F) lists every country and city
+ in the atlas; type part of a name, then press Return to turn the globe to
+ it. Tab changes between all places, countries and cities; the arrow and
+ Page keys move through the list, and Escape closes Find. The Map and
+ Relief looks are in the list at the right and the View menu.
  Single keys: + and - zoom, R reset, N align north, G graticule,
  B borders, T drag mode, D night side, M measure two points. The menus
  show the Command-key versions (Command-= also zooms in). Command-Q quits.
  Edit > Preferences sets metric or imperial units for this session only.
  This version has a center-distance scale, a north-following compass and
- country names on settled views. View > Country Names toggles the names;
- labels disappear during drag and zoom. Classic uses installed Helvetica,
+ country and city names. Country names follow the globe while you drag it;
+ city names return after you let go. View > Country Names and View > City
+ Names turn them off. Classic uses installed Helvetica,
  then Palatino, and Poodle Earth distributes no fonts.
  Controls help: H or ? or Apple menu > Controls; Escape hides help and does
  not quit. S and H are plain keys only; use the menu Command shortcuts for
@@ -59,7 +63,8 @@ KNOWN LIMITS
    to repaint.
  - The data is small: 1:110 million-scale coastlines and borders,
    one-degree terrain, 302 large cities. Small islands, small countries
-   and many cities are missing. It is a globe, not a street atlas.
+   and many cities, some of them famous (Paris, Los Angeles, Delhi), are
+   missing, and Find cannot find them. It is a globe, not a street atlas.
  - Place names are plain ASCII. The window has no icon of its own yet.
  - The window size is limited by the memory available to the application.
 
