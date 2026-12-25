@@ -28,6 +28,11 @@ int main() {
     CHECK(near(initial_bearing_deg({0, 0}, {0, -90}), 270.0, 1e-9));
     CHECK(near(initial_bearing_deg(london, new_york), 288.0, 1.0)); // about WNW
     CHECK(initial_bearing_deg(london, london) == 0.0);
+    // Just west of north: the tiny negative angle must not round up to 360 itself.
+    for (const double west : {1e-15, 1e-17, 1e-20, 1e-30}) {
+        const double bearing = initial_bearing_deg({0, 0}, {1, -west});
+        CHECK(bearing >= 0.0 && bearing < 360.0);
+    }
     // The same point given twice has bearing 0 everywhere, not 180 from a rounding residue (#387).
     // Before the fix, a build with -mfma failed this at london and at many grid points.
     int same_point_misses = 0;
