@@ -16,7 +16,7 @@
 | `binding_for_char`, `KeyBinding` | Character → command or frontend-handled overlay; documented as "the part that must not drift" | Decoding native key events |
 | `menu_choice` (`globe/menus.hpp`) | (menu, item) → `Command`, overlay, About or Close; which items are enabled or checked; item numbers match the Toolbox `MENU` resources | The menu bar widgets; Toolbox/X11 specifics |
 | `InfoCard` (`globe/countries.hpp`), `card_text`, word wrap (`globe/wrap.hpp`) | Card content (borrowed title and up to 24 body lines as `string_view`, with up to 48 wrapped row views), clipboard text, wrapping at a platform-measured width | Drawing, the sidebar/info window, text measurement and editing |
-| `Overlays` and `ShownFrame` | Night, measure and country highlight on an overlay copy. Scale, compass and progress on that copy or on stashed rows restored after submission | Pixel conversion and submission |
+| `Overlays` and `ShownFrame` | Night, measure, country highlight and the selected-city pointer on an overlay copy. Scale, compass and progress on that copy or on stashed rows restored after submission | Pixel conversion and submission |
 | `RefineRunner`, `ZoomPreview` | Job start/cancel, preview, step, finished versus aborted outcomes, place markers, moving-frame rendering | Event loop, wake timers, window and pixel APIs |
 | `label_layout`, `FontRole`, `hover_name` | Label placement and wrapping, role specs and fallback order, city hover lookup and dwell | Native measurement and drawing, font lookup, event-loop integration for hover |
 
