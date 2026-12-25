@@ -8,7 +8,7 @@ window placement and the navigation contract stay open.
 - **Open Find:** `F` or `/` on X11, Edit > Find... (Command-F) on Classic. It opens a separate
   window; the globe and the Information window stay as they are.
 - **Browse:** with nothing typed, the list shows every installed place alphabetically, 177
-  country and territory records and 302 cities. A filter row narrows it to countries or cities
+  country and territory records and 323 cities. A filter row narrows it to countries or cities
   (Tab cycles the filter).
 - **Search:** typing filters as you go, ignoring case. Order: the exact name, then names starting
   with the text, then names with a word starting with it ("Kore" finds "North Korea" and
@@ -17,7 +17,7 @@ window placement and the navigation contract stay open.
   show coordinates, not a country, because no city-to-country relationship is reviewed data (the
   [navigation contract](entity-navigation-contract.md), #356).
 - **No match:** "Nothing in this atlas is called "Madison". It has 177 countries and territories
-  and 302 cities." No guess and no nearest-name substitute.
+  and 323 cities." No guess and no nearest-name substitute.
 - **Choose** with Return or a double-click: the place is selected, its information card opens,
   and the globe turns north-up onto it at the current zoom.
 

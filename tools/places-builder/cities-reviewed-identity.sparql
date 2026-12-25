@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+# Evidence for the review of the items in cities-reviewed.sparql: what each one is, where, and which
+# population statement and year stand behind its size class. The builder does not read the response;
+# tests/test_place_builder.py checks that it agrees with the response the builder does read.
+SELECT ?item ?label ?description ?countryLabel ?pop (YEAR(?date) AS ?year)
+  (GROUP_CONCAT(DISTINCT ?kind; separator="; ") AS ?kinds) WHERE {
+  VALUES ?item { wd:Q65 wd:Q90 wd:Q340 wd:Q1335 wd:Q1348 wd:Q1352 wd:Q1353 wd:Q1354 wd:Q1486 wd:Q1741 wd:Q1781 wd:Q1899 wd:Q3616 wd:Q3624 wd:Q3630 wd:Q3692 wd:Q3838 wd:Q5806 wd:Q8646 wd:Q23430 wd:Q35765 }
+  ?item rdfs:label ?label; schema:description ?description; wdt:P17 ?country.
+  FILTER(LANG(?label) = "en") FILTER(LANG(?description) = "en")
+  ?country rdfs:label ?countryLabel. FILTER(LANG(?countryLabel) = "en")
+  ?item p:P1082 ?st. ?st a wikibase:BestRank; ps:P1082 ?pop.
+  OPTIONAL { ?st pq:P585 ?date. }
+  OPTIONAL { ?item wdt:P31/rdfs:label ?kind. FILTER(LANG(?kind) = "en") }
+} GROUP BY ?item ?label ?description ?countryLabel ?pop ?date
+ORDER BY ?item DESC(?pop)

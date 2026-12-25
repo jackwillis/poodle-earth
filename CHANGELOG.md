@@ -11,10 +11,13 @@ remain under **Unreleased** until the release is published.
 - Tanzania is labelled Tanzania rather than "United Republic of Tanzania".
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 - Berlin replaces the historical East Berlin record in the city pack.
+- Twenty-one more large cities, 323 in all: Addis Ababa, Budapest, Buenos Aires,
+  Chennai, Delhi, Dhaka, Hong Kong, Jakarta, Kinshasa, Kolkata, Kyiv, Los Angeles,
+  Mecca, Montevideo, Montreal, Osaka, Paris, Riyadh, Tehran, Ulaanbaatar and Vienna.
 - A city's information card shows its coordinates. A reviewed country's card
   shows its Natural Earth region (five countries so far); other countries keep
-  the source note. The city card's source line now gives the 2026-11-02
-  retrieval date instead of the earlier starter snapshot's.
+  the source note. The city card's source line now says when the city data were
+  retrieved, November to December 2026.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.

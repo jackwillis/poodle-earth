@@ -106,7 +106,7 @@ int main() {
         XWindowAttributes attributes{};
         XGetWindowAttributes(app.dpy_, find, &attributes);
         CHECK(attributes.map_state == IsViewable);
-        CHECK(app.find_->list().results().size() == 479);
+        CHECK(app.find_->list().results().size() == 500);
         const auto index_ink = inked(app);
         CHECK(index_ink > 0);
 
