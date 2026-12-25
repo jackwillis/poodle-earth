@@ -30,6 +30,8 @@ remain under **Unreleased** until the release is published.
   X11 stats and Classic timing builds report drag-label work.
 - On Classic Mac OS, uncovering the globe during a held drag restores the
   retained image. Overlay changes can wait for the next globe presentation.
+- On Classic Mac OS, a thin line no longer crosses the bottom of the globe after
+  the window is uncovered, activated or deactivated.
 
 ## 0.1.5 — 2026-12-15
 
