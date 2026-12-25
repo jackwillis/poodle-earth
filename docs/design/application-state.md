@@ -102,6 +102,9 @@ the globe takes the columns. The selection stays marked on the globe. At the ope
 globe the disc does not grow, because the window's height limits it; the gain is map at the sides and
 room to zoom in. Reopening in a window too narrow for both is refused.
 
+Hiding the sidebar hides the look and unit controls and changes neither setting. Opened again, they show
+and act on the settings in force, including any changed meanwhile (`test_x11_resize`).
+
 **Who opens the pane.** Only the reader. Choosing or picking a place while it is hidden does not open
 it; the card is right when it is opened again. Asking for the controls list does open it, because the
 list has no other place. Hiding the pane puts the list away.
@@ -218,6 +221,9 @@ Jack, 2026-12-25:
 - The reader's choice to hide Information is kept. Choosing a Find result does not open the pane.
 - If hiding or showing Information needs a resize that cannot be done, the accepted layout stays. The
   requested and the accepted layout are separate facts.
+- Map looks belong in the sidebar. Map, Relief and later map styles are ways to explore the atlas, not
+  application preferences. Hiding the sidebar may hide the look and unit controls. Classic should move
+  the same way later (#404); no wider Classic redesign is planned at this stage.
 
 ## Open questions
 

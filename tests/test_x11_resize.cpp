@@ -369,6 +369,105 @@ struct ResizeTest {
         drain(app);
         CHECK(laid_out(false, 300 + kSide, 200));
     }
+    // What the sidebar shows, by the server's account.
+    static std::uint64_t sidebar_pixels(App& app) {
+        // Handling one event can show a pane, and its Expose arrives after `drain` has looked.
+        drain(app);
+        constexpr int kSide = StyleWindow::kWidth;
+        const int height = app.window_height_;
+        auto* image =
+            XGetImage(app.dpy_, app.win_, app.model_.camera.width, 0, static_cast<unsigned>(kSide),
+                      static_cast<unsigned>(height), AllPlanes, ZPixmap);
+        CHECK(image != nullptr);
+        if (!image)
+            return 0;
+        std::uint64_t hash = 1469598103934665603ULL;
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < kSide; ++x)
+                hash = (hash ^ XGetPixel(image, x, y)) * 1099511628211ULL;
+        XDestroyImage(image);
+        return hash;
+    }
+    // A click in the sidebar, at a height measured from its top.
+    static void click_sidebar(App& app, int y) {
+        const int x = app.model_.camera.width + 40;
+        Window pane = 0, below = 0;
+        int x_in = 0, y_in = 0;
+        XTranslateCoordinates(app.dpy_, app.win_, app.win_, x, y, &x_in, &y_in, &pane);
+        CHECK(pane != 0);
+        if (!pane)
+            return;
+        XTranslateCoordinates(app.dpy_, app.win_, pane, x, y, &x_in, &y_in, &below);
+        XEvent press{};
+        press.xbutton.type = ButtonPress;
+        press.xbutton.display = app.dpy_;
+        press.xbutton.window = pane;
+        press.xbutton.button = Button1;
+        press.xbutton.x = x_in;
+        press.xbutton.y = y_in;
+        XSendEvent(app.dpy_, pane, False, ButtonPressMask, &press);
+        drain(app);
+    }
+    // Hiding the sidebar hides the look and unit controls and changes neither setting. Settings
+    // changed meanwhile are the ones the controls show, and act on, when it is opened again.
+    static void hidden_controls(Display* display, const Scene& scene, ElevationPacks& packs) {
+        constexpr int kMapRow = 20, kMetricRow = StyleWindow::kHeight + 30;
+        Options options;
+        options.width = 320;
+        options.height = 240;
+        App app(display, scene, packs, options);
+        CHECK(app.init());
+        XMoveWindow(display, app.win_, 0, 0);
+        XMoveWindow(display, app.toolbar_, 0, 400);
+        drain(app);
+        const auto change_look = [&] { app.apply(CommandIssued{1000, Command::CycleStyle}); };
+        const auto set_units = [&](Units units) {
+            auto prefs = app.model_.prefs;
+            prefs.units = units;
+            app.apply(SetPreferences{prefs});
+        };
+        const auto settings = [&](TerrainStyle style, Units units) {
+            return app.model_.terrain_style == style && app.model_.prefs.units == units;
+        };
+        CHECK(settings(TerrainStyle::Map, Units::Metric));
+        const auto first = sidebar_pixels(app);
+
+        // The sidebar as it looks when each setting is changed in plain sight.
+        change_look();
+        drain(app);
+        const auto relief = sidebar_pixels(app);
+        set_units(Units::Imperial);
+        drain(app);
+        const auto both = sidebar_pixels(app);
+        CHECK(settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(relief != first && both != relief && both != first);
+
+        // Hidden and opened again with nothing changed.
+        key(app, XK_i);
+        CHECK(panes(app) == 0 && settings(TerrainStyle::Relief, Units::Imperial));
+        key(app, XK_i);
+        CHECK(panes(app) == 3 && settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(sidebar_pixels(app) == both);
+
+        // Both controls still work, and go back to where they started.
+        click_sidebar(app, kMapRow);
+        click_sidebar(app, kMetricRow);
+        CHECK(settings(TerrainStyle::Map, Units::Metric) && sidebar_pixels(app) == first);
+
+        // Changed while hidden.
+        key(app, XK_i);
+        change_look();
+        set_units(Units::Imperial);
+        drain(app);
+        CHECK(panes(app) == 0 && settings(TerrainStyle::Relief, Units::Imperial));
+        key(app, XK_i);
+        CHECK(panes(app) == 3 && settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(sidebar_pixels(app) == both);
+        // A control that still held the old setting would take these clicks for no change.
+        click_sidebar(app, kMapRow);
+        click_sidebar(app, kMetricRow);
+        CHECK(settings(TerrainStyle::Map, Units::Metric) && sidebar_pixels(app) == first);
+    }
     static void run(Display* display, const Scene& scene, ElevationPacks& packs, Failure point,
                     int requested_width, int requested_height) {
         Options options;
@@ -487,6 +586,8 @@ int main() {
     ResizeTest::verify_race(display, *scene, packs);
     const auto baseline_arrays = live_arrays();
     ResizeTest::sidebar(display, *scene, packs);
+    CHECK(live_arrays() == baseline_arrays && live_images() == 0);
+    ResizeTest::hidden_controls(display, *scene, packs);
     CHECK(live_arrays() == baseline_arrays && live_images() == 0);
     for (auto point : {Failure::Pixels, Failure::Coverage, Failure::Image, Failure::ImageData}) {
         for (const auto size : {std::pair{400, 300}, std::pair{280, 200}}) {
