@@ -6,7 +6,7 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 | --- | --- |
 | `include/globe`, `src/core` | Geometry/projection, camera interaction, pure Model/Msg/update/Effects, pack-local selection, quality/style, cursor/button intent, trace parsing and formatting, shared font roles |
 | `src/data` | Bounded GATL, GELV, GPOL and GPLC pack views, GGRD decoding for land classes, CRC and endian handling |
-| `src/render` | RGB565 framebuffer, exact lines and spans, shaded triangles, cached scene vectors/caps, bounded cancellable terrain jobs (line layer, ring passes, limb pass), country and city picking with the core, city markers, portable label placement (`label_layout`), city hover lookup and dwell (`hover_name`), `RefineRunner`, `ZoomPreview`, `ShownFrame`, and night, measure, country highlight, progress, scale and compass overlays |
+| `src/render` | RGB565 framebuffer, exact lines and spans, shaded triangles, cached scene vectors/caps, bounded cancellable terrain jobs (line layer, ring passes, limb pass), country and city picking with the core, city markers, portable label placement (`label_layout`), city hover lookup and dwell (`hover_name`), `RefineRunner`, `ZoomPreview`, `ShownFrame`, and night, measure, country highlight, selected-city pointer, progress, scale and compass overlays |
 | `src/platform/common` | Pixel-layout conversion, file/import bounds, CLI/timing helpers and the clock seam |
 | `src/platform/x11` | Main window, utility toolbar and looks palette, native cursor mapping, scrolling information window, native labels and city tooltip, select-based wakes, XImage conversion/submission/readback |
 | `src/platform/os9` | Classic non-Carbon PowerPC application, GWorld/CopyBits with adaptive row slices, Toolbox information card and native labels, Microseconds and GetDateTime clocks, wake-driven WaitNextEvent |
@@ -26,7 +26,7 @@ it belongs to and what invalidates it; there is no general layer framework.
 
 1. The terrain framebuffer, written by `RefineRunner` and the moving-frame renderer.
 2. `ShownFrame` raster overlays on a copy, or on stashed rows of the frame (night, measure,
-   country highlight, scale, compass, progress bar). Clearing one needs no re-render.
+   country highlight, selected-city pointer, scale, compass, progress bar). Clearing one needs no re-render.
 3. Conversion into the native image: the packed `XImage` on X11, the GWorld on Classic.
 4. Native-font labels: country names, then large cities, then the other cities.
    - Classic draws them into the GWorld right after conversion, clipped to the converted rows,
@@ -41,7 +41,7 @@ it belongs to and what invalidates it; there is no general layer framework.
 Labels appear from the first Refine frame after release (`labels_ready`: `stage == Refine` and
 presentation not held by a drag), over terrain that may still be refining. Overlays, hover and
 the progress bar wait for `frame_settled`. Each front end places labels once per
-`LabelPlacementKey` (generation, viewport size, which name sets are on, a font revision) and
+`LabelPlacementKey` (generation, viewport size, which name sets are on, a font revision, the selected city) and
 redraws from that placement on every other conversion, upload or resend
 (`include/globe/label_cache.hpp`, #256).
 
@@ -63,7 +63,7 @@ A click below drag slop can request a pick without changing the camera, stage or
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
 `Selection` in `Model` without changing the camera, stage or generation. The value is empty
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
-highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
+highlighting, the selected-city pointer and to derive cursor intent. Card presentation and measurement stay in the adapters
 and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
 `picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
 with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
