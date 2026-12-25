@@ -513,6 +513,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const auto old_stage = model_.stage;
         const auto focus = focused_country(model_.selection);
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
+        const bool was_held = presentation_held(model_);
         const bool release_drag_labels =
             pointer_up && country_labels_during_drag(model_) && labels_wanted();
         if (pointer_up && model_.dragging && model_.drag_active) {
@@ -520,8 +521,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             names_after_release_ = true;
         }
         Effects fx = update(model_, msg);
-        if (focused_country(model_.selection) != focus)
-            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (model_.generation != old_generation) {
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
             if (old_stage == QualityStage::Refine)
@@ -545,14 +544,23 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
         }
         need_redraw_ |= fx.redraw;
-        // The drag's country names stay up until the released view's labels are ready (#396).
-        if (pointer_up)
-            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
-        // Publish any held refinement and refresh the label overlay from the live frame.
-        // The model still redraws terrain when release restores the graticule.
-        if (pointer_up &&
-            (release_drag_labels || (upload_dirty_ && model_.stage != QualityStage::Moving)))
+        // The highlight follows the Model's selection, also from a replayed pick. A Find choice can
+        // turn the globe too: then the working frame still shows the old view, and the render that
+        // is owed brings the highlight.
+        if (focused_country(model_.selection) != focus)
             reshow();
+        if (pointer_up) {
+            // The drag's country names stay up until the released view's labels are ready (#396).
+            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
+            // The approved image carries the drag's names, so it no longer fits the released view.
+            if (release_drag_labels)
+                upload_dirty_ = true;
+            // Work withheld while the button was down (refinement, finished or not, and deferred
+            // overlays or names): show it now, unless the release owes a render.
+            if (fb_ && retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
+                                                   upload_dirty_, need_redraw_, frame_valid_))
+                upload(0, fb_->height());
+        }
         if (fx.present_only) {
             // Expose or update: show the pixels we already have; render only if there are none.
             if (frame_valid_)
@@ -1396,17 +1404,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
             return false;
         case ButtonRelease:
-            if (ev.xbutton.button == Button1) {
-                const bool was_held = presentation_held(model_);
-                const bool quit = apply(PointerUp{now});
-                // Work withheld while the button was down (refinement, finished or not, and
-                // deferred overlays or names): show it now.
-                if (fb_ &&
-                    retained_publish_on_release(was_held, model_.stage == QualityStage::Moving,
-                                                upload_dirty_, need_redraw_, frame_valid_))
-                    upload(0, fb_->height());
-                return quit;
-            }
+            if (ev.xbutton.button == Button1)
+                return apply(PointerUp{now});
             return false;
         case MotionNotify: {
             XEvent next;
