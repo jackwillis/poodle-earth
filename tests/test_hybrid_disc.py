@@ -4,9 +4,11 @@
 """Check the approved-manifest rules, then build and read back a disc of synthetic files."""
 import copy
 import hashlib
+import itertools
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -78,12 +80,89 @@ class ManifestTest(unittest.TestCase):
             "empty file": edited(entry(bytes=0)),
             "upper-case hash": edited(entry(sha256="A" * 64)),
             "extra entry field": edited(entry(url="x")),
-            "repeated file": edited(entry(
-                filename=self.good["files"]["SOURCE.TGZ"]["filename"])),
+            "repeated file": edited(entry(sha256=self.good["files"]["SOURCE.TGZ"]["sha256"])),
+            "other revision in filename": edited(entry(filename="PoodleEarth-0.1.5-adc7b36.sit")),
+            "other NetBSD release": edited(lambda d: d["files"]["NETBSD/AMD64/POODLE.TGZ"].update(
+                filename="poodle-earth-0.1.5-NetBSD-11.2-amd64.tgz")),
         }
         for label, data in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
                 self.load(data)
+
+    def test_rejects_any_two_entries_swapped(self):
+        for first, second in itertools.combinations(disc.ALIASES, 2):
+            data = copy.deepcopy(self.good)
+            files = data["files"]
+            files[first], files[second] = files[second], files[first]
+            with self.subTest(first=first, second=second), self.assertRaisesRegex(ValueError, "invalid manifest entry"):
+                self.load(data)
+
+
+class InputTest(unittest.TestCase):
+    """The checks that tie a disc to one clean revision and to the approved files."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.repo, self.inputs = self.root / "repo", self.root / "inputs"
+        self.repo.mkdir()
+        self.inputs.mkdir()
+        self.git("init", "-q")
+        (self.repo / "file").write_text("one\n")
+        self.git("add", "file")
+        self.git("-c", "user.name=Test", "-c", "user.email=test", "-c", "commit.gpgsign=false",
+                 "commit", "-qm", "one")
+        revision = self.git("rev-parse", "HEAD").strip()
+        epoch = int(self.git("show", "-s", "--format=%ct", "HEAD"))
+        entries = {}
+        for n, alias in enumerate(disc.ALIASES):
+            raw = f"input {n}".encode()
+            (self.inputs / f"input{n}").write_bytes(raw)
+            entries[alias] = (f"input{n}", len(raw), sha256(raw))
+        self.manifest = disc.Manifest("9.8.7", revision, epoch, entries, "b" * 64)
+
+    def git(self, *args):
+        return subprocess.run(("git", "-C", self.repo, *args), check=True, capture_output=True, text=True).stdout
+
+    def test_requires_the_pinned_clean_checkout(self):
+        disc.check_repo(self.repo, self.manifest)
+        for message, changed in (("wrong helper revision", {"revision": "a" * 40}),
+                                 ("not the commit time", {"epoch": self.manifest.epoch + 1})):
+            with self.assertRaisesRegex(ValueError, message):
+                disc.check_repo(self.repo, self.manifest._replace(**changed))
+        (self.repo / "file").write_text("two\n")
+        with self.assertRaisesRegex(ValueError, "dirty helper checkout"):
+            disc.check_repo(self.repo, self.manifest)
+
+    def test_requires_the_approved_files(self):
+        for n in range(len(disc.ALIASES)):
+            path = self.inputs / f"input{n}"
+            good = path.read_bytes()
+            for bad in (good + b"?", good[:-1] + b"?"):  # another size, then the same size
+                path.write_bytes(bad)
+                with self.subTest(n=n, bad=bad), self.assertRaisesRegex(ValueError, f"input mismatch: input{n}$"):
+                    disc.disc_inputs(self.repo, self.inputs, self.root, self.manifest)
+            path.write_bytes(good)
+
+    def test_command_line_never_leaves_misleading_evidence(self):
+        manifest = MANIFESTS / "v0.1.5.json"
+        evidence = self.root / "evidence.json"
+        evidence.write_text("old")
+
+        def tool(mode):
+            return subprocess.run(
+                (sys.executable, ROOT / "tools" / "hybrid_disc.py", mode, "--manifest", manifest,
+                 "--manifest-sha256", APPROVED["v0.1.5.json"], "--repo", self.repo, "--inputs", self.inputs,
+                 "--image", self.root / "disc.iso", "--evidence", evidence), capture_output=True, text=True)
+        for mode, message in (("verify", "evidence already exists"), ("assemble", "--evidence belongs to verify")):
+            result = tool(mode)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+        # A checkout at another revision is refused before anything is imported from it.
+        evidence.unlink()
+        self.assertIn("wrong helper revision", tool("verify").stderr)
+        self.assertFalse(evidence.exists())
 
 
 @unittest.skipUnless(
