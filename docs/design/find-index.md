@@ -19,7 +19,10 @@ window placement and the navigation contract stay open.
 - **No match:** "Nothing in this atlas is called "Madison". It has 177 countries and territories
   and 323 cities." No guess and no nearest-name substitute.
 - **Choose** with Return or a double-click: the place is selected, its information card opens,
-  and the globe turns north-up onto it at the current zoom.
+  and the globe turns north-up onto it at the current zoom. On Classic the choice also hides the
+  Find window, which otherwise covers the place at 640x480 and 800x600. Opening Find again shows
+  the same search. Highlighting a row, typing, filtering and a search with no match leave it open.
+  On X11 the window stays open.
 
 ## Interim navigation behaviour and draft ADR 0005
 
