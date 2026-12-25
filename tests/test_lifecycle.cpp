@@ -13,7 +13,9 @@
 // what a program that had only ever rendered the final view would show. Each rule has a control: a
 // deliberately wrong adapter that some generated sequence must expose.
 //
-//   test_lifecycle [REPO_ROOT [FIRST_SEED COUNT]]     (a failure prints its seed and steps)
+//   test_lifecycle [REPO_ROOT [BUILD_DIR [FIRST_SEED COUNT]]]
+//
+// A failure prints its seed and steps. Given a seed, the controls are left out.
 #include "atlas_util.hpp"
 #include "check.hpp"
 #include "classic_present.hpp"
@@ -691,21 +693,18 @@ void test_generated(World& world, std::uint32_t first, std::uint32_t count) {
         }
     }
 }
-// Every rule must be able to fail: each wrong adapter is caught within the same seeds.
+// Every rule must be able to fail: each wrong adapter is caught by one of the same seeds.
 void test_controls(World& world, std::uint32_t count) {
     for (unsigned f = 1; f < std::size(kFaultNames); ++f)
         for (const auto& c : {kConfigs[1], kConfigs[3]}) {
-            unsigned caught = 0;
             const char* rule = nullptr;
-            for (std::uint32_t seed = 0; seed != count; ++seed) {
-                const auto got =
-                    run(world, c.frontend, c.levels, static_cast<Fault>(f), seed, generate(seed));
-                caught += got.broken != nullptr ? 1 : 0;
-                rule = rule == nullptr ? got.broken : rule;
-            }
-            std::printf("control '%s', %s: caught in %u of %u (%s)\n", kFaultNames[f], c.name,
-                        caught, count, rule != nullptr ? rule : "never");
-            CHECK(caught != 0);
+            std::uint32_t seed = 0;
+            for (; seed != count && rule == nullptr; ++seed)
+                rule = run(world, c.frontend, c.levels, static_cast<Fault>(f), seed, generate(seed))
+                           .broken;
+            std::printf("control '%s', %s: %s after %u seeds\n", kFaultNames[f], c.name,
+                        rule != nullptr ? rule : "never caught", seed);
+            CHECK(rule != nullptr);
         }
 }
 } // namespace
@@ -720,8 +719,8 @@ int main(int argc, char** argv) {
     const auto number = [&](int i, unsigned long fallback) {
         return static_cast<std::uint32_t>(argc > i ? std::strtoul(argv[i], nullptr, 10) : fallback);
     };
-    test_generated(world, number(2, 0), number(3, 300));
-    if (argc <= 2)
-        test_controls(world, 40);
+    test_generated(world, number(3, 0), number(4, 300));
+    if (argc <= 3)
+        test_controls(world, 300);
     return TEST_MAIN_RESULT();
 }
