@@ -22,6 +22,7 @@
 #include "globe/app.hpp"
 #include "globe/countries.hpp"
 #include "globe/elevation.hpp"
+#include "globe/find.hpp"
 #include "globe/overlays.hpp"
 #include "globe/refine_runner.hpp"
 #include "globe/shown_frame.hpp"
@@ -67,10 +68,12 @@ Bytes small_grid(Bytes bytes, unsigned width) {
     return bytes;
 }
 struct World {
-    Bytes atlas_bytes, country_bytes, grid_bytes[2];
+    Bytes atlas_bytes, country_bytes, place_bytes, grid_bytes[2];
     std::optional<Scene> scene;
     std::optional<Countries> countries;
     std::optional<CountryScene> country_scene;
+    std::optional<Places> places;
+    std::optional<PlaceScene> place_scene;
     std::optional<TerrainScene> grids[2];
     bool load(const std::string& root) {
         atlas_bytes = atlas_util::make_atlas(
@@ -79,11 +82,14 @@ struct World {
         const auto header = read_file(root + "/data/elevation-1deg.gelv");
         const auto atlas = Atlas::parse(atlas_bytes.data(), atlas_bytes.size());
         countries = Countries::parse(country_bytes.data(), country_bytes.size());
-        CHECK(atlas && countries && header.size() >= 552);
-        if (!atlas || !countries || header.size() < 552)
+        place_bytes = read_file(root + "/data/cities.gplc");
+        places = Places::parse(place_bytes.data(), place_bytes.size());
+        CHECK(atlas && countries && places && header.size() >= 552);
+        if (!atlas || !countries || !places || header.size() < 552)
             return false;
         scene = Scene::create(*atlas);
         country_scene = CountryScene::create(*countries);
+        place_scene = PlaceScene::create(*places);
         for (unsigned i = 0; i < 2; ++i) {
             grid_bytes[i] = small_grid(header, i == 0 ? 36 : 72);
             const auto grid = Elevation::parse(grid_bytes[i].data(), grid_bytes[i].size());
@@ -92,7 +98,7 @@ struct World {
                 return false;
             grids[i] = TerrainScene::create(*grid);
         }
-        return scene && country_scene && grids[0] && grids[1];
+        return scene && country_scene && place_scene && grids[0] && grids[1];
     }
 };
 
@@ -110,10 +116,11 @@ enum class Fault : std::uint8_t {
     LoseWake,            // a requested wake is dropped
     ForgetDeferred,      // an overlay changed during a hold is not marked as withheld
     ResizeKeepsApproval, // a new surface keeps the old one's approval
+    CityMarkStale,       // only a changed country is shown, not a changed city (#394)
 };
 constexpr const char* kFaultNames[] = {
-    "none",         "keep job",  "held convert",    "drop release",
-    "early reshow", "lose wake", "forget deferred", "resize keeps approval"};
+    "none",      "keep job",        "held convert",          "drop release",   "early reshow",
+    "lose wake", "forget deferred", "resize keeps approval", "city mark stale"};
 
 struct Rng {
     std::uint32_t state;
@@ -133,7 +140,8 @@ class Sim {
         for (unsigned i = 0; i < levels; ++i)
             update(model_, RegisterElevation{i, world.grids[i]->grid().width(),
                                              world.grids[i]->grid().height()});
-        overlays_.attach(&*world.countries, &*world.country_scene, nullptr, nullptr);
+        overlays_.attach(&*world.countries, &*world.country_scene, &*world.places,
+                         &*world.place_scene);
         image_.assign(area(), 0);
         window_ = image_;
         send(Tick{now_});
@@ -149,15 +157,15 @@ class Sim {
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
-        const auto focus = focused_country(model_.selection);
+        const Selection selection = model_.selection;
         const Effects fx = update(model_, msg);
         // What each adapter used to work out for itself by comparing the model before and after.
         const bool cancelled = model_.generation != generation;
         expect(fx.cancel_refinement == cancelled, "cancel differs from the generation change");
         expect(fx.redraw || !cancelled || stage != QualityStage::Refine,
                "a cancelled refined frame is not replaced");
-        expect(fx.recompose == (focused_country(model_.selection) != focus),
-               "recompose differs from the highlight change");
+        expect(fx.recompose == (model_.selection != selection),
+               "recompose differs from what is drawn over the globe");
         if (fx.recompose && fault_ == Fault::ReshowBeforeRender)
             reshow();
         if (fx.cancel_refinement && fault_ != Fault::KeepJob) {
@@ -170,7 +178,9 @@ class Sim {
             expect(runner_.start(model_, &*fb_, terrain()), "a job was refused");
         }
         redraw_ |= fx.redraw;
-        if (fx.recompose && fault_ != Fault::ReshowBeforeRender)
+        const bool ignored = fault_ == Fault::CityMarkStale && selection != model_.selection &&
+                             focused_country(selection) == focused_country(model_.selection);
+        if (fx.recompose && !ignored && fault_ != Fault::ReshowBeforeRender)
             reshow();
         if (std::holds_alternative<PointerUp>(msg) && fault_ != Fault::DropRelease &&
             retained_publish_on_release(was_held, model_.stage == QualityStage::Moving, ahead_,
@@ -420,7 +430,8 @@ class Sim {
             fx = update(model, RefinementFinished{model.generation, model.refine_level});
         }
         Overlays overlays;
-        overlays.attach(&*world_.countries, &*world_.country_scene, nullptr, nullptr);
+        overlays.attach(&*world_.countries, &*world_.country_scene, &*world_.places,
+                        &*world_.place_scene);
         if (overlays_.night())
             overlays.toggle_night();
         ShownFrame shown;
@@ -693,6 +704,37 @@ void test_generated(World& world, std::uint32_t first, std::uint32_t count) {
         }
     }
 }
+// Both cities are in the view, so the frame shows a pointer before and another, or none, after. The
+// view has finished refining by then: nothing else brings a new picture.
+void test_selected_city(World& world) {
+    using K = Step::Kind;
+    constexpr Selection kFirst{Selection::Kind::Place, 0};
+    const auto at = [&](Selection s) { return find_anchor(s, nullptr, &*world.places); };
+    const Vec3 a = to_unit_vector(at(kFirst));
+    // Another city some way off, but still well inside the disc.
+    Selection other;
+    for (std::uint32_t i = 1; i != world.places->count(); ++i) {
+        const Selection s{Selection::Kind::Place, i};
+        const Vec3 b = to_unit_vector(at(s));
+        const double near = a.x * b.x + a.y * b.y + a.z * b.z;
+        if (near > 0.7 && near < 0.95)
+            other = s;
+    }
+    CHECK(other.kind == Selection::Kind::Place);
+    for (const Selection next : {other, Selection{}}) {
+        std::vector<Step> steps(62);
+        for (auto& s : steps)
+            s.wait = 200;
+        steps.front().kind = steps.back().kind = K::Message;
+        steps.front().msg = FindChosen{0, kFirst, at(kFirst)};
+        steps.back().msg = PickResolved{next};
+        for (const auto& c : kConfigs) {
+            CHECK(run(world, c.frontend, c.levels, Fault::None, 1, steps).broken == nullptr);
+            CHECK(run(world, c.frontend, c.levels, Fault::CityMarkStale, 1, steps).broken !=
+                  nullptr);
+        }
+    }
+}
 // Every rule must be able to fail: each wrong adapter is caught by one of the same seeds.
 void test_controls(World& world, std::uint32_t count) {
     for (unsigned f = 1; f < std::size(kFaultNames); ++f)
@@ -719,6 +761,7 @@ int main(int argc, char** argv) {
     const auto number = [&](int i, unsigned long fallback) {
         return static_cast<std::uint32_t>(argc > i ? std::strtoul(argv[i], nullptr, 10) : fallback);
     };
+    test_selected_city(world);
     test_generated(world, number(3, 0), number(4, 300));
     if (argc <= 3)
         test_controls(world, 300);

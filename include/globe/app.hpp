@@ -185,8 +185,9 @@ struct Effects {
     // Render the view. Also set when a cancelled refinement leaves its refined frame of the old
     // generation on screen.
     bool redraw = false;
-    // The highlighted country changed. Compose and show the current frame again, unless a redraw is
-    // owed: the working frame then still shows the old view, and the render brings the highlight.
+    // What is drawn over the globe for the selection changed: a country's highlight or a city's
+    // pointer. Compose and show the current frame again, unless a redraw is owed: the working frame
+    // then still shows the old view, and the render brings the highlight.
     bool recompose = false;
     bool quit = false;
     // Request a wake (a Tick message) after this delay; 0 means no new request. A new request

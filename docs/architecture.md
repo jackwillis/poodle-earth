@@ -16,8 +16,8 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
 such as redraw, present-only, pick, refinement and wake requests. It also says when work already
 started is obsolete (`cancel_refinement`, set exactly when the generation changes) and when the
-highlighted country changed (`recompose`), so an adapter need not compare the model before and
-after a message. X11 acts on these; Classic still works both out for itself (#256). A Resize or
+selection changed (`recompose`: a country's highlight or a city's pointer is drawn over the frame),
+so an adapter need not compare the model before and after a message. X11 acts on these; Classic still works both out for itself (#256). A Resize or
 RegisterElevation carries no time, so the adapter sends a Tick right after one that is accepted
 (`stage_needs_time`). X11 Expose is a `Repaint` message: the adapter resends the retained packed
 XImage when a frame is valid and redraws native labels when `labels_ready` or
