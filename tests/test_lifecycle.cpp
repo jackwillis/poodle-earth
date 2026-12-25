@@ -519,6 +519,8 @@ class Sim {
                model.find.highlighted == model_.find.highlighted &&
                model.find.revision == model_.find.revision &&
                model.information.open == model_.information.open &&
+               model.information.shown == model_.information.shown &&
+               model.information.controls == model_.information.controls &&
                model.information.subject == model_.information.subject;
     }
 

@@ -361,8 +361,8 @@ void set_shown(Model& model, SetShown message, Effects& fx) {
             view.measure_a.reset();
             view.measure_b.reset();
         }
-        if (message.on && info.subject == InfoSubject::Controls) {
-            info.subject = InfoSubject::Selected; // measuring needs the pane next
+        if (message.on && info.controls) {
+            info.controls = false; // measuring needs the card next
             fx.information = true;
         }
         break;
@@ -378,13 +378,24 @@ void set_shown(Model& model, SetShown message, Effects& fx) {
         break;
     case Shown::Information:
         fx.information = set(info.open);
+        info.controls = info.controls && info.open;
         break;
     case Shown::Controls:
-        if (message.on != (info.subject == InfoSubject::Controls)) {
-            info.subject = message.on ? InfoSubject::Controls : InfoSubject::Selected;
-            fx.information = true;
-        }
+        fx.information = set(info.controls);
+        info.open = info.open || info.controls; // the reader asked for something in the pane
         break;
+    }
+}
+// The layout the front end has now. A refusal withdraws the request, so that what the reader asked
+// for and what they see agree again.
+void settle_information(Information& info, InformationSettled message, Effects& fx) {
+    if (message.accepted) {
+        info.shown = message.wanted;
+        fx.information = info.open != info.shown; // asked for the opposite since: lay out again
+    } else if (message.wanted == info.open && info.open != info.shown) {
+        info.open = info.shown;
+        info.controls = info.controls && info.open;
+        fx.information = true;
     }
 }
 // The one place the selection changes, so the card cannot name a place that is not selected. A
@@ -394,12 +405,15 @@ void select(Model& model, Selection next, Effects& fx) {
     const auto before = model.selection.kind;
     model.selection = next;
     Information& info = model.information;
-    if (next.kind == Selection::Kind::Nothing &&
-        (before == Selection::Kind::Nothing ||
-         (before == Selection::Kind::Place && info.subject == InfoSubject::Distance)))
+    const bool nothing = next.kind == Selection::Kind::Nothing;
+    if (nothing && before == Selection::Kind::Nothing)
         return;
-    info.subject = InfoSubject::Selected;
-    fx.information = true;
+    const bool keeps_distance =
+        nothing && before == Selection::Kind::Place && info.subject == InfoSubject::Distance;
+    fx.information = info.controls || !keeps_distance;
+    info.controls = false;
+    if (!keeps_distance)
+        info.subject = InfoSubject::Selected;
 }
 // A different search starts from its best match.
 void search_changed(FindSession& find, Effects& fx) {
@@ -407,11 +421,12 @@ void search_changed(FindSession& find, Effects& fx) {
     ++find.revision;
     fx.find = true;
 }
-// The card follows a measurement that was finished, or whose units changed (Effects::measured).
+// The card follows a measurement that was finished.
 void show_distance(Model& model, Effects& fx) {
     const View& view = model.view;
     if (fx.measured && view.measure_a && view.measure_b) {
         model.information.subject = InfoSubject::Distance;
+        model.information.controls = false;
         model.information.from = *view.measure_a;
         model.information.to = *view.measure_b;
         fx.information = true;
@@ -623,11 +638,13 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         // Only text and units change: no redraw, no new generation.
         const bool units = message.prefs.units != model.prefs.units;
         fx.measured = units && model.view.measure_b.has_value();
+        // A distance on the card is rewritten. Another card stays: units do not bring one back.
         fx.information = units && model.information.subject == InfoSubject::Distance;
         model.prefs = message.prefs;
-        show_distance(model, fx);
     } else if constexpr (std::is_same_v<Message, SetShown>) {
         set_shown(model, message, fx);
+    } else if constexpr (std::is_same_v<Message, InformationSettled>) {
+        settle_information(model.information, message, fx);
     } else if constexpr (std::is_same_v<Message, PickResolved>) {
         select(model, message.selection, fx); // no camera, generation or render change, no redraw
     } else if constexpr (std::is_same_v<Message, FindChosen>) {

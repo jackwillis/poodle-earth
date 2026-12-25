@@ -7,6 +7,7 @@
 //   resize W H | expose | picked none | picked country INDEX | picked place INDEX
 //   found TIME country|place INDEX LAT LON
 //   show night|measure|country_names|city_names|find|information|controls on|off
+//   settled information on|off accepted|refused
 //   query [TEXT] | filter all|countries|cities | highlight REVISION none
 //   highlight REVISION country|place INDEX
 //
@@ -17,9 +18,9 @@
 // carries RefinementFinished. `picked` carries PickResolved. INDEX is a row index in
 // 0..4294967295. `picked none` has no index and parses as index 0. `found` carries FindChosen
 // (#393): the chosen row and the anchor the front end resolved; a FindChosen of Nothing has no
-// form. `query` carries SetFindText: the whole text, a space as %20 and a percent sign as %25, or
-// no TEXT when it is empty. SetPreferences has no verb.
-// There is no `order` verb: it was removed and is rejected.
+// form. `settled` carries InformationSettled: what the front end answered. `query` carries
+// SetFindText: the whole text, a space as %20 and a percent sign as %25, or no TEXT when it is
+// empty. SetPreferences has no verb. There is no `order` verb: it was removed and is rejected.
 //
 // Trace lines carry identifiers, status codes and coordinates. Display text such as place
 // names comes from the catalog at replay time and never determines replay identity.

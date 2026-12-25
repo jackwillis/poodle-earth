@@ -350,6 +350,12 @@ std::optional<Msg> parse_message(std::string_view line) {
                 if (std::strcmp(tok[1], e.name) == 0)
                     return Msg{SetShown{e.which, on}};
         }
+    } else if (verb == "settled" && n == 4 && std::strcmp(tok[1], "information") == 0) {
+        const bool wanted = std::strcmp(tok[2], "on") == 0;
+        const bool accepted = std::strcmp(tok[3], "accepted") == 0;
+        if ((wanted || std::strcmp(tok[2], "off") == 0) &&
+            (accepted || std::strcmp(tok[3], "refused") == 0))
+            return Msg{InformationSettled{wanted, accepted}};
     } else if (verb == "query" && n <= 2) {
         FindText text;
         if (n == 1 || parse_text(tok[1], text))
@@ -445,6 +451,11 @@ template <typename Message> bool format_tokens(Writer& w, const Message& message
             if (e.which == message.which)
                 w.token(e.name);
         w.token(message.on ? "on" : "off");
+    } else if constexpr (std::is_same_v<Message, InformationSettled>) {
+        w.token("settled");
+        w.token("information");
+        w.token(message.wanted ? "on" : "off");
+        w.token(message.accepted ? "accepted" : "refused");
     } else if constexpr (std::is_same_v<Message, SetFindText>) {
         w.token("query");
         char text[3 * kFindQueryMax + 1];
