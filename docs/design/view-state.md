@@ -1,7 +1,8 @@
 # Night, Measure and name settings in the Model
 
-Status: proposal with a working prototype (#256). It needs the owner's decision before it merges,
-because #344 kept this state out of `Model` until there was a concrete need for it.
+Status: Jack chose this direction on 2026-12-25 (#256), so that interactions can be reproduced and
+further front ends prepared. The code is a separate candidate (#422) and still needs review, and
+its Classic part a native run. #344 stays a documentation correction.
 
 ## What moved
 
@@ -55,10 +56,18 @@ the settings, points, selection and generation are the same.
   it, but frozen kits use the old line.
 - Traces made with a build that has `show` are refused by an older build in strict mode.
 
-## Is it worth it?
+## What replay still does not cover
 
-For: one rule for each setting instead of one per front end; the settings can be replayed; a third
-front end such as FLTK needs only the `SetShown` calls and the three effects.
+A trace with these settings is **not** a complete visual replay. Each of these needs its own
+decision before anyone claims one:
 
-Against: it changes the menus, keys and card path of both front ends for no change a reader can
-see, and the Classic part needs a native check. No current defect requires it.
+- **Clock-dependent light.** A trace would have to carry the time used for the sun, or the replay
+  would have to be given one.
+- **Units.** `SetPreferences` needs a verb, or the starting units must be recorded.
+- **Native presentation.** Fonts, name placement, cards, row slices, upload pacing, hover and help
+  belong to each front end. They need evidence from that front end, not from a trace.
+
+## Costs
+
+It changes the menus, keys and card path of both front ends for no change a reader can see. No
+defect required it.
