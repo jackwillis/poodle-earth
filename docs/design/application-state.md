@@ -14,6 +14,7 @@ The drafts form one stack, and each step needs the one before it:
 | #422 | night, measuring and names wanted into `Model::view`; contains #419 (Classic acts on the effects) and #420 (the controller map) |
 | #432 | Find and Information into `Model`; no front end changes |
 | #433 | X11 uses it |
+| #435 | X11 hides and shows Information (#404) |
 
 Everything from #422 on changes Classic code, so it waits for the G4 run of `0a42d9b`. #431 was a
 rehearsal of these merges and is kept as evidence only.
@@ -46,7 +47,7 @@ Where each fact lives with this prototype. "Before" is main `0a42d9b`.
 | Highlighted result | row number in `FindList` | `Model::find.highlighted`, a place | the row is derived |
 | What the card is about | implied by the last card shown | `Model::information.subject` | X11 uses it; Classic does not yet |
 | Controls list shown | `help_shown_` in each front end | `Model::information.controls`, over the card | X11 uses it; Classic does not yet |
-| Information wanted | always | `Model::information.open` | no front end has a control for it yet |
+| Information wanted | always | `Model::information.open` | X11: the I key and a toolbar button |
 | Information on screen | always | `Model::information.shown` | what the front end carried out |
 | Size of the globe | `Model` | `Model` | changes only with an accepted `Resize` |
 | Results, scrolling, row text | `FindList` | `FindList` | derived; never in the model |
@@ -95,6 +96,14 @@ rewrites a distance card and leaves a place's card alone.
 
 The answer names the request it is about. A refusal of an older request is ignored. A layout that was
 carried out is always recorded, and asks for another one if the reader has changed their mind.
+
+**On X11** the pane is the whole sidebar: looks, units and Information. The window keeps its size and
+the globe takes the columns. The selection stays marked on the globe. At the opening zoom of a 640x480
+globe the disc does not grow, because the window's height limits it; the gain is map at the sides and
+room to zoom in. Reopening in a window too narrow for both is refused.
+
+Hiding the sidebar hides the look and unit controls and changes neither setting. Opened again, they show
+and act on the settings in force, including any changed meanwhile (`test_x11_resize`).
 
 **Who opens the pane.** Only the reader. Choosing or picking a place while it is hidden does not open
 it; the card is right when it is opened again. Asking for the controls list does open it, because the
@@ -197,7 +206,7 @@ None of these is implemented here.
 | 2 | #417, #418, #421, #419 and #422 | review; the G4 run of `0a42d9b` before the Classic parts |
 | 3 | Portable Find and Information state | review; 2 |
 | 4 | X11 uses it | 3 |
-| 5 | A control to hide Information, on X11 first | a decision on the control and on who gets the space |
+| 5 | A control to hide Information, on X11 first | 4; drafted. Classic follows with 6 |
 | 6 | Classic uses it | 3 and a native run |
 | 7 | Menu state for Find and Information | 5 |
 | 8 | Navigation and Back | ADR 0005 accepted; stable references |
@@ -212,6 +221,9 @@ Jack, 2026-12-25:
 - The reader's choice to hide Information is kept. Choosing a Find result does not open the pane.
 - If hiding or showing Information needs a resize that cannot be done, the accepted layout stays. The
   requested and the accepted layout are separate facts.
+- Map looks belong in the sidebar. Map, Relief and later map styles are ways to explore the atlas, not
+  application preferences. Hiding the sidebar may hide the look and unit controls. Classic should move
+  the same way later (#404); no wider Classic redesign is planned at this stage.
 
 ## Open questions
 

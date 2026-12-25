@@ -3,7 +3,8 @@
 The separate utility window draws the core's visible, enabled and checked command states.
 Click a button to issue the same command as a key. Checked buttons are filled; disabled buttons
 have no outline. Closing the toolbar hides it; F2 shows it again. It follows the bottom edge on
-main-window resize. The hand cursor uses the X core font: hand2 over the globe, fleur while
+main-window resize. A Sidebar button, and the I key, hide and show the sidebar with Information
+([application state](design/application-state.md)). The hand cursor uses the X core font: hand2 over the globe, fleur while
 actively dragging, arrow elsewhere. These are fallbacks, not theme open/closed-hand artwork.
 
 Button geometry and hit testing are pure, allocation-free core functions, as is cursor intent.

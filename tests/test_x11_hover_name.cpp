@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
     if (!globe_window || !tools_window)
         return 4;
     XMoveWindow(d, globe_window, 0, 0);
-    XMoveWindow(d, tools_window, 350, 0);
+    XMoveWindow(d, tools_window, 0, kH + 10); // clear of the globe, whose pixels are read
     XMapRaised(d, tools_window);
     XFlush(d);
     usleep(2500000); // first frame and refinement settle; labels drawn

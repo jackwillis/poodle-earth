@@ -203,6 +203,271 @@ struct ResizeTest {
         // Verification resumed: the uploads at the accepted size compared and matched.
         CHECK(app.verified_frames_ > verified && app.verify_skipped_ == 1);
     }
+    static void key(App& app, KeySym sym) {
+        XEvent event{};
+        event.xkey.type = KeyPress;
+        event.xkey.display = app.dpy_;
+        event.xkey.window = app.win_;
+        event.xkey.keycode = XKeysymToKeycode(app.dpy_, sym);
+        XSendEvent(app.dpy_, app.win_, False, KeyPressMask, &event);
+        drain(app);
+    }
+    // How many of the sidebar's panes are on screen, by the server's account.
+    static unsigned panes(App& app) {
+        Window root = 0, parent = 0, *children = nullptr;
+        unsigned count = 0, mapped = 0;
+        XQueryTree(app.dpy_, app.win_, &root, &parent, &children, &count);
+        for (unsigned i = 0; i < count; ++i) {
+            XWindowAttributes attributes{};
+            XGetWindowAttributes(app.dpy_, children[i], &attributes);
+            mapped += attributes.map_state == IsViewable ? 1U : 0U;
+        }
+        if (children)
+            XFree(children);
+        return mapped;
+    }
+    // The sidebar (#404): hiding it gives the globe its columns when there is memory for them, and
+    // otherwise leaves everything as it was.
+    static void sidebar(Display* display, const Scene& scene, ElevationPacks& packs) {
+        constexpr int kSide = StyleWindow::kWidth;
+        Options options;
+        options.width = 320;
+        options.height = 240;
+        App app(display, scene, packs, options);
+        CHECK(app.init());
+        XMoveWindow(display, app.win_, 0, 0);
+        XMoveWindow(display, app.toolbar_, 0, 400);
+        drain(app);
+        app.apply(PickResolved{{Selection::Kind::Country, 3}});
+        render(app);
+        CHECK(panes(app) == 3 && app.window_width_ == 320 + kSide);
+        app.apply(Tick{1000});
+        app.apply(Tick{1150});
+        app.apply(Tick{1151});
+        CHECK(app.runner_.active());
+        app.refine_step();
+        expose(app);
+        const auto model = app.model_;
+        const std::string card(app.info_.card().title);
+        const auto laid_out = [&](bool shown, int width, int height) {
+            const auto& info = app.model_.information;
+            return info.open == shown && info.shown == shown && panes(app) == (shown ? 3U : 0U) &&
+                   app.model_.camera.width == width && app.model_.camera.height == height &&
+                   frame(app).width() == width && frame(app).height() == height &&
+                   app.image_->width == width;
+        };
+
+        for (auto point :
+             {Failure::Pixels, Failure::Coverage, Failure::Image, Failure::ImageData}) {
+            const auto before = pixels(app, 320, 240);
+            const auto* job = app.runner_.job();
+            const auto* framebuffer = frame(app).data();
+            const auto* image = app.image_;
+            const auto wake = app.wake_at_ms_;
+            const auto arrays_before = live_arrays(), images_before = live_images();
+            failure = point;
+            array_attempts = 0;
+            inject = true;
+            key(app, XK_i);
+            inject = false;
+            CHECK(array_attempts != 0);
+            CHECK(laid_out(true, 320, 240) && app.model_.generation == model.generation);
+            CHECK(app.runner_.active() && app.runner_.job() == job && app.wake_at_ms_ == wake);
+            CHECK(frame(app).data() == framebuffer && app.image_ == image);
+            CHECK(!app.need_redraw_ && app.frame_valid_ && app.info_.card().title == card);
+            CHECK(live_arrays() == arrays_before && live_images() == images_before);
+            expose(app);
+            CHECK(pixels(app, 320, 240) == before);
+        }
+
+        // Accepted: the running job stops before the buffers it uses go.
+        retiring_runner = &app.runner_;
+        retiring_pixels = frame(app).data();
+        retiring_image = app.image_;
+        retired_resources = 0;
+        retired_while_active = false;
+        key(app, XK_i);
+        retiring_runner = nullptr;
+        CHECK(retired_resources == 2 && !retired_while_active);
+        CHECK(laid_out(false, 320 + kSide, 240) && app.window_width_ == 320 + kSide);
+        CHECK(app.model_.generation == model.generation + 1);
+        CHECK(app.model_.selection == model.selection && app.info_.card().title == card);
+        CHECK(app.model_.camera.radius_px == model.camera.radius_px);
+        render(app);
+        const auto wide = pixels(app, 320 + kSide, 240);
+        expose(app);
+        CHECK(pixels(app, 320 + kSide, 240) == wide);
+
+        // A native resize while it is hidden: all of the window is the globe's.
+        XResizeWindow(display, app.win_, 500, 300);
+        drain(app);
+        CHECK(laid_out(false, 500, 300));
+        // A window too narrow for both: the request to show it is refused.
+        XResizeWindow(display, app.win_, 180, 200);
+        drain(app);
+        CHECK(laid_out(false, 180, 200));
+        key(app, XK_i);
+        CHECK(laid_out(false, 180, 200));
+        key(app, XK_h); // the list of keys has no other place, so it is refused with it
+        CHECK(laid_out(false, 180, 200) && !app.model_.information.controls);
+        CHECK(app.info_.card().title == card);
+
+        // A refused native grow, then hiding: the globe gets the window as it really is.
+        XResizeWindow(display, app.win_, 320 + kSide, 240);
+        drain(app);
+        key(app, XK_h);
+        CHECK(laid_out(true, 320, 240) && app.model_.information.controls);
+        key(app, XK_Escape);
+        CHECK(laid_out(true, 320, 240) && app.info_.card().title == card);
+        failure = Failure::Pixels;
+        array_attempts = 0;
+        inject = true;
+        XResizeWindow(display, app.win_, 600, 300);
+        drain(app);
+        inject = false;
+        CHECK(laid_out(true, 320, 240));
+        key(app, XK_i);
+        CHECK(laid_out(false, 600, 300));
+        key(app, XK_i);
+        CHECK(laid_out(true, 600 - kSide, 300));
+        // Refused down to the size the globe already has: hiding then needs no new buffers.
+        failure = Failure::Pixels;
+        array_attempts = 0;
+        inject = true;
+        XResizeWindow(display, app.win_, 600 - kSide, 300);
+        drain(app);
+        render(app);
+        key(app, XK_i);
+        inject = false;
+        CHECK(laid_out(false, 600 - kSide, 300) && app.frame_valid_);
+
+        // In the middle of a drag, by the toolbar's button.
+        XResizeWindow(display, app.win_, 600, 300);
+        drain(app);
+        render(app);
+        app.apply(PointerDown{5000, 200, 150});
+        app.apply(PointerMove{5010, 230, 150});
+        XEvent press{};
+        press.xbutton.type = ButtonPress;
+        press.xbutton.display = display;
+        press.xbutton.window = app.toolbar_;
+        press.xbutton.button = Button1;
+        press.xbutton.x = 20;
+        press.xbutton.y = App::kSidebarButtonY + 10;
+        XSendEvent(display, app.toolbar_, False, ButtonPressMask, &press);
+        drain(app);
+        CHECK(laid_out(true, 600 - kSide, 300));
+        app.apply(PointerUp{5020});
+        render(app);
+        CHECK(app.frame_valid_ && !presentation_held(app.model_));
+        CHECK(app.model_.selection == model.selection);
+
+        // A script resizes the window and hides the sidebar before the server has answered.
+        app.script_ = {Resize{300, 200}, SetShown{Shown::Information, false}};
+        CHECK(!app.play_script());
+        CHECK(app.model_.camera.width == 300 + kSide && app.model_.camera.height == 200);
+        drain(app);
+        CHECK(laid_out(false, 300 + kSide, 200));
+    }
+    // What the sidebar shows, by the server's account.
+    static std::uint64_t sidebar_pixels(App& app) {
+        // Handling one event can show a pane, and its Expose arrives after `drain` has looked.
+        drain(app);
+        constexpr int kSide = StyleWindow::kWidth;
+        const int height = app.window_height_;
+        auto* image =
+            XGetImage(app.dpy_, app.win_, app.model_.camera.width, 0, static_cast<unsigned>(kSide),
+                      static_cast<unsigned>(height), AllPlanes, ZPixmap);
+        CHECK(image != nullptr);
+        if (!image)
+            return 0;
+        std::uint64_t hash = 1469598103934665603ULL;
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < kSide; ++x)
+                hash = (hash ^ XGetPixel(image, x, y)) * 1099511628211ULL;
+        XDestroyImage(image);
+        return hash;
+    }
+    // A click in the sidebar, at a height measured from its top.
+    static void click_sidebar(App& app, int y) {
+        const int x = app.model_.camera.width + 40;
+        Window pane = 0, below = 0;
+        int x_in = 0, y_in = 0;
+        XTranslateCoordinates(app.dpy_, app.win_, app.win_, x, y, &x_in, &y_in, &pane);
+        CHECK(pane != 0);
+        if (!pane)
+            return;
+        XTranslateCoordinates(app.dpy_, app.win_, pane, x, y, &x_in, &y_in, &below);
+        XEvent press{};
+        press.xbutton.type = ButtonPress;
+        press.xbutton.display = app.dpy_;
+        press.xbutton.window = pane;
+        press.xbutton.button = Button1;
+        press.xbutton.x = x_in;
+        press.xbutton.y = y_in;
+        XSendEvent(app.dpy_, pane, False, ButtonPressMask, &press);
+        drain(app);
+    }
+    // Hiding the sidebar hides the look and unit controls and changes neither setting. Settings
+    // changed meanwhile are the ones the controls show, and act on, when it is opened again.
+    static void hidden_controls(Display* display, const Scene& scene, ElevationPacks& packs) {
+        constexpr int kMapRow = 20, kMetricRow = StyleWindow::kHeight + 30;
+        Options options;
+        options.width = 320;
+        options.height = 240;
+        App app(display, scene, packs, options);
+        CHECK(app.init());
+        XMoveWindow(display, app.win_, 0, 0);
+        XMoveWindow(display, app.toolbar_, 0, 400);
+        drain(app);
+        const auto change_look = [&] { app.apply(CommandIssued{1000, Command::CycleStyle}); };
+        const auto set_units = [&](Units units) {
+            auto prefs = app.model_.prefs;
+            prefs.units = units;
+            app.apply(SetPreferences{prefs});
+        };
+        const auto settings = [&](TerrainStyle style, Units units) {
+            return app.model_.terrain_style == style && app.model_.prefs.units == units;
+        };
+        CHECK(settings(TerrainStyle::Map, Units::Metric));
+        const auto first = sidebar_pixels(app);
+
+        // The sidebar as it looks when each setting is changed in plain sight.
+        change_look();
+        drain(app);
+        const auto relief = sidebar_pixels(app);
+        set_units(Units::Imperial);
+        drain(app);
+        const auto both = sidebar_pixels(app);
+        CHECK(settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(relief != first && both != relief && both != first);
+
+        // Hidden and opened again with nothing changed.
+        key(app, XK_i);
+        CHECK(panes(app) == 0 && settings(TerrainStyle::Relief, Units::Imperial));
+        key(app, XK_i);
+        CHECK(panes(app) == 3 && settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(sidebar_pixels(app) == both);
+
+        // Both controls still work, and go back to where they started.
+        click_sidebar(app, kMapRow);
+        click_sidebar(app, kMetricRow);
+        CHECK(settings(TerrainStyle::Map, Units::Metric) && sidebar_pixels(app) == first);
+
+        // Changed while hidden.
+        key(app, XK_i);
+        change_look();
+        set_units(Units::Imperial);
+        drain(app);
+        CHECK(panes(app) == 0 && settings(TerrainStyle::Relief, Units::Imperial));
+        key(app, XK_i);
+        CHECK(panes(app) == 3 && settings(TerrainStyle::Relief, Units::Imperial));
+        CHECK(sidebar_pixels(app) == both);
+        // A control that still held the old setting would take these clicks for no change.
+        click_sidebar(app, kMapRow);
+        click_sidebar(app, kMetricRow);
+        CHECK(settings(TerrainStyle::Map, Units::Metric) && sidebar_pixels(app) == first);
+    }
     static void run(Display* display, const Scene& scene, ElevationPacks& packs, Failure point,
                     int requested_width, int requested_height) {
         Options options;
@@ -320,6 +585,10 @@ int main() {
         return 2;
     ResizeTest::verify_race(display, *scene, packs);
     const auto baseline_arrays = live_arrays();
+    ResizeTest::sidebar(display, *scene, packs);
+    CHECK(live_arrays() == baseline_arrays && live_images() == 0);
+    ResizeTest::hidden_controls(display, *scene, packs);
+    CHECK(live_arrays() == baseline_arrays && live_images() == 0);
     for (auto point : {Failure::Pixels, Failure::Coverage, Failure::Image, Failure::ImageData}) {
         for (const auto size : {std::pair{400, 300}, std::pair{280, 200}}) {
             ResizeTest::run(display, *scene, packs, point, size.first, size.second);
