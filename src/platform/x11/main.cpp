@@ -442,35 +442,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto picked = overlays_.click(model_.camera, at, model_.selection, info_.card());
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card);
-            // The selected card already uses the single release UI language.
-            ++info_cards_;
-        }
-        if (picked)
-            apply(PickResolved{*picked}); // shows the frame again when the selection changed
-    }
-    void open_find() {
-        if (find_)
-            find_->open();
-    }
-    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
-    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
-    bool choose_found(Selection chosen, std::uint64_t now) {
-        const Countries* countries = countries_ ? &*countries_ : nullptr;
-        const Places* places = places_ ? &*places_ : nullptr;
-        if (chosen.kind == Selection::Kind::Country && countries)
-            info_.show(country_card(*countries, chosen.index, find_card_lines_));
-        else if (chosen.kind == Selection::Kind::Place && places)
-            info_.show(place_card(*places, chosen.index, find_card_lines_));
-        else
-            return false;
-        help_shown_ = false;
-        ++info_cards_;
-        ++finds_chosen_;
-        return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
+        if (const auto picked = overlays_.pick(model_.camera, at))
+            apply(PickResolved{*picked}); // shows its card, and the frame if the selection changed
     }
     // Shows the current frame again (an overlay or the names changed); no render, no refine.
     // While a drag holds presentation the setting is kept and the frame marked ahead, so the
@@ -514,12 +487,18 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
         }
         need_redraw_ |= fx.redraw;
-        if (fx.measured) {
-            help_shown_ = false;
-            info_.show(overlays_.measure_card(model_.view, model_.prefs.units));
-            if (!std::holds_alternative<SetPreferences>(msg))
-                ++info_cards_; // a new card, not the old one in new units
+        if (fx.information) {
+            // Information::open has no control here yet (#404), so the pane is always there.
+            info_.show(overlays_.information_card(model_, Frontend::X11));
+            // A new card, not the old one in new units, and not the controls coming or going.
+            if (!std::holds_alternative<SetPreferences>(msg) &&
+                !std::holds_alternative<SetShown>(msg))
+                ++info_cards_;
         }
+        if (fx.find && find_)
+            find_->follow(model_.find, std::holds_alternative<SetShown>(msg));
+        if (std::holds_alternative<FindChosen>(msg))
+            ++finds_chosen_;
         if (fx.recompose || fx.relabel)
             reshow(); // after the redraw is noted: see Effects::recompose
         if (pointer_up) {
@@ -1289,8 +1268,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         // Before the globe window's cases: closing Find closes Find, not the program.
         if (find_) {
-            if (const auto r = find_->handle(ev); r.handled)
-                return r.chosen ? choose_found(*r.chosen, now) : false;
+            if (const auto r = find_->handle(ev, now); r.handled)
+                return r.msg ? apply(*r.msg) : false;
         }
         if (ev.xany.window == toolbar_) {
             if (ev.type == Expose && ev.xexpose.count == 0)
@@ -1496,17 +1475,15 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             break;
         }
         if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
-            open_find();
-            return false;
+            return apply(SetShown{Shown::Find, true});
         }
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
         // Escape hides Help before it can quit.
-        if (help_shown_ && ch == 27) {
-            toggle_help(false);
-            return false;
-        }
+        const bool controls = model_.information.subject == InfoSubject::Controls;
+        if (controls && ch == 27)
+            return apply(SetShown{Shown::Controls, false});
         if (command)
             return apply(CommandIssued{now, *command});
         switch (binding.overlay) {
@@ -1514,23 +1491,15 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             apply(SetShown{Shown::Night, !model_.view.night});
             break;
         case KeyBinding::Overlay::Measure:
-            if (help_shown_ && measure_replaces_help(binding.overlay, !model_.view.measuring))
-                toggle_help(false);
             apply(SetShown{Shown::Measure, !model_.view.measuring});
             break;
         case KeyBinding::Overlay::Help:
-            toggle_help(!help_shown_);
+            apply(SetShown{Shown::Controls, !controls});
             break;
         case KeyBinding::Overlay::Nothing:
             break;
         }
         return false;
-    }
-    // The controls list takes the information pane as a card; hiding it, or any new card, puts the
-    // blank card back.
-    void toggle_help(bool show) {
-        help_shown_ = show;
-        info_.show(show ? help_card(Frontend::X11) : nothing_selected_card());
     }
 
     Display* dpy_;
@@ -1540,7 +1509,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
-    CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections
@@ -1632,7 +1600,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t verify_skipped_ = 0; // frames not read back because the window was smaller (#358)
     bool need_redraw_ = true;
     bool first_expose_ = false;
-    bool help_shown_ = false;
     bool frame_valid_ = false; // fb_ and image_ hold a rendered frame
     bool script_active_ = false;
     bool script_started_ = false;

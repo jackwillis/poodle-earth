@@ -14,6 +14,12 @@ constexpr int kTabHeight = 22, kFieldTop = 26, kFieldHeight = 22, kPad = 6;
 constexpr std::array<Str, 3> kTabs = {Str::FindAll, Str::FindCountries, Str::FindCities};
 constexpr std::array<FindFilter, 3> kFilters = {FindFilter::All, FindFilter::Countries,
                                                 FindFilter::Cities};
+constexpr FindFilter next_filter(FindFilter filter) {
+    return kFilters[(static_cast<std::size_t>(filter) + 1) % kFilters.size()];
+}
+template <typename Message> std::optional<Msg> as_msg(const std::optional<Message>& message) {
+    return message ? std::optional<Msg>(*message) : std::nullopt;
+}
 } // namespace
 
 FindPlacesWindow::FindPlacesWindow(Display* display, const Countries* countries,
@@ -47,9 +53,19 @@ void FindPlacesWindow::attach(Window owner, Atom wm_delete, int x, int y) {
         XSetFont(display_, gc_, font_->fid);
 }
 
-void FindPlacesWindow::open() {
+void FindPlacesWindow::follow(const FindSession& session, bool forward) {
     if (!window_)
         return;
+    list_.follow(session);
+    if (!session.open)
+        close();
+    else if (forward || !open_)
+        open();
+    else
+        draw();
+}
+
+void FindPlacesWindow::open() {
     XMapRaised(display_, window_);
     open_ = true;
     wants_focus_ = true; // taken once the window can be seen: see take_focus()
@@ -71,7 +87,7 @@ void FindPlacesWindow::take_focus() {
 }
 
 void FindPlacesWindow::close() {
-    if (!window_ || !open_)
+    if (!open_)
         return;
     XUnmapWindow(display_, window_);
     open_ = false;
@@ -179,7 +195,7 @@ void FindPlacesWindow::draw() {
     }
 }
 
-FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
+FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e, std::uint64_t now) {
     Result r;
     if (!window_ || e.xany.window != window_)
         return r;
@@ -189,7 +205,7 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
         if (e.xexpose.count == 0)
             draw();
     } else if (e.type == ClientMessage && static_cast<Atom>(e.xclient.data.l[0]) == wm_delete_) {
-        close();
+        r.msg = SetShown{Shown::Find, false};
     } else if (e.type == KeyPress) {
         XKeyEvent key = e.xkey;
         char buf[8];
@@ -197,34 +213,41 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
         const int n = XLookupString(&key, buf, sizeof buf, &sym, nullptr);
         const auto rows = static_cast<int>(std::max<std::size_t>(visible_rows(), 1));
         if (sym == XK_Return || sym == XK_KP_Enter) {
-            r.chosen = list_.current();
+            r.msg = as_msg(list_.choose(now));
         } else if (sym == XK_Escape) {
-            close();
-            return r;
+            r.msg = SetShown{Shown::Find, false};
         } else if (sym == XK_Up || sym == XK_KP_Up) {
-            list_.move(-1);
+            r.msg = as_msg(list_.by_rows(-1));
         } else if (sym == XK_Down || sym == XK_KP_Down) {
-            list_.move(1);
+            r.msg = as_msg(list_.by_rows(1));
         } else if (sym == XK_Prior || sym == XK_KP_Prior) {
-            list_.move(-rows);
+            r.msg = as_msg(list_.by_rows(-rows));
         } else if (sym == XK_Next || sym == XK_KP_Next) {
-            list_.move(rows);
+            r.msg = as_msg(list_.by_rows(rows));
         } else if (sym == XK_Tab || sym == XK_ISO_Left_Tab) {
-            list_.next_filter();
+            r.msg = SetFindFilter{next_filter(list_.filter())};
         } else if (sym == XK_BackSpace || sym == XK_Delete) {
-            list_.erase();
+            FindText text(list_.query());
+            text.erase_last();
+            r.msg = SetFindText{text};
         } else if (n == 1) {
-            list_.type(buf[0]);
+            FindText text(list_.query());
+            if (text.append(buf[0]))
+                r.msg = SetFindText{text};
         }
-        draw();
     } else if (e.type == ButtonPress) {
         const int x = e.xbutton.x, y = e.xbutton.y;
         if (e.xbutton.button == Button4 || e.xbutton.button == Button5) {
+            // Which rows are drawn is this window's business. The highlight stays on a drawn row,
+            // and that the model is told.
+            const auto before = list_.highlighted();
             list_.scroll(e.xbutton.button == Button4 ? -3 : 3, visible_rows());
+            if (list_.highlighted() != before)
+                r.msg = as_msg(list_.to_row(list_.highlighted()));
         } else if (e.xbutton.button == Button1 && y < kTabHeight) {
             const int tab = std::clamp(x / (kWidth / static_cast<int>(kTabs.size())), 0,
                                        static_cast<int>(kTabs.size()) - 1);
-            list_.set_filter(kFilters[static_cast<std::size_t>(tab)]);
+            r.msg = SetFindFilter{kFilters[static_cast<std::size_t>(tab)]};
         } else if (e.xbutton.button == Button1 && y >= list_top()) {
             const auto row = list_.top(visible_rows()) +
                              static_cast<std::size_t>((y - list_top()) / row_height());
@@ -234,8 +257,7 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
                 list_.highlight(row);
                 last_row_ = row;
                 last_click_ = e.xbutton.time;
-                if (twice)
-                    r.chosen = list_.current();
+                r.msg = twice ? as_msg(list_.choose(now)) : as_msg(list_.to_row(row));
             }
         }
         draw();

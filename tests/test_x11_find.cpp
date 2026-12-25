@@ -201,6 +201,67 @@ int main() {
         XSendEvent(app.dpy_, find, False, NoEventMask, &close);
         drain(app); // CHECKs that handle() did not ask to quit
         CHECK(!app.find_->is_open());
+
+        // The model decides (#114): the messages of a trace alone open Find, search, choose and
+        // show the card, as the reader's own keys do.
+        const auto trace = [&](const std::string& line) {
+            const auto msg = parse_message(line);
+            CHECK(msg && !app.apply(*msg));
+        };
+        trace("show find on");
+        trace("filter all");
+        trace("query new%20zealand");
+        CHECK(app.find_->is_open() && app.find_->list().query() == "new zealand");
+        const auto found = app.find_->list().current();
+        CHECK(found && name_of(app, *found) == "New Zealand");
+        if (found)
+            app.apply(*app.find_->list().choose(monotonic_ns() / 1000000ULL));
+        CHECK(app.info_.card().title == "New Zealand");
+        trace("picked none");
+        CHECK(app.info_.card().title == "Selection");
+        CHECK(found.has_value());
+        trace("picked country " + std::to_string(found ? found->index : 0));
+        CHECK(app.info_.card().title == "New Zealand");
+
+        // Searching, moving and closing are not work for the globe, even in the middle of a
+        // refinement or a held drag.
+        std::uint64_t now = monotonic_ns() / 1000000ULL;
+        for (int i = 0; i < 3 && !app.runner_.active(); ++i)
+            app.apply(Tick{now += 400});
+        app.need_redraw_ = false;
+        CHECK(app.runner_.active());
+        for (const bool held : {false, true}) {
+            if (held) {
+                app.apply(PointerDown{now += 1000, 100, 100});
+                app.apply(PointerMove{now += 10, 130, 100});
+                app.present();
+                app.need_redraw_ = false;
+                for (int i = 0; i < 3 && !app.runner_.active(); ++i)
+                    app.apply(Tick{now += 400});
+                CHECK(presentation_held(app.model_) && app.runner_.active());
+            }
+            const auto uploads = app.t_.pack_ms.size();
+            const auto before = app.model_.generation;
+            const auto wake = app.wake_at_ms_;
+            const auto* job = app.runner_.job();
+            key(app, find, XK_BackSpace);
+            type(app, find, "x");
+            key(app, find, XK_Tab);
+            key(app, find, XK_Down);
+            key(app, find, XK_Escape);
+            CHECK(!app.find_->is_open());
+            trace("show find on");
+            CHECK(app.t_.pack_ms.size() == uploads && app.model_.generation == before &&
+                  app.wake_at_ms_ == wake && app.runner_.job() == job && app.runner_.active() &&
+                  !app.need_redraw_);
+        }
+        app.apply(PointerUp{now += 10});
+
+        // Closing the controls brings back the card of the place that is still selected.
+        key(app, app.win_, XK_h);
+        CHECK(app.info_.card().title != "New Zealand" && app.model_.selection == *found);
+        key(app, app.win_, XK_Escape);
+        CHECK(app.info_.card().title == "New Zealand");
     } // the App and its windows go before the display
 
     XCloseDisplay(display);

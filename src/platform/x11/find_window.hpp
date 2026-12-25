@@ -7,15 +7,15 @@
 #include <vector>
 namespace globe {
 // The Find window (#393, first slice): a separate top-level utility window with the filter row,
-// the query field and the result list, drawn from the portable FindList. It reports a chosen
-// result; the application turns that into FindChosen. Placement is provisional (#148 decides
-// the workspace): it opens beside the toolbar.
+// the query field and the result list. The search itself is Model::find: this window turns events
+// into messages, and shows the results derived from it (FindList). Placement is provisional (#148
+// decides the workspace): it opens beside the toolbar.
 class FindPlacesWindow {
   public:
     static constexpr int kWidth = 260, kHeight = 300;
     struct Result {
         bool handled = false;
-        std::optional<Selection> chosen; // Return, or a double-click on a row
+        std::optional<Msg> msg; // what the reader asked for; send it through update()
     };
     FindPlacesWindow(Display* display, const Countries* countries, const Places* places);
     ~FindPlacesWindow();
@@ -23,20 +23,23 @@ class FindPlacesWindow {
     FindPlacesWindow& operator=(const FindPlacesWindow&) = delete;
     // Creates the window (unmapped) as a utility window for `owner`.
     void attach(Window owner, Atom wm_delete, int x, int y);
-    // Shows it, raised and focused, keeping the last query; hides it.
-    void open();
-    void close();
+    // Effects::find: shows, hides or redraws the window for `session`. `forward`: the reader asked
+    // for Find, so it is raised and takes the focus even if it is open.
+    void follow(const FindSession& session, bool forward);
     bool is_open() const { return open_; }
     Window window() const { return window_; }
     // The chrome font, from the role table; null keeps the server default. It belongs to the
     // caller.
     void set_font(XFontStruct* font);
-    Result handle(const XEvent& event);
+    // `now` is the time a choice is stamped with.
+    Result handle(const XEvent& event, std::uint64_t now);
     const FindList& list() const { return list_; }
     // Rows the list area shows at the current font.
     std::size_t visible_rows() const;
 
   private:
+    void open();
+    void close();
     void draw();
     void take_focus();
     int row_height() const;
