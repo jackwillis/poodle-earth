@@ -1,7 +1,10 @@
 # Poodle Earth user guide
 
-Poodle Earth is an offline globe for PowerPC Classic Macs. This guide covers the
-published [v0.1.2 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.2).
+Poodle Earth is an offline globe for PowerPC Classic Macs, Linux and NetBSD. This guide
+covers the published [v0.1.5 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5).
+Items marked **(unreleased)** are on `main` and not in v0.1.5. The sections up to
+[Memory and troubleshooting](#memory-and-troubleshooting) describe the Classic Mac edition;
+[Linux and NetBSD](#linux-and-netbsd) lists what differs there.
 
 ## Install from StuffIt
 
@@ -20,7 +23,7 @@ unwrapped application when that path is uncertain.
 
 ## Install from an ISO or CD
 
-Download the hybrid ISO from the [v0.1.2 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.2).
+Download the hybrid ISO from the [v0.1.5 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5).
 The [CD guide](os9-cd-image.md) describes the format and test evidence.
 
 1. In a compatible **PowerPC** Mac emulator, attach the image to the virtual
@@ -46,7 +49,9 @@ in Get Info are read-only; they become editable on the hard-disk copy after quit
 | Switch north-up / trackball dragging | `T` |
 | Switch Map / Relief | Sidebar, View menu, or plain `S` |
 | Toggle graticule / borders | `G` / `B` |
-| Toggle country names (settled views) | View > Country Names |
+| Find a country or city **(unreleased)** | Edit > Find or Command-F |
+| Toggle country names | View > Country Names |
+| Toggle city names | View > City Names |
 | Toggle night side | `D` |
 | Measure | `M`, then click two points on the globe |
 | Copy the selected information | Edit > Copy or Command-C |
@@ -56,9 +61,10 @@ in Get Info are read-only; they become editable on the hard-disk copy after quit
 Click a country or nearby city to show its information card. A selected country
 has an orange outline and dither fill. A click on the sea clears selection.
 While moving, the app draws simpler lines; after stopping, terrain fills in
-progressively and country names appear. Names hide during drag and zoom and
-can be switched off through View > Country Names. Allow refinement to finish
-before judging the final image.
+progressively and country and city names appear. In v0.1.5 names hide during drag
+and zoom. **(Unreleased)** country names follow the globe while you drag it, and
+city names return after you let go. Allow refinement to finish before judging the
+final image.
 
 ![Laos outlined on the Relief globe, with its country information in the sidebar](../site/images/os9-country-selected.png)
 
@@ -68,6 +74,24 @@ terminator seems misplaced. Measurement shows a great-circle distance and
 bearing, rather than a road route. Edit > Preferences selects metric or imperial
 units. Preferences are held for the session and are not saved to disk. The UI
 is English-only; place names are ASCII.
+
+### Find a place (unreleased)
+
+Find lists every country and city in the atlas in alphabetical order. Type part of
+a name to narrow the list, then press Return or double-click a row. The globe turns
+to center the place at the current zoom, and its information card opens.
+
+- The arrow keys and Page Up / Page Down move through the list. Tab changes between
+  all places, countries and cities. Escape closes Find.
+- A city row shows coordinates, which tell places with similar names apart.
+- Find knows only the names in the atlas, spelled as they are on the map: "United
+  States" works and "USA" does not. Type names without accents.
+- The atlas holds 177 countries and territories and 323 cities. Most cities of
+  under one million people are missing, among them Dublin, Amsterdam and Washington.
+- A chosen country is outlined. A chosen city has a small orange pointer beside its
+  dot. Click the sea to clear either one.
+- On the Classic Mac, Find closes when you choose a place, so the place is in view.
+  Open it again to see the same search. On Linux and NetBSD it stays open.
 
 ## Scale, compass and controls help
 
@@ -93,8 +117,8 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
 - **Small window or refused enlargement:** quit the app, select its hard-disk
   copy in Finder, and open File > Get Info > Memory. The default preferred size
   is 24 MB and minimum is 12 MB. Raise Preferred if enough RAM is available.
-  Window size is bounded by available application memory. v0.1.2 explains
-  a refused enlargement once per session; v0.1.0 does not show that explanation.
+  Window size is bounded by available application memory. A refused enlargement is
+  explained once per session.
 - **Application will not open:** confirm the guest is PowerPC, copy again using
   Finder or re-expand the `.sit` on the Mac, and check free memory. The original
   v0.1.0 has an AppearanceLib dependency that fails on Mac OS 8.1;
@@ -104,12 +128,17 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
   Page Up / Page Down or `+` / `-`. A wheel driver may map to those keys.
 - **Unfinished globe edge in v0.1.0:** turn or zoom to repaint.
 - **Missing island, country or city:** this compact atlas uses 1:110 million-scale
-  outlines, one-degree terrain and 302 cities. It is not a street atlas.
+  outlines, one-degree terrain and 323 cities. Being large or famous does not mean a
+  city is included. It is not a street atlas.
 
-## Unix source builds
+## Linux and NetBSD
 
-The X11 frontend shares the core but has its own toolbar and looks palette.
+Install the Linux archive by following its `INSTALL.txt`, or the NetBSD 11.1 package for
+your architecture with `pkg_add`. Then run `poodle-earth` in an X11 session.
+
+The X11 edition shares the core but has its own toolbar and looks palette.
 It accepts mouse-wheel zoom, `P` for the looks palette and F2 to restore the
-hidden toolbar. Q or Escape quits (Escape hides Controls first). Do not use
+hidden toolbar. `F` or `/` opens Find **(unreleased)**. Q or Escape quits
+(Escape hides Controls first, and closes Find when Find has the keyboard). Do not use
 Classic's Command-key instructions as an X11 shortcut reference. See
 [Contributing](../CONTRIBUTING.md) for builds and test evidence.
