@@ -116,7 +116,7 @@ int main() {
         // Typing goes there without a click: on the globe the same letters are shortcuts, and `q`
         // quits.
         CHECK(focused(app) == find);
-        CHECK(app.find_->list().results().size() == 479);
+        CHECK(app.find_->list().results().size() == 500);
         const auto index_ink = inked(app);
         CHECK(index_ink > 0);
 

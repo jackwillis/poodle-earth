@@ -42,7 +42,7 @@ InfoCard place_card(const Places& data, std::uint32_t id, CardLines& storage) {
     where.add_lat_lon(data.point(id));
     card.lines = {"City",
                   where.view(),
-                  "Wikidata, retrieved 2026-11-02",
+                  "Wikidata, retrieved Nov-Dec 2026", // the three responses in data/SOURCES.md
                   "CC0 structured geographic data",
                   "Large cities only; not every city.",
                   "wikidata.org"};
