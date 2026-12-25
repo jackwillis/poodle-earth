@@ -54,7 +54,8 @@ struct Selection {
     std::uint32_t index = 0; // row index of `kind`; 0 for Nothing (X11 defines None as a macro)
     bool operator==(const Selection&) const = default;
 };
-// The country highlighted over the map. A selected place highlights nothing and does not count.
+// The country highlighted over the map. A selected place gets a pointer instead (overlays.hpp) and
+// does not count.
 constexpr std::optional<std::uint32_t> focused_country(const Selection& selection) {
     if (selection.kind == Selection::Kind::Country)
         return selection.index;
@@ -70,6 +71,13 @@ struct View {
     std::optional<LatLon> measure_a, measure_b; // the measured points, first to last
 };
 enum class Shown : std::uint8_t { Night, Measure, CountryNames, CityNames };
+
+// The city pointed at on the map.
+constexpr std::optional<std::uint32_t> selected_place(const Selection& selection) {
+    if (selection.kind == Selection::Kind::Place)
+        return selection.index;
+    return std::nullopt;
+}
 
 constexpr unsigned kElevationLevels = 4;
 struct ElevationLevel {
@@ -194,9 +202,10 @@ struct Effects {
     // Render the view. Also set when a cancelled refinement leaves its refined frame of the old
     // generation on screen.
     bool redraw = false;
-    // What is drawn over the globe changed: the highlighted country, the night side or the measured
-    // points. Compose and show the current frame again, unless a redraw is
-    // owed: the working frame then still shows the old view, and the render brings the highlight.
+    // What is drawn over the globe changed: the selection (a country's highlight, a city's
+    // pointer), the night side or the measured points. Compose and show the current frame again,
+    // unless a redraw is owed: the working frame then still shows the old view, and the render
+    // brings the highlight.
     bool recompose = false;
     // Which names are wanted changed. Apart from recompose because each front end draws names
     // itself.

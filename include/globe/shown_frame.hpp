@@ -53,7 +53,8 @@ class ShownFrame {
     // The frame to convert for `fb`: an overlay copy if any overlay is active, else `fb` itself.
     // Map furniture and the progress bar go on the copy, or into `fb` with their rows stashed, so
     // call end() once the frame has been converted. Valid until end(). `selection` is the Model's:
-    // a Country is highlighted, Nothing draws no highlight. `view` is the Model's too.
+    // a Country is highlighted, a Place pointed at, Nothing draws neither. `view` is the Model's
+    // too.
     const Framebuffer& begin(Overlays& overlays, Framebuffer& fb, const Camera& camera,
                              std::int64_t unix_seconds, bool settled, double progress,
                              const Selection& selection, const View& view);

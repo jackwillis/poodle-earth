@@ -67,10 +67,12 @@ Bytes small_grid(Bytes bytes, unsigned width) {
     return bytes;
 }
 struct World {
-    Bytes atlas_bytes, country_bytes, grid_bytes[2];
+    Bytes atlas_bytes, country_bytes, place_bytes, grid_bytes[2];
     std::optional<Scene> scene;
     std::optional<Countries> countries;
     std::optional<CountryScene> country_scene;
+    std::optional<Places> places;
+    std::optional<PlaceScene> place_scene;
     std::optional<TerrainScene> grids[2];
     bool load(const std::string& root) {
         atlas_bytes = atlas_util::make_atlas(
@@ -79,11 +81,14 @@ struct World {
         const auto header = read_file(root + "/data/elevation-1deg.gelv");
         const auto atlas = Atlas::parse(atlas_bytes.data(), atlas_bytes.size());
         countries = Countries::parse(country_bytes.data(), country_bytes.size());
-        CHECK(atlas && countries && header.size() >= 552);
-        if (!atlas || !countries || header.size() < 552)
+        place_bytes = read_file(root + "/data/cities.gplc");
+        places = Places::parse(place_bytes.data(), place_bytes.size());
+        CHECK(atlas && countries && places && header.size() >= 552);
+        if (!atlas || !countries || !places || header.size() < 552)
             return false;
         scene = Scene::create(*atlas);
         country_scene = CountryScene::create(*countries);
+        place_scene = PlaceScene::create(*places);
         for (unsigned i = 0; i < 2; ++i) {
             grid_bytes[i] = small_grid(header, i == 0 ? 36 : 72);
             const auto grid = Elevation::parse(grid_bytes[i].data(), grid_bytes[i].size());
@@ -92,7 +97,7 @@ struct World {
                 return false;
             grids[i] = TerrainScene::create(*grid);
         }
-        return scene && country_scene && grids[0] && grids[1];
+        return scene && country_scene && place_scene && grids[0] && grids[1];
     }
 };
 
@@ -110,10 +115,11 @@ enum class Fault : std::uint8_t {
     LoseWake,            // a requested wake is dropped
     ForgetDeferred,      // an overlay changed during a hold is not marked as withheld
     ResizeKeepsApproval, // a new surface keeps the old one's approval
+    CityMarkStale,       // only a changed country is shown, not a changed city (#394)
 };
 constexpr const char* kFaultNames[] = {
-    "none",         "keep job",  "held convert",    "drop release",
-    "early reshow", "lose wake", "forget deferred", "resize keeps approval"};
+    "none",      "keep job",        "held convert",          "drop release",   "early reshow",
+    "lose wake", "forget deferred", "resize keeps approval", "city mark stale"};
 
 struct Rng {
     std::uint32_t state;
@@ -137,7 +143,8 @@ class Sim {
         for (unsigned i = 0; i < levels; ++i)
             update(model_, RegisterElevation{i, world.grids[i]->grid().width(),
                                              world.grids[i]->grid().height()});
-        overlays_.attach(&*world.countries, &*world.country_scene, nullptr, nullptr);
+        overlays_.attach(&*world.countries, &*world.country_scene, &*world.places,
+                         &*world.place_scene);
         image_.assign(area(), 0);
         window_ = image_;
         send(Tick{now_});
@@ -153,7 +160,7 @@ class Sim {
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
-        const auto focus = focused_country(model_.selection);
+        const Selection selection = model_.selection;
         const View view = model_.view;
         if (!std::holds_alternative<SetPreferences>(msg))
             sent_.push_back(msg); // a preference has no trace form
@@ -165,11 +172,10 @@ class Sim {
                "a cancelled refined frame is not replaced");
         const bool relabelled = view.country_names != model_.view.country_names ||
                                 view.city_names != model_.view.city_names;
-        expect(fx.recompose ==
-                   (focused_country(model_.selection) != focus || view.night != model_.view.night ||
-                    view.measuring != model_.view.measuring ||
-                    !same_point(view.measure_a, model_.view.measure_a) ||
-                    !same_point(view.measure_b, model_.view.measure_b)),
+        expect(fx.recompose == (model_.selection != selection || view.night != model_.view.night ||
+                                view.measuring != model_.view.measuring ||
+                                !same_point(view.measure_a, model_.view.measure_a) ||
+                                !same_point(view.measure_b, model_.view.measure_b)),
                "recompose differs from what is drawn over the globe");
         expect(fx.relabel == relabelled, "relabel differs from the names wanted");
         if (fx.recompose && fault_ == Fault::ReshowBeforeRender)
@@ -184,7 +190,9 @@ class Sim {
             expect(runner_.start(model_, &*fb_, terrain()), "a job was refused");
         }
         redraw_ |= fx.redraw;
-        if ((fx.recompose && fault_ != Fault::ReshowBeforeRender) || fx.relabel)
+        const bool ignored = fault_ == Fault::CityMarkStale && selection != model_.selection &&
+                             focused_country(selection) == focused_country(model_.selection);
+        if ((fx.recompose && !ignored && fault_ != Fault::ReshowBeforeRender) || fx.relabel)
             reshow();
         if (std::holds_alternative<PointerUp>(msg) && fault_ != Fault::DropRelease &&
             retained_publish_on_release(was_held, model_.stage == QualityStage::Moving, ahead_,
@@ -430,7 +438,8 @@ class Sim {
             fx = update(model, RefinementFinished{model.generation, model.refine_level});
         }
         Overlays overlays;
-        overlays.attach(&*world_.countries, &*world_.country_scene, nullptr, nullptr);
+        overlays.attach(&*world_.countries, &*world_.country_scene, &*world_.places,
+                        &*world_.place_scene);
         ShownFrame shown;
         const auto& frame = shown.begin(overlays, *fb, model.camera, kWallClock, true, -1.0,
                                         model.selection, model.view);

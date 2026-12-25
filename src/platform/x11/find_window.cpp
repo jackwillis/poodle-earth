@@ -52,7 +52,22 @@ void FindPlacesWindow::open() {
         return;
     XMapRaised(display_, window_);
     open_ = true;
+    wants_focus_ = true; // taken once the window can be seen: see take_focus()
+    take_focus();
     draw();
+}
+
+// Typing goes to Find as soon as it opens. Without this, a window manager that leaves the focus
+// where it was (or gives it to the window under the pointer) sends the name to the globe, where
+// its letters are shortcuts and `q` quits. X refuses the focus for a window that is not viewable
+// yet, so an opening window asks again at its first Expose.
+void FindPlacesWindow::take_focus() {
+    XWindowAttributes attributes{};
+    if (!wants_focus_ || XGetWindowAttributes(display_, window_, &attributes) == 0 ||
+        attributes.map_state != IsViewable)
+        return;
+    XSetInputFocus(display_, window_, RevertToParent, CurrentTime);
+    wants_focus_ = false;
 }
 
 void FindPlacesWindow::close() {
@@ -60,6 +75,7 @@ void FindPlacesWindow::close() {
         return;
     XUnmapWindow(display_, window_);
     open_ = false;
+    wants_focus_ = false;
 }
 
 void FindPlacesWindow::set_font(XFontStruct* font) {
@@ -169,6 +185,7 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
         return r;
     r.handled = true;
     if (e.type == Expose) {
+        take_focus();
         if (e.xexpose.count == 0)
             draw();
     } else if (e.type == ClientMessage && static_cast<Atom>(e.xclient.data.l[0]) == wm_delete_) {
