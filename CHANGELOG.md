@@ -16,6 +16,10 @@ remain under **Unreleased** until the release is published.
   shows its Natural Earth region (five countries so far); other countries keep
   the source note. The city card's source line now gives the 2026-11-02
   retrieval date instead of the earlier starter snapshot's.
+- A selected city is marked on the globe by a small orange pointer beside its
+  dot, whether it was clicked or chosen in Find. Country names step aside for
+  the pointer. Clicking the sea clears the pointer and the city's card, as it
+  already did for a country.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.

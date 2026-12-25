@@ -78,7 +78,7 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
     card_ready_ = true;
 }
 Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
-                                      const Selection& current) {
+                                      const Selection& current, const InfoCard& shown) {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
@@ -93,7 +93,6 @@ Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
         return {};
     const auto city = place_scene_ != nullptr ? place_scene_->pick(camera, at) : std::nullopt;
     const auto id = country_scene_->pick(from_unit_vector(world));
-    const auto before = focused_country(current);
     // A place card, or the sea, clears the country focus.
     Selection picked;
     if (city)
@@ -106,7 +105,8 @@ Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
     } else if (id) {
         card_ = country_card(*countries_, *id, card_lines_);
         card_ready_ = true;
-    } else if (before) {
+    } else if (current.kind == Selection::Kind::Country ||
+               (current.kind == Selection::Kind::Place && shown.title != tr(Str::Distance))) {
         card_ = nothing_selected_card(); // the click cleared a selection
         card_ready_ = true;
     }
@@ -137,9 +137,10 @@ std::optional<InfoCard> Overlays::take_card() {
 Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
                                std::int64_t unix_seconds, bool quick, const Selection& selection) {
     const auto focus = focused_country(selection);
+    const auto place = pointed_place(selection);
     const auto a = measure_a_;
     const auto b = measure_b_;
-    if (!night_ && !focus.has_value() && !a.has_value())
+    if (!active(selection))
         return nullptr;
     if (copy_.has_value() && (copy_->width() != frame.width() || copy_->height() != frame.height()))
         copy_.reset();
@@ -170,6 +171,8 @@ Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
                                 highlight_scratch_);
         draw_country_outline(out, camera, *countries_, *focus, kCountryHighlight);
     }
+    if (place.has_value())
+        place_scene_->draw_pointer(out, camera, *place, kCountryHighlight);
     return &out;
 }
 } // namespace globe
