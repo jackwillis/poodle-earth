@@ -148,31 +148,37 @@ class Sim {
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
         const auto focus = focused_country(model_.selection);
-        Effects fx = update(model_, msg);
-        const bool refocused = focused_country(model_.selection) != focus;
-        if (refocused && fault_ == Fault::ReshowBeforeRender)
+        const Effects fx = update(model_, msg);
+        // What each adapter used to work out for itself by comparing the model before and after.
+        const bool cancelled = model_.generation != generation;
+        expect(fx.cancel_refinement == cancelled, "cancel differs from the generation change");
+        expect(fx.redraw || !cancelled || stage != QualityStage::Refine,
+               "a cancelled refined frame is not replaced");
+        expect(fx.recompose == (focused_country(model_.selection) != focus),
+               "recompose differs from the highlight change");
+        if (fx.recompose && fault_ == Fault::ReshowBeforeRender)
             reshow();
-        if (model_.generation != generation && fault_ != Fault::KeepJob) {
+        if (fx.cancel_refinement && fault_ != Fault::KeepJob) {
             classic_.cancel();
             runner_.cancel(&*fb_, model_.camera);
-            if (stage == QualityStage::Refine)
-                fx.redraw = true;
         }
         if (fx.refine) {
             if (!presentation_held(model_))
                 ahead_ = false;
             expect(runner_.start(model_, &*fb_, terrain()), "a job was refused");
         }
-        if (fx.redraw && (std::holds_alternative<Resize>(msg)))
-            fx.wake_after_ms = update(model_, Tick{now_}).wake_after_ms;
         redraw_ |= fx.redraw;
-        if (refocused && fault_ != Fault::ReshowBeforeRender)
+        if (fx.recompose && fault_ != Fault::ReshowBeforeRender)
             reshow();
         if (std::holds_alternative<PointerUp>(msg) && fault_ != Fault::DropRelease &&
             retained_publish_on_release(was_held, model_.stage == QualityStage::Moving, ahead_,
                                         redraw_, can_present()))
             publish();
-        if (fx.wake_after_ms != 0 && fault_ != Fault::LoseWake)
+        expect(!(fx.redraw && model_.stage_needs_time) || std::holds_alternative<Resize>(msg),
+               "only a resize or a registration waits for the clock");
+        if (fx.redraw && model_.stage_needs_time)
+            send(Tick{now_}); // starts the settle clock; it asks for the wake
+        else if (fx.wake_after_ms != 0 && fault_ != Fault::LoseWake)
             wake_ = now_ + fx.wake_after_ms;
         if (fx.pick) {
             const auto click = overlays_.click(model_.camera, fx.pick_at, model_.selection);
@@ -214,7 +220,7 @@ class Sim {
         auto fb = Framebuffer::create(width, height);
         runner_.cancel(nullptr, model_.camera);
         classic_.cancel();
-        fb_ = std::move(fb);
+        fb_.emplace(std::move(*fb));
         rendered_.reset();
         if (fault_ != Fault::ResizeKeepsApproval)
             approved_ = false;

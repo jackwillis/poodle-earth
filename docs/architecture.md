@@ -14,10 +14,20 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 | `tools` | Modern pack builders, embedded resources, policy/portability checks, edition builds and size experiments |
 
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
-such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
-packed XImage when a frame is valid and redraws native labels when `labels_ready` or
+such as redraw, present-only, pick, refinement and wake requests. It also says when work already
+started is obsolete (`cancel_refinement`, set exactly when the generation changes) and when the
+highlighted country changed (`recompose`), so an adapter need not compare the model before and
+after a message. X11 acts on these; Classic still works both out for itself (#256). A Resize or
+RegisterElevation carries no time, so the adapter sends a Tick right after one that is accepted
+(`stage_needs_time`). X11 Expose is a `Repaint` message: the adapter resends the retained packed
+XImage when a frame is valid and redraws native labels when `labels_ready` or
 `country_labels_during_drag` allows them.
 Classic update events use their own presentation path.
+
+`tests/test_lifecycle.cpp` runs generated input through `update()`, `RefineRunner` and
+`ShownFrame` with one simulated adapter that shows whole frames, as X11 does, and one that shows
+row slices, as Classic does. It checks what each may show and when. Faulty adapters in the same
+file must fail it. A new front end can be checked against the same rules.
 
 ### Compositing order
 
