@@ -7,7 +7,8 @@ remain under **Unreleased** until the release is published.
 
 - Find a country or city by name, or browse every place in the atlas: `F` or `/`
   on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
-  selects it and centers the globe on it.
+  selects it and centers the globe on it. On X11, Find takes the keyboard when it
+  opens, so a name typed at once is not read as globe shortcuts.
 - Tanzania is labelled Tanzania rather than "United Republic of Tanzania".
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 - Berlin replaces the historical East Berlin record in the city pack.
