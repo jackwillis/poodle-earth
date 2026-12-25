@@ -172,13 +172,13 @@ def main(cache, output):
     production = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(production)
     old_rows = json.loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
-    old = production.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
+    old = production.capped_source(ROOT/'data/wikidata-cities-large-20261102.json')
     old_ids = {f'Q{r[0]}' for r in old}
     recipes = json.loads((ATLAS/'editions/recipes.json').read_text())
     candidates = {edition: select_places(places, recipes[edition]) for edition in ('compact','standard','expanded')}
     b = data['ne_50m_populated_places']
     strategy = {'A': {'records':len(old), 'source_rows':len(old_rows), 'snapshot_country_ids':len({r['country']['value'] for r in old_rows if 'country' in r and r['item']['value'].rsplit('/',1)[1] in old_ids}),
-                      'names':[r[1] for r in sorted(old)], 'note':'Exact production builder; country IDs are Wikidata, not comparable to ADM0 count without a crosswalk.'},
+                      'names':[r[1] for r in sorted(old)], 'note':'Exact production builder, before the reviewed additions of 2026-12-25; country IDs are Wikidata, not comparable to ADM0 count without a crosswalk.'},
                 'B': place_metrics(b), 'C': place_metrics([(r,p) for r,p,reasons in candidates['standard']])}
     comparisons = []
     for qid in required['places']:

@@ -112,6 +112,8 @@ int main(int argc, char** argv) {
             const char* name;
             const char* line;
         } expect[] = {{18808, "Pyongyang", "Coordinates: 39.02 N, 125.75 E"},
+                      {90, "Paris", "Coordinates: 48.86 N, 2.35 E"},
+                      {8646, "Hong Kong", "Coordinates: 22.28 N, 114.16 E"},
                       {174, "Sao Paulo", "Coordinates: 23.55 S, 46.63 W"},
                       {3130, "Sydney", "Coordinates: 33.87 S, 151.21 E"},
                       {1297, "Chicago", "Coordinates: 41.88 N, 87.63 W"}};
@@ -125,6 +127,7 @@ int main(int argc, char** argv) {
                 continue;
             const auto card = place_card(*cities, *row, storage);
             CHECK(card.title == e.name && card.lines[1] == e.line);
+            CHECK(card.lines[2] == "Wikidata, retrieved Nov-Dec 2026");
             for (unsigned i = 0; i < card.line_count; ++i) {
                 CHECK(card.lines[i].find("opulation") == std::string_view::npos);
                 for (const char ch : card.lines[i])
