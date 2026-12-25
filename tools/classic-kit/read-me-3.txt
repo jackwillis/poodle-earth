@@ -1,0 +1,14 @@
+POODLE EARTH, RUN 3 OF 4: WHAT NAMES COST (a few minutes)
+
+1. Drag this whole folder to the hard disk. Keep its files together.
+2. Quit other programs. Open "Poodle Earth" in this folder.
+3. Hands off the mouse and keyboard. You need not watch. The globe
+   makes the same turn nine times, some with country names and
+   some without, and quits by itself.
+4. Keep the new file PoodleEarth-timing.jsonl.
+
+If you did watch: were the turns with names as smooth as the ones
+without?   yes / no / not sure
+
+If it has not quit after 10 minutes, press Command-Q. Keep the file
+anyway. That run is inconclusive, which is not a failure.

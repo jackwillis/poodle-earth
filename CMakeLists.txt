@@ -81,6 +81,7 @@ target_include_directories(globe-grid-vector-bench PRIVATE src/render)
 target_link_libraries(globe-grid-vector-bench PRIVATE globe_core globe_clock_posix)
 
 find_package(Python3 COMPONENTS Interpreter)
+find_package(Git QUIET)
 if(Python3_FOUND)
   add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/embedded_atlas.cpp
@@ -266,6 +267,10 @@ if(GLOBE_BUILD_TESTS)
       $<TARGET_FILE:test_trace_replay>)
     add_test(NAME classic_names_cost COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_SOURCE_DIR}/tests/test_classic_names_cost.py $<TARGET_FILE:test_trace_replay>)
+    if(Git_FOUND)
+      add_test(NAME classic_kit COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_SOURCE_DIR}/tests/test_classic_kit.py $<TARGET_FILE:test_trace_replay>)
+    endif()
   endif()
   if(TARGET globe-bench AND Python3_FOUND)
     add_test(NAME bench_memory COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_bench_memory.py

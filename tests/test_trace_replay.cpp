@@ -519,6 +519,19 @@ void test_names_cost(const std::string& root) {
     std::vector<Msg> out;
     CHECK(!load_trace(text, out, true).ok); // X11 --strict-script refuses it
 }
+// The other two traces of the acceptance kit (tools/classic-kit) also run to the end, and the held
+// one gets both of its uncovers and publishes nothing until the release.
+void test_kit_traces(const std::string& root) {
+    for (const char* name : {"smoke.txt", "held_drag.txt"}) {
+        Session s;
+        s.run(read_text(root + "/tests/classic-replay/" + name), {});
+        CHECK(s.replay.outcome() == ReplayOutcome::Completed && s.quit_cleanly);
+        CHECK(s.screen_whole == std::vector<bool>(s.waits.size(), true));
+        CHECK(s.log.dropped() == 0 && s.drags == 1);
+        if (std::strcmp(name, "held_drag.txt") == 0)
+            CHECK(s.updates == 2 && s.settles == 2);
+    }
+}
 int emit(std::string_view name, const char* trace) {
     Options options;
     std::string text = kTwoWaits;
@@ -556,6 +569,7 @@ int main(int argc, char** argv) {
     if (argc > 1) {
         test_fixtures(argv[1]);
         test_names_cost(argv[1]);
+        test_kit_traces(argv[1]);
     }
     return TEST_MAIN_RESULT();
 }

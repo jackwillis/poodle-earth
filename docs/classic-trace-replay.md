@@ -17,6 +17,9 @@ With no trace file the program runs as usual. A trace that is refused is not rep
 program logs why and quits. If the log cannot be written, nothing is replayed, and the window title
 says "log off".
 
+`tools/classic-kit/` packs a timing build, three traces, instructions and the judging scripts into one
+kit for a session on a Mac ([how to make it](../tools/classic-kit/README.md)).
+
 ## The trace
 
 An ordinary trace (`include/globe/trace.hpp`), up to 32 KB, with any line ends, plus two lines that

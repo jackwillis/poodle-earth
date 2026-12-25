@@ -1,0 +1,18 @@
+# Held drag (#267): settle, turn, then hold still for 20 s with the button down.
+# Uncovers arrive 10 s and 15 s into the hold. The release comes at 20 s.
+wait settled 120000
+down 1000 300 300
+move 1040 322 302
+move 1080 350 305
+move 1120 380 309
+move 1160 405 312
+tick 11160
+expose
+tick 16160
+expose
+tick 21160
+up 21160
+wait settled 120000
+# Leave the finished picture up for 5 s before quitting.
+tick 21200
+tick 26200

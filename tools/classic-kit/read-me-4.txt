@@ -1,0 +1,20 @@
+POODLE EARTH, RUN 4 OF 4: COVER THE GLOBE (about 1 minute)
+
+This one is by hand. There is no trace in this folder, so Poodle
+Earth runs normally and does not quit by itself.
+
+1. Drag this whole folder to the hard disk and open the folder.
+2. Open "Poodle Earth" and wait until the globe is finished.
+3. Choose Finder from the Application menu (top right corner).
+4. Drag this folder's window over the globe, let go, then drag it
+   off again. Do that twice, over different parts of the globe.
+5. Before you click on Poodle Earth, answer yes, no or not sure:
+
+   Q4. Was every part that had been covered drawn again, with
+       nothing blank, smeared or left behind?
+
+   Q4b. Is there a thin line across the bottom of the globe, through
+       the scale bar? The hoped-for answer is no. Note it here, and
+       answer Q4 for everything else.
+
+6. Click on the globe and press Command-Q.
