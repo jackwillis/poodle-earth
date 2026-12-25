@@ -157,7 +157,8 @@ struct Driver {
         overlays.attach(&*app.countries_, &*app.country_scene_, &*app.places_, &*app.place_scene_);
         // Night follows the wall clock, so it is left out of the comparison: see run().
         ShownFrame shown;
-        const auto& frame = shown.begin(overlays, *fb, m.camera, 0, true, -1.0, m.selection, m.view);
+        const auto& frame =
+            shown.begin(overlays, *fb, m.camera, 0, true, -1.0, m.selection, m.view);
         const auto stride = static_cast<std::size_t>(app.image_->bytes_per_line);
         std::vector<std::uint8_t> want(stride * static_cast<std::size_t>(frame.height()));
         CHECK(convert_pixels_generic(frame, app.format_, want.data(), stride));
