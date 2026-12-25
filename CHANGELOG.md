@@ -5,7 +5,7 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
-- Find a country or city by name, or browse every place in the atlas: `F` or `/`
+- **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
   on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
   selects it and centers the globe on it. On X11, Find takes the keyboard when it
   opens, so a name typed at once is not read as globe shortcuts.

@@ -1,8 +1,7 @@
 # Poodle Earth user guide
 
 Poodle Earth is an offline globe for PowerPC Classic Macs, Linux and NetBSD. This guide
-covers the published [v0.1.5 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5).
-Items marked **(unreleased)** are on `main` and not in v0.1.5. The sections up to
+describes v0.1.6. Published versions are on the [releases page](https://github.com/jackwillis/poodle-earth/releases). The sections up to
 [Memory and troubleshooting](#memory-and-troubleshooting) describe the Classic Mac edition;
 [Linux and NetBSD](#linux-and-netbsd) lists what differs there.
 
@@ -23,7 +22,7 @@ unwrapped application when that path is uncertain.
 
 ## Install from an ISO or CD
 
-Download the hybrid ISO from the [v0.1.5 release](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5).
+Download the hybrid ISO from the [releases page](https://github.com/jackwillis/poodle-earth/releases).
 The [CD guide](os9-cd-image.md) describes the format and test evidence.
 
 1. In a compatible **PowerPC** Mac emulator, attach the image to the virtual
@@ -49,7 +48,7 @@ in Get Info are read-only; they become editable on the hard-disk copy after quit
 | Switch north-up / trackball dragging | `T` |
 | Switch Map / Relief | Sidebar, View menu, or plain `S` |
 | Toggle graticule / borders | `G` / `B` |
-| Find a country or city **(unreleased)** | Edit > Find or Command-F |
+| Find a country or city | Edit > Find or Command-F |
 | Toggle country names | View > Country Names |
 | Toggle city names | View > City Names |
 | Toggle night side | `D` |
@@ -61,9 +60,8 @@ in Get Info are read-only; they become editable on the hard-disk copy after quit
 Click a country or nearby city to show its information card. A selected country
 has an orange outline and dither fill. A click on the sea clears selection.
 While moving, the app draws simpler lines; after stopping, terrain fills in
-progressively and country and city names appear. In v0.1.5 names hide during drag
-and zoom. **(Unreleased)** country names follow the globe while you drag it, and
-city names return after you let go. Allow refinement to finish before judging the
+progressively and country and city names appear. Country names follow the globe
+while you drag it, and city names return after you let go. Allow refinement to finish before judging the
 final image.
 
 ![Laos outlined on the Relief globe, with its country information in the sidebar](../site/images/os9-country-selected.png)
@@ -75,7 +73,7 @@ bearing, rather than a road route. Edit > Preferences selects metric or imperial
 units. Preferences are held for the session and are not saved to disk. The UI
 is English-only; place names are ASCII.
 
-### Find a place (unreleased)
+### Find a place
 
 Find lists every country and city in the atlas in alphabetical order. Type part of
 a name to narrow the list, then press Return or double-click a row. The globe turns
@@ -138,7 +136,7 @@ your architecture with `pkg_add`. Then run `poodle-earth` in an X11 session.
 
 The X11 edition shares the core but has its own toolbar and looks palette.
 It accepts mouse-wheel zoom, `P` for the looks palette and F2 to restore the
-hidden toolbar. `F` or `/` opens Find **(unreleased)**. Q or Escape quits
+hidden toolbar. `F` or `/` opens Find. Q or Escape quits
 (Escape hides Controls first, and closes Find when Find has the keyboard). Do not use
 Classic's Command-key instructions as an X11 shortcut reference. See
 [Contributing](../CONTRIBUTING.md) for builds and test evidence.
