@@ -78,7 +78,7 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
     card_ready_ = true;
 }
 Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
-                                      const Selection& current) {
+                                      const Selection& current, const InfoCard& shown) {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
@@ -105,7 +105,8 @@ Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
     } else if (id) {
         card_ = country_card(*countries_, *id, card_lines_);
         card_ready_ = true;
-    } else if (current.kind != Selection::Kind::Nothing) {
+    } else if (current.kind == Selection::Kind::Country ||
+               (current.kind == Selection::Kind::Place && shown.title != tr(Str::Distance))) {
         card_ = nothing_selected_card(); // the click cleared a selection
         card_ready_ = true;
     }

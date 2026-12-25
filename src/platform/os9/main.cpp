@@ -1128,7 +1128,7 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto result = overlays_.click(model_.camera, at, model_.selection, sidebar_.card());
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);

@@ -442,7 +442,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto result = overlays_.click(model_.camera, at, model_.selection, info_.card());
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             info_.show(*card);

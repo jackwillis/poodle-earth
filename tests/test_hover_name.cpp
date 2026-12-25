@@ -235,6 +235,32 @@ int main(int argc, char** argv) {
         CHECK(cleared && cleared->title == "Selection");
         CHECK(!click(full, m, sea) && !full.take_card());
 
+        // A distance card is not the selected place's card. Measuring with a place selected shows
+        // it and keeps the selection; leaving Measure and clearing the place leaves it on screen.
+        update(m, PickResolved{place_zero});
+        full.toggle_measure();
+        CHECK(click(full, m, where(0, 40)) && !full.take_card());
+        CHECK(click(full, m, sea) && m.selection == place_zero);
+        const auto distance = full.take_card();
+        CHECK(distance && distance->title == "Distance" && distance->line_count == 4);
+        full.toggle_measure();
+        CHECK(!full.take_card() && m.selection == place_zero);
+        if (distance) {
+            const auto kept = full.click(view, sea, m.selection, *distance);
+            CHECK(kept.picked && *kept.picked == Selection{} && !full.take_card());
+            // The first line is still the measurement's: the click did not reuse its text.
+            CHECK(distance->lines[0].substr(0, 4) == "From");
+            // A country's highlight clears to "nothing selected" over a distance card, as before.
+            CHECK(full.click(view, sea, {Selection::Kind::Country, 2}, *distance).picked);
+            const auto after_country = full.take_card();
+            CHECK(after_country && after_country->title == "Selection");
+        }
+        // Find can put the place's own card up after a measurement. That card is cleared.
+        CardLines found_lines{};
+        CHECK(full.click(view, sea, m.selection, place_card(*dot_places, 0, found_lines)).picked);
+        const auto after_find = full.take_card();
+        CHECK(after_find && after_find->title == "Selection");
+
         // A place hit with the place scene attached but no place table: the place still wins the
         // pick and clears a country focus, but there is no place card, so the card falls through
         // to the country under the pointer.

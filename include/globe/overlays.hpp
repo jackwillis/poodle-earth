@@ -56,7 +56,10 @@ class Overlays {
     // A click that survived the double-click wait, at screen point `at`, given the Model's current
     // selection. Handles measuring, places and countries; this class keeps no selection. A card to
     // show, if any, is taken with `take_card` (its text stays valid until the next click).
-    ClickResult click(const Camera& camera, ScreenPoint at, const Selection& current);
+    // `shown` is the card on screen, which can come from elsewhere (Find, help). Clearing a place
+    // leaves a distance card there: it is not the place's card.
+    ClickResult click(const Camera& camera, ScreenPoint at, const Selection& current,
+                      const InfoCard& shown = {});
     // Whether a click at `at` would do something beyond starting a drag: while measuring, anywhere
     // on the globe; otherwise on a place. Countries are not counted (an owner decision still
     // open), and no country test runs here, so this is cheap enough for every pointer motion.
