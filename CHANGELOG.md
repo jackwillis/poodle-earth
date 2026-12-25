@@ -28,10 +28,15 @@ remain under **Unreleased** until the release is published.
   afresh every fourth frame; between choices the names already shown move with
   the globe. City names return when refinement is visible after release.
   X11 stats and Classic timing builds report drag-label work.
+- Classic timing builds (not releases) log each drag's frame times and the
+  work of its country names, and a replayed trace can turn country names on or
+  off to compare the two.
 - On Classic Mac OS, uncovering the globe during a held drag restores the
   retained image. Overlay changes can wait for the next globe presentation.
 - X11: choosing a country in Find no longer flashes the new country's outline
   over the old view before the globe turns.
+- On Classic Mac OS, a thin line no longer crosses the bottom of the globe after
+  the window is uncovered, activated or deactivated.
 
 ## 0.1.5 — 2026-12-15
 

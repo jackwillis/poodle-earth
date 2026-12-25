@@ -148,8 +148,10 @@ void Sidebar::draw() {
     draw_rows();
     draw_card();
     DrawControls(window_);
-    ClipRect(&window_->portRect);
+    // DrawGrowIcon also draws the scroll-bar borders across the whole window, so it runs while the
+    // clip is still the sidebar, which holds the grow box: no line crosses the globe (#267).
     DrawGrowIcon(window_);
+    ClipRect(&window_->portRect);
 }
 int Sidebar::mouse_down(Point local) {
     if (!window_ || !PtInRect(local, &area_))
