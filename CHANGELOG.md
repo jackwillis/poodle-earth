@@ -5,17 +5,20 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
-- Find a country or city by name, or browse every place in the atlas: `F` or `/`
+- **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
   on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
   selects it and centers the globe on it. On X11, Find takes the keyboard when it
   opens, so a name typed at once is not read as globe shortcuts.
 - Tanzania is labelled Tanzania rather than "United Republic of Tanzania".
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 - Berlin replaces the historical East Berlin record in the city pack.
+- Twenty-one more large cities, 323 in all: Addis Ababa, Budapest, Buenos Aires,
+  Chennai, Delhi, Dhaka, Hong Kong, Jakarta, Kinshasa, Kolkata, Kyiv, Los Angeles,
+  Mecca, Montevideo, Montreal, Osaka, Paris, Riyadh, Tehran, Ulaanbaatar and Vienna.
 - A city's information card shows its coordinates. A reviewed country's card
   shows its Natural Earth region (five countries so far); other countries keep
-  the source note. The city card's source line now gives the 2026-11-02
-  retrieval date instead of the earlier starter snapshot's.
+  the source note. The city card's source line now says when the city data were
+  retrieved, November to December 2026.
 - A selected city is marked on the globe by a small orange pointer beside its
   dot, whether it was clicked or chosen in Find. Country names step aside for
   the pointer. Clicking the sea clears the pointer and the city's card, as it
@@ -27,8 +30,9 @@ remain under **Unreleased** until the release is published.
   the pointer on release, or restarts refinement of a finished view. A place
   chosen in Find is no longer replaced by a click made just before it.
 - The X11 edition settles in one pass, as the Classic edition does. It no
-  longer has built-in half-degree terrain; to see finer terrain when zoomed
-  in, load `--elevation data/elevation-0.5deg.gelv`.
+  longer has built-in half-degree terrain, so coasts and islands look coarser
+  when zoomed in. The finer file is in the source archive: run
+  `poodle-earth --elevation data/elevation-0.5deg.gelv` from there.
 - On X11, a long information-card title wraps onto a second row instead of
   being cut off at the card's edge.
 - On the Classic Mac, the information-card heading is set in Helvetica Bold

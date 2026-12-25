@@ -43,7 +43,7 @@ std::string_view find_row_text(Selection selection, const Countries* countries,
                                const Places* places, std::span<char> out);
 
 // The no-match message, written into `out`:
-//   Nothing in this atlas is called "Madison". It has 177 countries and territories and 302
+//   Nothing in this atlas is called "Madison". It has 177 countries and territories and 323
 //   cities.
 std::string_view find_none_text(std::string_view query, const Countries* countries,
                                 const Places* places, std::span<char> out);
