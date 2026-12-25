@@ -88,10 +88,10 @@ to center the place at the current zoom, and its information card opens.
   States" works and "USA" does not. Type names without accents.
 - The atlas holds 177 countries and territories and 302 cities. Some famous cities,
   among them Paris, Los Angeles, Delhi and Buenos Aires, are missing.
-- A chosen country is outlined. A chosen city is at the center of the globe but has
-  no mark of its own.
-- On a small screen the Find window can cover the center of the globe. Drag it aside
-  or press Escape to see the place.
+- A chosen country is outlined. A chosen city has a small orange pointer beside its
+  dot. Click the sea to clear either one.
+- On the Classic Mac, Find closes when you choose a place, so the place is in view.
+  Open it again to see the same search. On Linux and NetBSD it stays open.
 
 ## Scale, compass and controls help
 
