@@ -343,6 +343,31 @@ Model initial_model(int width, int height) {
 
 namespace {
 
+bool& shown_flag(View& view, Shown which) {
+    switch (which) {
+    case Shown::Night:
+        return view.night;
+    case Shown::Measure:
+        return view.measuring;
+    case Shown::CountryNames:
+        return view.country_names;
+    case Shown::CityNames:
+        break;
+    }
+    return view.city_names;
+}
+// The first click of a measurement starts it, the second ends it, a third starts another.
+void place_measure_point(View& view, const Camera& camera, ScreenPoint at) {
+    const Vec3 v = unproject_to_sphere(camera, at);
+    const LatLon p = from_unit_vector(camera.right * v.x + camera.up * v.y + camera.forward * v.z);
+    if (view.measure_a && !view.measure_b) {
+        view.measure_b = p;
+    } else {
+        view.measure_a = p;
+        view.measure_b.reset();
+    }
+}
+
 template <typename Message>
 void update_message(Model& model, const Message& message, Effects& fx, bool& input,
                     std::uint64_t& input_ms) {
@@ -489,8 +514,14 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         if (model.pick_pending) {
             if (message.time_ms >= model.pick_due_ms) {
                 model.pick_pending = false;
-                fx.pick = true;
-                fx.pick_at = model.pick_pos;
+                if (!model.view.measuring) {
+                    fx.pick = true;
+                    fx.pick_at = model.pick_pos;
+                } else if (on_globe(model.camera, model.pick_pos)) {
+                    place_measure_point(model.view, model.camera, model.pick_pos);
+                    fx.recompose = true;
+                    fx.measured = model.view.measure_b.has_value();
+                }
             } else {
                 const auto left = static_cast<std::uint32_t>(model.pick_due_ms - message.time_ms);
                 fx.wake_after_ms = fx.wake_after_ms != 0 ? std::min(fx.wake_after_ms, left) : left;
@@ -527,7 +558,22 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
             fx.wake_after_ms = kSettleDelayMs;
         }
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
-        model.prefs = message.prefs; // only text and units change: no redraw, no new generation
+        // Only text and units change: no redraw, no new generation.
+        fx.measured = message.prefs.units != model.prefs.units && model.view.measure_b.has_value();
+        model.prefs = message.prefs;
+    } else if constexpr (std::is_same_v<Message, SetShown>) {
+        bool& shown = shown_flag(model.view, message.which);
+        if (shown != message.on) {
+            shown = message.on;
+            const bool names =
+                message.which == Shown::CountryNames || message.which == Shown::CityNames;
+            fx.relabel = names;
+            fx.recompose = !names;
+            if (message.which == Shown::Measure && !message.on) {
+                model.view.measure_a.reset();
+                model.view.measure_b.reset();
+            }
+        }
     } else if constexpr (std::is_same_v<Message, PickResolved>) {
         model.selection = message.selection; // no camera, generation or render change, no redraw
     } else if constexpr (std::is_same_v<Message, FindChosen>) {
@@ -573,7 +619,7 @@ Effects update(Model& model, const Msg& msg) {
         fx.cancel_refinement = true;
         fx.redraw = fx.redraw || initial_stage == QualityStage::Refine;
     }
-    fx.recompose = model.selection != initial_selection;
+    fx.recompose = fx.recompose || model.selection != initial_selection;
     return fx;
 }
 

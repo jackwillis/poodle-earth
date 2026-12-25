@@ -40,6 +40,15 @@ constexpr CommandEntry kCommands[] = {
     {"style", Command::CycleStyle},
 };
 
+struct ShownEntry {
+    const char* name;
+    Shown which;
+};
+constexpr ShownEntry kShown[] = {{"night", Shown::Night},
+                                 {"measure", Shown::Measure},
+                                 {"country_names", Shown::CountryNames},
+                                 {"city_names", Shown::CityNames}};
+
 // Splits a NUL-terminated copy of the line in place; returns the token count, or kMaxTokens + 1
 // if there are too many.
 std::size_t tokenize(char* s, char* tokens[kMaxTokens]) {
@@ -287,6 +296,13 @@ std::optional<Msg> parse_message(std::string_view line) {
                                    static_cast<std::uint32_t>(index)},
                                   {lat, lon}}};
         }
+    } else if (verb == "show" && n == 3) {
+        const bool on = std::strcmp(tok[2], "on") == 0;
+        if (on || std::strcmp(tok[2], "off") == 0) {
+            for (const auto& e : kShown)
+                if (std::strcmp(tok[1], e.name) == 0)
+                    return Msg{SetShown{e.which, on}};
+        }
     } else if (verb == "expose" && n == 1) {
         return Msg{Repaint{}};
     }
@@ -363,6 +379,12 @@ template <typename Message> bool format_tokens(Writer& w, const Message& message
         w.u64(message.selection.index);
         w.real(message.anchor.lat_deg);
         w.real(message.anchor.lon_deg);
+    } else if constexpr (std::is_same_v<Message, SetShown>) {
+        w.token("show");
+        for (const auto& e : kShown)
+            if (e.which == message.which)
+                w.token(e.name);
+        w.token(message.on ? "on" : "off");
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
         return false; // SetPreferences has no trace verb
     } else {

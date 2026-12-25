@@ -16,8 +16,8 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
 such as redraw, present-only, pick, refinement and wake requests. It also says when work already
 started is obsolete (`cancel_refinement`, set exactly when the generation changes) and when the
-selection changed (`recompose`: a country's highlight or a city's pointer is drawn over the frame),
-so an adapter need not compare the model before and after a message. X11 acts on these; Classic still works both out for itself (#256). A Resize or
+highlighted country changed (`recompose`), so an adapter need not compare the model before and
+after a message. X11 acts on these; Classic still works both out for itself (#256). A Resize or
 RegisterElevation carries no time, so the adapter sends a Tick right after one that is accepted
 (`stage_needs_time`). X11 Expose is a `Repaint` message: the adapter resends the retained packed
 XImage when a frame is valid and redraws native labels when `labels_ready` or
@@ -73,8 +73,12 @@ A click below drag slop can request a pick without changing the camera, stage or
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
 `Selection` in `Model` without changing the camera, stage or generation. The value is empty
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
-highlighting, the selected-city pointer and to derive cursor intent. Card presentation and measurement stay in the adapters
-and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
+highlighting, for the selected-city pointer and to derive cursor intent. Card presentation stays in the adapters and `Overlays`.
+
+`Model::view` holds what the reader asked to see over the globe: night, measuring and its points,
+country names and city names. `SetShown` changes one of them, and a click while measuring places a
+point in `update()`. `Overlays` draws from the value it is given. Whether names can be drawn and
+where the sun is stay with the front end ([view state](design/view-state.md)). Traces can replay the selection with `picked none`, `picked country INDEX` or
 `picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
 with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
 CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old

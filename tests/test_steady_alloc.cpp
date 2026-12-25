@@ -95,20 +95,21 @@ int main(int argc, char** argv) {
         Overlays overlays;
         Selection selection; // the Model's, here a plain value
         overlays.attach(&*countries, &*scene, nullptr, nullptr);
-        overlays.toggle_night();
+        View night;
+        night.night = true;
         const auto& c0 = cameras[0];
         const auto picked = overlays.click(
             c0, to_screen(c0, to_camera_space(c0, to_unit_vector({0, 25}))), selection);
-        CHECK(picked.picked.has_value());
-        selection = *picked.picked;
+        CHECK(picked.has_value());
+        selection = *picked;
         CHECK(focused_country(selection).has_value());
         for (const auto& camera : cameras)
-            CHECK(overlays.compose(*fb, camera, 0, false, selection) != nullptr);
+            CHECK(overlays.compose(*fb, camera, 0, false, selection, night) != nullptr);
         const std::size_t before = g_allocations;
         constexpr int kRounds = 5;
         for (int round = 0; round < kRounds; ++round)
             for (const auto& camera : cameras)
-                CHECK(overlays.compose(*fb, camera, 0, false, selection) != nullptr);
+                CHECK(overlays.compose(*fb, camera, 0, false, selection, night) != nullptr);
         const std::size_t used = g_allocations - before;
         std::printf("highlight compose: %zu allocations in %d composes\n", used,
                     kRounds * static_cast<int>(cameras.size()));
@@ -122,7 +123,7 @@ int main(int argc, char** argv) {
         for (int pass = 0; pass < 2; ++pass) {
             const std::size_t before = g_allocations;
             for (const auto& camera : cameras) {
-                shown.begin(none, *fb, camera, 0, true, 0.5);
+                shown.begin(none, *fb, camera, 0, true, 0.5, {}, {});
                 shown.end();
             }
             if (pass == 1) {

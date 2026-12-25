@@ -146,7 +146,7 @@ int main(int argc, char** argv) {
         if (!hovered)
             continue;
         CHECK(overlays.place_at(camera, point) == hovered);
-        const auto picked = overlays.click(camera, point, Selection{}).picked;
+        const auto picked = overlays.click(camera, point, Selection{});
         CHECK(picked && picked->kind == Selection::Kind::Place && picked->index == *hovered);
         const auto card = overlays.take_card();
         CHECK(card && card->title == places->name(*hovered));
@@ -172,9 +172,7 @@ int main(int argc, char** argv) {
     const auto turned = *turned_result;
     CHECK(!hover_city(overlays, turned, alpha, {}));
     // Measuring owns the pointer: no names.
-    overlays.toggle_measure();
-    CHECK(!hover_city(overlays, camera, bravo, drawn));
-    overlays.toggle_measure();
+    CHECK(!hover_city(overlays, camera, bravo, drawn, true));
     CHECK(hover_city(overlays, camera, bravo, drawn) == 1);
 
     // Selection transitions through click(): one place dot inside the test country (id 2).
@@ -200,14 +198,18 @@ int main(int argc, char** argv) {
         const auto sea = where(0, 60);
         const Selection place_zero{Selection::Kind::Place, 0};
         // The front end sends PickResolved through apply() and shows the frame again when the
-        // selection changed (or a measure click happened). apply() is not reachable from a host
-        // test, so this models the same decision on the Model's selection.
+        // selection changed (Effects::recompose). apply() is not reachable from a host test.
         const auto click = [&](Overlays& o, Model& m, ScreenPoint point) {
-            const auto before = m.selection;
-            const auto result = o.click(view, point, m.selection);
-            if (result.picked)
-                update(m, PickResolved{*result.picked});
-            return result.measured || m.selection != before;
+            const auto picked = o.click(view, point, m.selection);
+            return picked && update(m, PickResolved{*picked}).recompose;
+        };
+        // A click that waits out the double-click window while measuring.
+        std::uint64_t now = 0;
+        const auto measure = [&](Model& m, ScreenPoint point) {
+            now += 10 * kPickDelayMs;
+            update(m, PointerDown{now, point.x, point.y});
+            update(m, PointerUp{now});
+            return update(m, Tick{now + kPickDelayMs});
         };
         Overlays full;
         full.attach(&*countries, &*country_scene, &*dot_places, &*dot_scene);
@@ -222,7 +224,7 @@ int main(int argc, char** argv) {
         CHECK(country_card_shown && country_card_shown->title == "Hole country");
         CHECK(click(full, m, dot)); // redraw: the highlight must go
         CHECK(m.selection == place_zero);
-        CHECK(!focused_country(m.selection).has_value() && full.active(m.selection));
+        CHECK(!focused_country(m.selection).has_value() && full.active(m.selection, m.view));
         const auto dot_card = full.take_card();
         CHECK(dot_card && dot_card->title == "Dot");
 
@@ -230,7 +232,7 @@ int main(int argc, char** argv) {
         // the redraw decision is true and the card says nothing is selected rather than naming a
         // place that is no longer marked. A second one has nothing to clear.
         CHECK(click(full, m, sea));
-        CHECK(m.selection == Selection{} && !full.active(m.selection));
+        CHECK(m.selection == Selection{} && !full.active(m.selection, m.view));
         const auto cleared = full.take_card();
         CHECK(cleared && cleared->title == "Selection");
         CHECK(!click(full, m, sea) && !full.take_card());
@@ -238,26 +240,27 @@ int main(int argc, char** argv) {
         // A distance card is not the selected place's card. Measuring with a place selected shows
         // it and keeps the selection; leaving Measure and clearing the place leaves it on screen.
         update(m, PickResolved{place_zero});
-        full.toggle_measure();
-        CHECK(click(full, m, where(0, 40)) && !full.take_card());
-        CHECK(click(full, m, sea) && m.selection == place_zero);
-        const auto distance = full.take_card();
-        CHECK(distance && distance->title == "Distance" && distance->line_count == 4);
-        full.toggle_measure();
+        m.camera = view;
+        update(m, SetShown{Shown::Measure, true});
+        CHECK(measure(m, where(0, 40)).recompose);
+        CHECK(measure(m, sea).measured && m.selection == place_zero);
+        const auto distance = full.measure_card(m.view, Units::Metric);
+        CHECK(distance.title == "Distance" && distance.line_count == 4);
+        update(m, SetShown{Shown::Measure, false});
         CHECK(!full.take_card() && m.selection == place_zero);
-        if (distance) {
-            const auto kept = full.click(view, sea, m.selection, *distance);
-            CHECK(kept.picked && *kept.picked == Selection{} && !full.take_card());
+        {
+            const auto kept = full.click(view, sea, m.selection, distance);
+            CHECK(kept && *kept == Selection{} && !full.take_card());
             // The first line is still the measurement's: the click did not reuse its text.
-            CHECK(distance->lines[0].substr(0, 4) == "From");
+            CHECK(distance.lines[0].substr(0, 4) == "From");
             // A country's highlight clears to "nothing selected" over a distance card, as before.
-            CHECK(full.click(view, sea, {Selection::Kind::Country, 2}, *distance).picked);
+            CHECK(full.click(view, sea, {Selection::Kind::Country, 2}, distance));
             const auto after_country = full.take_card();
             CHECK(after_country && after_country->title == "Selection");
         }
         // Find can put the place's own card up after a measurement. That card is cleared.
         CardLines found_lines{};
-        CHECK(full.click(view, sea, m.selection, place_card(*dot_places, 0, found_lines)).picked);
+        CHECK(full.click(view, sea, m.selection, place_card(*dot_places, 0, found_lines)));
         const auto after_find = full.take_card();
         CHECK(after_find && after_find->title == "Selection");
 
@@ -268,17 +271,16 @@ int main(int argc, char** argv) {
         no_table.attach(&*countries, &*country_scene, nullptr, &*dot_scene);
         Model n = initial_model(160, 120);
         update(n, PickResolved{{Selection::Kind::Country, 2}});
-        const auto result = no_table.click(view, dot, n.selection);
-        CHECK(!result.measured);
-        CHECK(result.picked && *result.picked == place_zero);
-        update(n, PickResolved{*result.picked});
+        const auto picked = no_table.click(view, dot, n.selection);
+        CHECK(picked && *picked == place_zero);
+        update(n, PickResolved{*picked});
         CHECK(!focused_country(n.selection).has_value());
         const auto fallthrough = no_table.take_card();
         CHECK(fallthrough && fallthrough->title == "Hole country");
         CHECK(!no_table.take_card());
         // With a Nothing selection the same hit still picks the place and offers the country card.
         const auto from_nothing = no_table.click(view, dot, Selection{});
-        CHECK(from_nothing.picked && from_nothing.picked->kind == Selection::Kind::Place);
+        CHECK(from_nothing && from_nothing->kind == Selection::Kind::Place);
         const auto from_nothing_card = no_table.take_card();
         CHECK(from_nothing_card && from_nothing_card->title == "Hole country");
     }

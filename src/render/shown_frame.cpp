@@ -28,8 +28,8 @@ double bar_progress(const Model& model, const RefinementJob* job) {
 }
 const Framebuffer& ShownFrame::begin(Overlays& overlays, Framebuffer& fb, const Camera& camera,
                                      std::int64_t unix_seconds, bool settled, double progress,
-                                     const Selection& selection) {
-    Framebuffer* shown = overlays.compose(fb, camera, unix_seconds, !settled, selection);
+                                     const Selection& selection, const View& view) {
+    Framebuffer* shown = overlays.compose(fb, camera, unix_seconds, !settled, selection, view);
     quick_ = shown != nullptr && !settled;
     bar_ = progress >= 0.0 && fb.height() >= kProgressBarRows;
     rows_ = nullptr;
