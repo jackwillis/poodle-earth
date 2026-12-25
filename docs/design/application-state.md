@@ -181,7 +181,7 @@ None of these is implemented here.
 
 | Seam | Assessment |
 | --- | --- |
-| Navigation and Back | **Next.** Model: a history of at most 32 entries within 2 KiB, each a selection, centre, zoom, heading and roll. Messages: `NavigateRequested`, `Back`, `Forward`. `FindChosen` is the first user. Waits for ADR 0005 and stable references; catalog rows must not become its lasting format. |
+| Navigation and Back ([plan](navigation-history-plan.md)) | **Next.** Model: a history of at most 32 entries within 2 KiB, each a selection, centre, zoom, heading and roll. Messages: `NavigateRequested`, `Back`, `Forward`. `FindChosen` is the first user. Waits for ADR 0005 and stable references; catalog rows must not become its lasting format. |
 | Menu availability and checks | **Small and ready.** `view_item_state()` already derives them from `Model`. Extend it to Find, Information and Copy; add no stored state. |
 | Card view models | **Mostly done.** `information_card()` is the one place that maps state to a card. Links inside a card wait for navigation. |
 | Preferences and dialogs | **Leave native.** Units are in `Model`; whether a dialog is open matters to no other part. Loading and saving would be an effect and a message, and needs #49. |
