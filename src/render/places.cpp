@@ -20,18 +20,62 @@ void PlaceScene::draw(Framebuffer& fb, const Camera& camera) const {
             fb.fill_span(row, x - 1, x + 1, 0xffff);
     }
 }
-void PlaceScene::dot_boxes(const Camera& camera, std::vector<PlacedLabel>& out) const {
+namespace {
+// The centre pixel of the dot for `world`, or nothing when it is behind the globe or off a window
+// of this size: the rule `draw` follows.
+struct DotPixel {
+    int x, y;
+};
+std::optional<DotPixel> dot_pixel(const Camera& camera, Vec3 world, int width, int height) {
+    const auto v = to_camera_space(camera, world);
+    if (v.z < 0)
+        return std::nullopt;
+    const auto p = to_screen(camera, v);
+    if (p.x < -3 || p.x > width + 3 || p.y < -3 || p.y > height + 3)
+        return std::nullopt;
+    return DotPixel{static_cast<int>(std::floor(p.x + 0.5)),
+                    static_cast<int>(std::floor(p.y + 0.5))};
+}
+// The pointer's rows, counted away from the dot, whose edge is two rows from its centre: the
+// edge's tip, then kPointerRows of colour that widen by a pixel a side, then the edge's base.
+constexpr int kPointerRows = 6, kPointerGap = 3;
+// Up from the dot, or down where the window's top edge would cut the pointer off.
+constexpr int pointer_step(int dot_y) {
+    return dot_y < kPointerGap + kPointerRows + 1 ? 1 : -1;
+}
+} // namespace
+bool PlaceScene::draw_pointer(Framebuffer& fb, const Camera& camera, std::uint32_t id,
+                              Rgb565 color) const {
+    if (id >= points_.size())
+        return false;
+    const auto dot = dot_pixel(camera, points_[id], fb.width(), fb.height());
+    if (!dot)
+        return false;
+    for (int k = 0; k <= kPointerRows + 1; ++k) {
+        const int row = dot->y + pointer_step(dot->y) * (kPointerGap + k);
+        const int half = std::min(k, kPointerRows);
+        fb.fill_span(row, dot->x - half, dot->x + half, rgb565(0, 0, 0));
+        if (k >= 1 && k <= kPointerRows)
+            fb.fill_span(row, dot->x - (k - 1), dot->x + (k - 1), color);
+    }
+    return true;
+}
+void PlaceScene::dot_boxes(const Camera& camera, std::vector<PlacedLabel>& out,
+                           std::optional<std::uint32_t> pointed) const {
     out.clear();
-    for (std::size_t i = 0; i < points_.size(); ++i) {
-        const auto v = to_camera_space(camera, points_[i]);
-        if (v.z < 0)
-            continue;
-        const auto p = to_screen(camera, v);
-        if (p.x < -3 || p.x > camera.width + 3 || p.y < -3 || p.y > camera.height + 3)
-            continue;
-        const auto x = static_cast<int>(std::floor(p.x + 0.5)),
-                   y = static_cast<int>(std::floor(p.y + 0.5));
-        out.push_back({i, 0, 0, {x - 3, y - 3, x + 4, y + 4}});
+    for (std::size_t i = 0; i < points_.size(); ++i)
+        if (const auto dot = dot_pixel(camera, points_[i], camera.width, camera.height))
+            out.push_back({i, 0, 0, {dot->x - 3, dot->y - 3, dot->x + 4, dot->y + 4}});
+    if (!pointed || *pointed >= points_.size())
+        return;
+    if (const auto dot = dot_pixel(camera, points_[*pointed], camera.width, camera.height)) {
+        const int near = dot->y + pointer_step(dot->y) * kPointerGap;
+        const int far = near + pointer_step(dot->y) * (kPointerRows + 1);
+        out.push_back({*pointed,
+                       0,
+                       0,
+                       {dot->x - kPointerRows - 1, std::min(near, far) - 1,
+                        dot->x + kPointerRows + 2, std::max(near, far) + 2}});
     }
 }
 std::uint8_t max_place_tier(const Camera& camera) {
