@@ -14,6 +14,9 @@ remain under **Unreleased** until the release is published.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
+- Dragging against the north or south limit no longer selects the place under
+  the pointer on release, or restarts refinement of a finished view. A place
+  chosen in Find is no longer replaced by a click made just before it.
 - The X11 edition settles in one pass, as the Classic edition does. It no
   longer has built-in half-degree terrain; to see finer terrain when zoomed
   in, load `--elevation data/elevation-0.5deg.gelv`.
