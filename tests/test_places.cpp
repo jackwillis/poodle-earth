@@ -4,6 +4,7 @@
 #include "globe/bytes.hpp"
 #include "globe/crc32.hpp"
 #include "globe/places.hpp"
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -50,6 +51,51 @@ int main(int argc, char** argv) {
         CHECK(fb->pixel(0, 0) == 0);
         CHECK(fb->pixel(105, 60) == 0);
     }
+    // The pointer (#394) stands beside the dot: it changes none of the dot's 5x5 pixels or its gap,
+    // so size-class and capital symbols (#88) stay free to use them.
+    const Rgb565 lit = rgb565(255, 90, 0);
+    const auto pointed = [&](const Camera& view, std::uint32_t id, bool drew) {
+        auto plain = Framebuffer::create(view.width, view.height);
+        auto marked = Framebuffer::create(view.width, view.height);
+        CHECK(plain && marked);
+        LabelBox box{view.width, view.height, 0, 0};
+        if (!plain || !marked)
+            return box;
+        plain->clear(0x1234);
+        scene->draw(*plain, view);
+        marked->clear(0x1234);
+        scene->draw(*marked, view);
+        CHECK(scene->draw_pointer(*marked, view, id, lit) == drew);
+        std::size_t colored = 0, edged = 0;
+        for (int y = 0; y < view.height; ++y)
+            for (int x = 0; x < view.width; ++x) {
+                const auto now = marked->pixel(x, y);
+                if (now == plain->pixel(x, y))
+                    continue;
+                CHECK(now == lit || now == 0);
+                (now == lit ? colored : edged) += 1;
+                box = {std::min(box.left, x), std::min(box.top, y), std::max(box.right, x + 1),
+                       std::max(box.bottom, y + 1)};
+            }
+        CHECK(!drew || (colored == 36 && edged > 0));
+        CHECK(drew || (colored == 0 && edged == 0));
+        return box;
+    };
+    CHECK(pointed(*camera, 0, true) == (LabelBox{74, 50, 87, 58})); // above the dot at (80, 60)
+    // Country names keep clear of the painted pointer and a pixel around it, as they do of dots.
+    scene->dot_boxes(*camera, dots, 0);
+    CHECK(dots.size() == 2 && dots[1].candidate == 0 && dots[1].box == (LabelBox{73, 49, 88, 59}));
+    scene->dot_boxes(*camera, dots, 1); // behind the globe: its dot and pointer are not drawn
+    CHECK(dots.size() == 1);
+    scene->dot_boxes(*camera, dots, 99);
+    CHECK(dots.size() == 1);
+    pointed(*camera, 1, false);  // behind the globe
+    pointed(*camera, 99, false); // no such place
+    // A dot at the window's top edge is pointed at from below, whole.
+    const auto top = make_camera({{-80, 0}, 0, 50, 160, 104});
+    CHECK(top);
+    if (top)
+        CHECK(pointed(*top, 0, true).top > 4);
     CardLines storage;
     const auto front = place_card(*data, 0, storage);
     CHECK(front.title == "Front" && front.line_count == 6);
@@ -66,6 +112,8 @@ int main(int argc, char** argv) {
             const char* name;
             const char* line;
         } expect[] = {{18808, "Pyongyang", "Coordinates: 39.02 N, 125.75 E"},
+                      {90, "Paris", "Coordinates: 48.86 N, 2.35 E"},
+                      {8646, "Hong Kong", "Coordinates: 22.28 N, 114.16 E"},
                       {174, "Sao Paulo", "Coordinates: 23.55 S, 46.63 W"},
                       {3130, "Sydney", "Coordinates: 33.87 S, 151.21 E"},
                       {1297, "Chicago", "Coordinates: 41.88 N, 87.63 W"}};
@@ -79,6 +127,7 @@ int main(int argc, char** argv) {
                 continue;
             const auto card = place_card(*cities, *row, storage);
             CHECK(card.title == e.name && card.lines[1] == e.line);
+            CHECK(card.lines[2] == "Wikidata, retrieved Nov-Dec 2026");
             for (unsigned i = 0; i < card.line_count; ++i) {
                 CHECK(card.lines[i].find("opulation") == std::string_view::npos);
                 for (const char ch : card.lines[i])

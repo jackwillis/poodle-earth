@@ -17,6 +17,11 @@ LARGE_SHA='88958f1d3f969c3d2423f299e2c460b397ff1af7dd3c61273d0a3098d569b98f'
 # into it before selection; they pass the same population floor and per-country cap.
 INCLUDE_NAME='wikidata-cities-include-20261206.json'
 INCLUDE_SHA='b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663'
+# Large cities reviewed one by one and approved on 2026-12-25 (query: cities-reviewed.sparql, #429).
+# They pass the same population floor and are added after the selection, outside the per-country cap,
+# so they displace no city. A response whose items are not all added is refused.
+REVIEWED_NAME='wikidata-cities-reviewed-20261225.json'
+REVIEWED_SHA='787539c5220ab53d2eff7ec47633b9770c035077962ee3193305c363b289cdb5'
 # Selection rule for the large snapshot (query: cities-large.sparql, population >= 1,000,000 there).
 MIN_POPULATION=1000000
 PER_COUNTRY=30
@@ -77,6 +82,18 @@ def source(path):
         if qid not in records or record<records[qid]:records[qid]=record
     return list(records.values())
 def large_source(path):
+    """Every city in the bundled pack: the capped selection, then the reviewed additions."""
+    raw=open(os.path.join(os.path.dirname(path),REVIEWED_NAME),'rb').read()
+    if hashlib.sha256(raw).hexdigest()!=REVIEWED_SHA:raise ValueError('reviewed hash')
+    return add_reviewed(capped_source(path),json.loads(raw)['results']['bindings'])
+def add_reviewed(selected,bindings):
+    added=select_large(bindings,None)
+    if len(added)!=len({b['item']['value'] for b in bindings}):raise ValueError('reviewed city not added')
+    if {r[0] for r in added}&{r[0] for r in selected}:raise ValueError('reviewed city already selected')
+    names=[ascii_name(r[1]) for r in selected+added]
+    if any(names.count(ascii_name(r[1]))>1 for r in added):raise ValueError('reviewed city repeats a name')
+    return selected+added
+def capped_source(path):
     """Cities with population >= MIN_POPULATION, at most PER_COUNTRY per country by population, from
     the large snapshot plus the reviewed include response retained beside it."""
     raw=open(path,'rb').read()
@@ -86,7 +103,8 @@ def large_source(path):
     bindings=json.loads(raw)['results']['bindings'];added=json.loads(extra)['results']['bindings']
     if {b['item']['value'] for b in bindings}&{b['item']['value'] for b in added}:raise ValueError('include repeats a large item')
     return select_large(bindings+added)
-def select_large(bindings):
+def select_large(bindings,per_country=PER_COUNTRY):
+    """per_country None: no cap."""
     rows={}
     for row in bindings:
         qid=int(row['item']['value'].rsplit('/Q',1)[1])
@@ -99,7 +117,7 @@ def select_large(bindings):
         if qid not in rows or item<rows[qid]:rows[qid]=item
     taken={};chosen=[]
     for negative,qid,name,lon,lat,country in sorted(rows.values()):
-        if -negative<MIN_POPULATION or taken.get(country,0)>=PER_COUNTRY:continue
+        if -negative<MIN_POPULATION or per_country is not None and taken.get(country,0)>=per_country:continue
         if qid in DISPLAY_NAMES:
             if name!=DISPLAY_NAMES[qid][0]:raise ValueError('display name source label %r'%name)
             name=DISPLAY_NAMES[qid][1]

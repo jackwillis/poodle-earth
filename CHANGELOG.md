@@ -7,14 +7,22 @@ remain under **Unreleased** until the release is published.
 
 - Find a country or city by name, or browse every place in the atlas: `F` or `/`
   on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
-  selects it and centers the globe on it.
+  selects it and centers the globe on it. On X11, Find takes the keyboard when it
+  opens, so a name typed at once is not read as globe shortcuts.
 - Tanzania is labelled Tanzania rather than "United Republic of Tanzania".
 - The city of Madrid is labelled Madrid rather than "Madrid city".
 - Berlin replaces the historical East Berlin record in the city pack.
+- Twenty-one more large cities, 323 in all: Addis Ababa, Budapest, Buenos Aires,
+  Chennai, Delhi, Dhaka, Hong Kong, Jakarta, Kinshasa, Kolkata, Kyiv, Los Angeles,
+  Mecca, Montevideo, Montreal, Osaka, Paris, Riyadh, Tehran, Ulaanbaatar and Vienna.
 - A city's information card shows its coordinates. A reviewed country's card
   shows its Natural Earth region (five countries so far); other countries keep
-  the source note. The city card's source line now gives the 2026-11-02
-  retrieval date instead of the earlier starter snapshot's.
+  the source note. The city card's source line now says when the city data were
+  retrieved, November to December 2026.
+- A selected city is marked on the globe by a small orange pointer beside its
+  dot, whether it was clicked or chosen in Find. Country names step aside for
+  the pointer. Clicking the sea clears the pointer and the city's card, as it
+  already did for a country.
 - Country and city names appear as soon as refinement starts after a drag,
   rather than when it finishes; the terrain under them may still be coarse.
   Names are placed once per view and redrawn from that placement.
@@ -45,8 +53,12 @@ remain under **Unreleased** until the release is published.
   off to compare the two.
 - On Classic Mac OS, uncovering the globe during a held drag restores the
   retained image. Overlay changes can wait for the next globe presentation.
+- X11: choosing a country in Find no longer flashes the new country's outline
+  over the old view before the globe turns.
 - On Classic Mac OS, a thin line no longer crosses the bottom of the globe after
   the window is uncovered, activated or deactivated.
+- On Classic Mac OS, choosing a country in Find no longer shows the new country's
+  outline over the old view before the globe turns.
 
 ## 0.1.5 — 2026-12-15
 
