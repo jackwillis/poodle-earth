@@ -15,7 +15,9 @@ end, is inconclusive.
 Prints a Markdown report that can be pasted into an issue comment. Each run is "complete" when
 its lines run unbroken from a launch record to a clean-quit record, and "inconclusive" otherwise,
 with the reasons. A run that started a trace replay must also have sent every message, settled at
-every wait and ended the replay by itself. The log records what the program measured; it never says
+every wait and ended the replay by itself, and with --trace its steps and waits must be the file's
+own. Values the program cannot write (negative numbers, time running backwards) are damage and make
+any run inconclusive. The log records what the program measured; it never says
 a test passed: a complete replay does not show that the pixels on the screen were right. A
 value missing from a record is shown as "not measured".
 
@@ -31,7 +33,7 @@ import zlib
 from pathlib import Path
 
 LOG_VERSION = 1
-KINDS = ('launch', 'replay', 'settle', 'wait', 'replay_end', 'quit')
+KINDS = ('launch', 'replay', 'settle', 'drag', 'wait', 'replay_end', 'quit')
 SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'copy ms'),
                   ('max_turn_ms', 'max turn ms'), ('max_step_ms', 'max step ms'),
                   ('bands', 'bands'), ('names', 'names'), ('cities', 'cities'),
@@ -39,7 +41,12 @@ SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'co
 WAIT_COLUMNS = (('wait', 'wait'), ('line', 'trace line'), ('outcome', 'outcome'),
                 ('waited_ms', 'waited ms'), ('timeout_ms', 'timeout ms'),
                 ('generation', 'generation'))
+DRAG_COLUMNS = (('t_ms', 't (s)'), ('country_names', 'country names'), ('cadence', 'cadence'),
+                ('frames', 'frames'), ('frame_us', 'mean frame ms'),
+                ('frame_max_us', 'longest frame ms'), ('name_frames', 'frames with names'),
+                ('selections', 'selections'), ('place_us', 'placing ms'), ('draw_us', 'drawing ms'))
 NOT_MEASURED = 'not measured'
+FINAL_WAIT = (0, 120000)  # the line and timeout of the wait that ends every replay
 
 
 def crc16_xmodem(data):
@@ -105,8 +112,40 @@ def trace_identity(raw):
     return len(text), zlib.crc32(text)
 
 
+def trace_steps(raw):
+    """(messages, [(line, timeout_ms) of each wait]) the Classic program plans for a valid trace: a
+    `names` line counts as a message, and a final wait is added."""
+    messages, waits = 0, []
+    text = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+    for number, line in enumerate(text.split(b'\n'), 1):
+        words = line.split()
+        if not words or words[0].startswith(b'#'):
+            continue
+        if words[0] == b'wait':
+            waits.append((number, int(words[2])))
+        else:
+            messages += 1
+    return messages, waits + [FINAL_WAIT]
+
+
+def check_waits(waits):
+    """Contradictions among a run's wait records, whatever trace it replayed."""
+    problems = []
+    for number, wait in enumerate(waits, 1):
+        if wait.get('wait') != number:
+            problems.append(f'wait record {number} is numbered {wait.get("wait")}')
+        waited, timeout = wait.get('waited_ms'), wait.get('timeout_ms')
+        if type(waited) is not int or type(timeout) is not int:
+            problems.append(f'wait record {number} does not say how long it waited')
+        elif (waited <= timeout) != (wait.get('outcome') == 'settled'):
+            problems.append(f'wait record {number} says {wait.get("outcome")} after {waited} of '
+                            f'{timeout} ms')
+    return problems
+
+
 def check_replay(records, trace=None):
-    """The reasons a run's trace replay, if it had one, is not complete evidence."""
+    """The reasons a run's trace replay, if it had one, is not complete evidence. `trace` is the
+    content of the file it was meant to replay."""
     problems = []
     of = lambda kind: [r for _, r in records if r.get('kind') == kind]  # noqa: E731
     replays, waits, ends = of('replay'), of('wait'), of('replay_end')
@@ -125,8 +164,19 @@ def check_replay(records, trace=None):
         where = f' at line {replay["line"]}' if replay.get('line') else ''
         problems.append(f'the program refused the trace ({status}{where}); nothing was replayed')
         return problems
-    if trace is not None and (replay.get('bytes'), replay.get('crc32')) != trace:
-        problems.append('the replayed trace is not the file given with --trace')
+    problems += check_waits(waits)
+    if trace is not None:
+        if (replay.get('bytes'), replay.get('crc32')) != trace_identity(trace):
+            problems.append('the replayed trace is not the file given with --trace')
+        else:
+            messages, lines = trace_steps(trace)
+            if (replay.get('messages'), replay.get('waits')) != (messages, len(lines)):
+                problems.append(f'the file has {messages} message(s) and {len(lines)} wait(s), but '
+                                f'the program counted {replay.get("messages")} and '
+                                f'{replay.get("waits")}')
+            logged = [(wait.get('line'), wait.get('timeout_ms')) for wait in waits]
+            if logged != lines[:len(logged)]:
+                problems.append("the wait records do not follow the file's wait lines")
     if not ends:
         problems.append('no replay-end record: the replay did not finish')
         return problems
@@ -157,8 +207,16 @@ def check(run, revision=None, trace=None):
     """Adds 'verdict' and the run's reasons; never PASS, only complete or inconclusive."""
     problems = run['problems']
     records = run['records']
-    expected = 0
+    expected = clock = 0
     for number, record in records:
+        for key, v in record.items():
+            if isinstance(v, float) or (isinstance(v, int) and v < 0):
+                problems.append(f'line {number} has an impossible {key}: {v}')
+        t_ms = record.get('t_ms', clock)
+        if isinstance(t_ms, int):
+            if t_ms < clock:
+                problems.append(f'line {number} is timed before the record above it')
+            clock = t_ms
         if record.get('v') != LOG_VERSION:
             problems.append(f'line {number} has log version {record.get("v")!r}, '
                             f'not {LOG_VERSION}')
@@ -179,6 +237,8 @@ def check(run, revision=None, trace=None):
                         'or was still running when the log was copied')
     elif kinds[-1] != 'quit':
         problems.append('records after the clean-quit record')
+    if kinds.count('quit') > 1:
+        problems.append('more than one clean-quit record')
     quit_record = next((r for _, r in records if r.get('kind') == 'quit'), None)
     if quit_record and quit_record.get('dropped', 0):
         problems.append(f'the program dropped {quit_record["dropped"]} record(s) it could '
@@ -187,7 +247,13 @@ def check(run, revision=None, trace=None):
     if quit_record and quit_record.get('settles', settles) != settles:
         problems.append(f'the program counted {quit_record["settles"]} settle(s) but the log has '
                         f'{settles}')
+    drags = sum(kind == 'drag' for kind in kinds)
+    if quit_record and quit_record.get('drags', 0) != drags:
+        problems.append(f'the program counted {quit_record.get("drags", 0)} drag(s) but the log has '
+                        f'{drags}')
     launch = next((r for _, r in records if r.get('kind') == 'launch'), None)
+    if launch and launch.get('timing_build', True) is not True:
+        problems.append('the launch record says it is not a timing build')
     if revision and launch:
         built = str(launch.get('revision', ''))
         if not built.startswith(revision):
@@ -197,6 +263,7 @@ def check(run, revision=None, trace=None):
     run['replay'] = next((r for _, r in records if r.get('kind') == 'replay'), {})
     run['waits'] = [r for _, r in records if r.get('kind') == 'wait']
     run['settles'] = [r for _, r in records if r.get('kind') == 'settle']
+    run['drags'] = [r for _, r in records if r.get('kind') == 'drag']
     run['quit'] = quit_record
     run['verdict'] = 'inconclusive' if problems else 'complete'
     return run
@@ -208,6 +275,13 @@ def value(record, key):
     v = record[key]
     if key == 't_ms' and isinstance(v, int):
         return f'{v / 1000:.1f}'
+    if key == 'country_names':
+        return 'on' if v else 'off'
+    if key == 'frame_us':
+        frames = record.get('frames')
+        return f'{v / frames / 1000:.2f}' if frames else NOT_MEASURED
+    if key.endswith('_us') and isinstance(v, int):
+        return f'{v / 1000:.2f}'
     if key == 'pane_width':
         h = record.get('pane_height')
         return f'{v}×{h}' if h is not None else f'{v}×?'
@@ -290,6 +364,14 @@ def report(runs, orphans, source, digest, unwrapped):
         else:
             out.append(f'Settles: {NOT_MEASURED}.')
         out.append('')
+        if run['drags']:
+            out += ['Drags (placing and drawing are totals for the whole drag):', '',
+                    '| ' + ' | '.join(['#'] + [title for _, title in DRAG_COLUMNS]) + ' |',
+                    '|' + '---|' * (len(DRAG_COLUMNS) + 1)]
+            for index, drag in enumerate(run['drags'], 1):
+                cells = [str(index)] + [value(drag, key) for key, _ in DRAG_COLUMNS]
+                out.append('| ' + ' | '.join(cells) + ' |')
+            out.append('')
     return '\n'.join(out)
 
 
@@ -308,7 +390,7 @@ def main(argv=None):
     trace = None
     if args.trace is not None:
         try:
-            trace = trace_identity(args.trace.read_bytes())
+            trace = args.trace.read_bytes()
         except OSError as error:
             print(f'{args.trace}: {error}', file=sys.stderr)
             return 2

@@ -597,6 +597,9 @@ class Application {
             } else
                 apply(*step.msg);
         }
+        if (step.country_names && country_names_available() &&
+            *step.country_names != country_names_)
+            toggle_country_names();
         if (step.wait) {
             log_wait_record(log_, since_launch(), *step.wait, model_.generation);
             if (!replaying())
@@ -676,10 +679,19 @@ class Application {
         ++settles_logged_;
         log_write();
     }
+    // Memory only, at release: the next settle or wait writes it, never a turn of the drag.
+    void log_drag() {
+        log_drag_record(log_, since_launch(),
+                        {country_names_ && country_names_available(), kDragLabelCadence,
+                         drag_frames_, drag_frame_total_us_, drag_frame_max_us_, drag_label_frames_,
+                         drag_label_placements_, drag_label_placement_us_, drag_label_draw_us_});
+        ++drags_logged_;
+    }
     void log_quit() {
         auto record = log_.record("quit");
         record.number("t_ms", since_launch())
             .number("settles", settles_logged_)
+            .number("drags", drags_logged_)
             .number("dropped", log_.dropped());
         log_.commit(record);
         log_write();
@@ -687,7 +699,7 @@ class Application {
     TimingLog log_;
     TimingLogFile log_file_;
     std::uint64_t launch_ms_ = 0;
-    unsigned settles_logged_ = 0;
+    unsigned settles_logged_ = 0, drags_logged_ = 0;
 #else
     static constexpr bool replaying() { return false; }
     std::uint64_t next_wake() const { return wake_; }
@@ -1091,6 +1103,10 @@ class Application {
             apply(Tick{now_ms()}); // an accepted Resize carries no time: start the settle clock
         else if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
+#ifdef GLOBE_TIMING_TITLE
+        if (pointer_up && was_held && drag_frames_ != 0)
+            log_drag();
+#endif
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
             released_names_.released(model_, release_drag_labels && placement_.countries != 0);
@@ -1164,6 +1180,12 @@ class Application {
         sidebar_.show(show ? help_card(Frontend::ClassicMac) : nothing_selected_card());
         SetPortWindowPort(window_);
     }
+    // The View menu's Country Names, also for a replayed `names` line.
+    void toggle_country_names() {
+        country_names_ = !country_names_;
+        if (fb_)
+            present(0, fb_->height());
+    }
     // Check marks and dimming for the menu about to be shown; the model is the only state.
     void refresh_menus() {
         if (const MenuHandle view = GetMenuHandle(kViewMenu)) {
@@ -1226,10 +1248,7 @@ class Application {
         } else if (menu == kEditMenu) {
             SystemEdit(item - 1);
         } else if (menu == kViewMenu && item == kCountryNamesItem && country_names_available()) {
-            country_names_ = !country_names_;
-            if (fb_) {
-                present(0, fb_->height());
-            }
+            toggle_country_names();
         } else if (menu == kViewMenu && item == kCityNamesItem && city_names_available()) {
             city_names_ = !city_names_;
             if (fb_) {
