@@ -73,8 +73,12 @@ A click below drag slop can request a pick without changing the camera, stage or
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
 `Selection` in `Model` without changing the camera, stage or generation. The value is empty
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
-highlighting and to derive cursor intent. Card presentation and measurement stay in the adapters
-and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
+highlighting and to derive cursor intent. Card presentation stays in the adapters and `Overlays`.
+
+`Model::view` holds what the reader asked to see over the globe: night, measuring and its points,
+country names and city names. `SetShown` changes one of them, and a click while measuring places a
+point in `update()`. `Overlays` draws from the value it is given. Whether names can be drawn and
+where the sun is stay with the front end ([view state](design/view-state.md)). Traces can replay the selection with `picked none`, `picked country INDEX` or
 `picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
 with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
 CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old

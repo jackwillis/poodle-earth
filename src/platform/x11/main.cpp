@@ -442,17 +442,15 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto picked = overlays_.click(model_.camera, at, model_.selection);
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             info_.show(*card);
             // The selected card already uses the single release UI language.
             ++info_cards_;
         }
-        if (result.picked)
-            apply(PickResolved{*result.picked}); // redraws when the country focus changed
-        if (result.measured)
-            reshow();
+        if (picked)
+            apply(PickResolved{*picked}); // redraws when the country focus changed
     }
     void open_find() {
         if (find_)
@@ -516,7 +514,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
         }
         need_redraw_ |= fx.redraw;
-        if (fx.recompose)
+        if (fx.measured) {
+            help_shown_ = false;
+            info_.show(overlays_.measure_card(model_.view, model_.prefs.units));
+            if (!std::holds_alternative<SetPreferences>(msg))
+                ++info_cards_; // a new card, not the old one in new units
+        }
+        if (fx.recompose || fx.relabel)
             reshow(); // after the redraw is noted: see Effects::recompose
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
@@ -569,12 +573,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (model_.prefs == shown_prefs_)
             return;
         shown_prefs_ = model_.prefs;
-        overlays_.set_preferences(model_.prefs);
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card); // a finished measurement follows the units
-        }
-        reshow(); // and so does the scale on the map
+        reshow(); // the scale on the map follows the units
         prefs_pane_.sync(model_.prefs);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
@@ -850,16 +849,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         return label_placement_key(model_, countries, cities, label_fonts_rev_);
     }
     bool country_labels_enabled() const {
-        return country_names_ && !country_labels_.empty() &&
+        return model_.view.country_names && !country_labels_.empty() &&
                (labels_ready(model_) || country_labels_during_drag(model_));
     }
     bool city_labels_enabled() const {
-        return city_names_ && !place_labels_.empty() && labels_ready(model_);
+        return model_.view.city_names && !place_labels_.empty() && labels_ready(model_);
     }
     // The cached placement is the released drag's country names, kept until the released view's
     // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
     bool keeping_released_names() const {
-        return country_names_ && placement_.key && placement_.countries != 0 &&
+        return model_.view.country_names && placement_.key && placement_.countries != 0 &&
                placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
@@ -1099,7 +1098,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
-                                                 settled, progress, model_.selection);
+                                                 settled, progress, model_.selection, model_.view);
         // make_buffers() validated the format and sized the image and the frame together, so this
         // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
         // frame (a failed conversion writes nothing), nothing is put on the window, and the work
@@ -1141,7 +1140,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     // renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
-               !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
+               !model_.view.measuring && frame_settled(model_, runner_.unfinished()) &&
                !presentation_held(model_);
     }
     void update_hover() {
@@ -1227,7 +1226,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     CursorTarget cursor_target() const {
         return {focused_country(model_.selection).has_value(),
-                overlays_.clickable_at(model_.camera, pointer_)};
+                overlays_.clickable_at(model_.camera, pointer_, model_.view.measuring)};
     }
     void update_cursor() {
         const auto intent = cursor_for(model_, pointer_, cursor_target());
@@ -1263,11 +1262,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (label_gc_) {
             XSetForeground(dpy_, gc_, black);
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight, 122, 22);
-            const char* label = country_names_ ? "[x] Country Names" : "[ ] Country Names";
+            const char* label =
+                model_.view.country_names ? "[x] Country Names" : "[ ] Country Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 15, label,
                         static_cast<int>(std::strlen(label)));
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight + 28, 122, 22);
-            const char* city_label = city_names_ ? "[x] City Names" : "[ ] City Names";
+            const char* city_label = model_.view.city_names ? "[x] City Names" : "[ ] City Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 43, city_label,
                         static_cast<int>(std::strlen(city_label)));
         }
@@ -1301,15 +1301,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (ev.type == ButtonPress && ev.xbutton.button == Button1) {
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
-                    country_names_ = !country_names_;
-                    reshow();
+                    apply(SetShown{Shown::CountryNames, !model_.view.country_names});
                     draw_toolbar();
                     return false;
                 }
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight + 28 && ev.xbutton.y <= kToolbarHeight + 50) {
-                    city_names_ = !city_names_;
-                    reshow();
+                    apply(SetShown{Shown::CityNames, !model_.view.city_names});
                     draw_toolbar();
                     return false;
                 }
@@ -1512,14 +1510,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return apply(CommandIssued{now, *command});
         switch (binding.overlay) {
         case KeyBinding::Overlay::Night:
-            overlays_.toggle_night();
-            reshow();
+            apply(SetShown{Shown::Night, !model_.view.night});
             break;
         case KeyBinding::Overlay::Measure:
-            overlays_.toggle_measure();
-            if (help_shown_ && measure_replaces_help(binding.overlay, overlays_.measuring()))
+            if (help_shown_ && measure_replaces_help(binding.overlay, !model_.view.measuring))
                 toggle_help(false);
-            reshow();
+            apply(SetShown{Shown::Measure, !model_.view.measuring});
             break;
         case KeyBinding::Overlay::Help:
             toggle_help(!help_shown_);
@@ -1556,8 +1552,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
-    bool country_names_ = true;
-    bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;

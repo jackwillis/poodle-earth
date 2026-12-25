@@ -532,7 +532,8 @@ class Application {
             const bool selected = focused_country(model_.selection).has_value();
             if (!hover_valid_ || position.x != hover_at_.x || position.y != hover_at_.y ||
                 selected != hover_.selection || generation_seen_ != model_.generation) {
-                hover_ = {selected, overlays_.clickable_at(model_.camera, position)};
+                hover_ = {selected,
+                          overlays_.clickable_at(model_.camera, position, model_.view.measuring)};
                 hover_at_ = position;
                 generation_seen_ = model_.generation;
                 hover_valid_ = true;
@@ -594,9 +595,8 @@ class Application {
             } else
                 apply(*step.msg);
         }
-        if (step.country_names && country_names_available() &&
-            *step.country_names != country_names_)
-            toggle_country_names();
+        if (step.country_names && country_names_available())
+            apply(SetShown{Shown::CountryNames, *step.country_names});
         if (step.wait) {
             log_wait_record(log_, since_launch(), *step.wait, model_.generation);
             if (!replaying())
@@ -679,7 +679,7 @@ class Application {
     // Memory only, at release: the next settle or wait writes it, never a turn of the drag.
     void log_drag() {
         log_drag_record(log_, since_launch(),
-                        {country_names_ && country_names_available(), kDragLabelCadence,
+                        {model_.view.country_names && country_names_available(), kDragLabelCadence,
                          drag_frames_, drag_frame_total_us_, drag_frame_max_us_, drag_label_frames_,
                          drag_label_placements_, drag_label_placement_us_, drag_label_draw_us_});
         ++drags_logged_;
@@ -772,8 +772,9 @@ class Application {
         scale_label_.sync(model_.camera, fb_->width(), model_.prefs.units);
         shown_.set_scale_label(scale_label_.bitmap());
         shown_.set_scale_units(model_.prefs.units);
-        const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
-                                         bar_progress(model_, runner_.job()), model_.selection);
+        const auto& shown =
+            shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
+                         bar_progress(model_, runner_.job()), model_.selection, model_.view);
         shown_quick_ = shown_.quick();
         bar_shown_ = shown_.bar();
         const bool ok = convert_pixels(
@@ -929,12 +930,13 @@ class Application {
         const short family = country_name_font();
         // The released drag's country names stay up, as placed, until the released view's labels
         // are ready (#396); they are never placed again under the new generation.
-        const bool keep = country_names_ && family && placement_.key && placement_.countries != 0 &&
+        const bool keep = model_.view.country_names && family && placement_.key &&
+                          placement_.countries != 0 &&
                           placement_.key->fonts == static_cast<std::uint16_t>(family) &&
                           released_names_.keep(model_);
         const bool countries =
-            country_names_ && !country_labels_.empty() && (ready || drag || keep);
-        const bool cities = city_names_ && places_ && !place_labels_.empty() && ready;
+            model_.view.country_names && !country_labels_.empty() && (ready || drag || keep);
+        const bool cities = model_.view.city_names && places_ && !place_labels_.empty() && ready;
         if ((!countries && !cities) || first >= end)
             return;
         if (!family)
@@ -1032,7 +1034,7 @@ class Application {
             shown_.set_scale_units(model_.prefs.units);
             const auto& shown =
                 shown_.begin(overlays_, *fb_, model_.camera, unix_seconds(), settled,
-                             bar_progress(model_, runner_.job()), model_.selection);
+                             bar_progress(model_, runner_.job()), model_.selection, model_.view);
             shown_quick_ = shown_.quick();
             bar_shown_ = shown_.bar();
             converted = convert_pixel_rows(shown, format,
@@ -1066,14 +1068,11 @@ class Application {
         }
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool release_drag_labels = pointer_up && country_labels_during_drag(model_) &&
-                                         country_names_ && country_names_available();
+                                         model_.view.country_names && country_names_available();
         const auto generation = model_.generation;
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
-        const auto focus = focused_country(model_.selection);
         auto fx = update(model_, msg);
-        if (focused_country(model_.selection) != focus)
-            reshow(); // the highlight follows the Model's selection, also from a replayed pick
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -1104,6 +1103,15 @@ class Application {
         if (fx.wake_after_ms)
             wake_ = now_ms() + fx.wake_after_ms;
         redraw_ |= fx.redraw;
+        if (fx.measured) {
+            help_shown_ = false;
+            sidebar_.show(overlays_.measure_card(model_.view, model_.prefs.units));
+            SetPortWindowPort(window_);
+        }
+        if (fx.recompose)
+            reshow(); // after a job started and the redraw is noted: see Effects::recompose
+        if (fx.relabel && fb_)
+            present(0, fb_->height()); // the names go into the next snapshot
 #ifdef GLOBE_TIMING_TITLE
         if (pointer_up && was_held && drag_frames_ != 0)
             log_drag();
@@ -1124,16 +1132,14 @@ class Application {
     }
     // A click that waited out the double-click window: pick, show a card, and draw the overlay.
     void pick(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection);
+        const auto picked = overlays_.click(model_.camera, at, model_.selection);
         if (const auto card = overlays_.take_card()) {
             help_shown_ = false;
             sidebar_.show(*card);
             SetPortWindowPort(window_);
         }
-        if (result.picked)
-            apply(PickResolved{*result.picked}); // redraws when the country focus changed
-        if (result.measured)
-            reshow();
+        if (picked)
+            apply(PickResolved{*picked}); // redraws when the country focus changed
     }
     // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
     // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
@@ -1161,14 +1167,12 @@ class Application {
     // An overlay or window the front end handles itself, from a shortcut key or a menu item.
     void overlay(KeyBinding::Overlay which) {
         if (which == KeyBinding::Overlay::Night) {
-            overlays_.toggle_night();
-            reshow();
+            apply(SetShown{Shown::Night, !model_.view.night});
         } else if (which == KeyBinding::Overlay::Measure) {
-            overlays_.toggle_measure();
             hover_valid_ = false; // measuring makes the whole globe clickable
-            if (help_shown_ && measure_replaces_help(which, overlays_.measuring()))
+            if (help_shown_ && measure_replaces_help(which, !model_.view.measuring))
                 toggle_help(false);
-            reshow();
+            apply(SetShown{Shown::Measure, !model_.view.measuring});
         } else if (which == KeyBinding::Overlay::Help) {
             toggle_help(!help_shown_);
         }
@@ -1180,12 +1184,6 @@ class Application {
         sidebar_.show(show ? help_card(Frontend::ClassicMac) : nothing_selected_card());
         SetPortWindowPort(window_);
     }
-    // The View menu's Country Names, also for a replayed `names` line.
-    void toggle_country_names() {
-        country_names_ = !country_names_;
-        if (fb_)
-            present(0, fb_->height());
-    }
     // Check marks and dimming for the menu about to be shown; the model is the only state.
     void refresh_menus() {
         if (const MenuHandle view = GetMenuHandle(kViewMenu)) {
@@ -1194,10 +1192,11 @@ class Application {
             for (short item = 1; item <= kViewItemCount; ++item) {
                 const auto s =
                     item == kCountryNamesItem
-                        ? MenuItemState{names_available, names_available && country_names_}
+                        ? MenuItemState{names_available,
+                                        names_available && model_.view.country_names}
                     : item == kCityNamesItem
-                        ? MenuItemState{city_available, city_available && city_names_}
-                        : view_item_state(model_, overlays_.night(), overlays_.measuring(), item);
+                        ? MenuItemState{city_available, city_available && model_.view.city_names}
+                        : view_item_state(model_, item);
                 if (s.enabled)
                     EnableItem(view, item);
                 else
@@ -1248,12 +1247,9 @@ class Application {
         } else if (menu == kEditMenu) {
             SystemEdit(item - 1);
         } else if (menu == kViewMenu && item == kCountryNamesItem && country_names_available()) {
-            toggle_country_names();
+            apply(SetShown{Shown::CountryNames, !model_.view.country_names});
         } else if (menu == kViewMenu && item == kCityNamesItem && city_names_available()) {
-            city_names_ = !city_names_;
-            if (fb_) {
-                present(0, fb_->height());
-            }
+            apply(SetShown{Shown::CityNames, !model_.view.city_names});
         } else {
             const auto choice = menu_choice(menu, item, model_.terrain_style);
             if (choice.about)
@@ -1299,12 +1295,7 @@ class Application {
     // Preferences go through update() like any other state; the text and windows follow the Model.
     void set_preferences(const Preferences& next, std::uint64_t) {
         apply(SetPreferences{next});
-        overlays_.set_preferences(model_.prefs);
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            sidebar_.show(*card); // a finished measurement follows the units
-        }
-        reshow(); // and so does the scale on the map
+        reshow(); // the scale on the map follows the units
         prefs_window_.sync(model_.prefs);
         SetPortWindowPort(window_);
     }
@@ -1364,8 +1355,6 @@ class Application {
     std::optional<Countries> countries_;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
-    bool country_names_ = true;
-    bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;

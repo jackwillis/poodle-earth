@@ -146,7 +146,7 @@ int main(int argc, char** argv) {
         if (!hovered)
             continue;
         CHECK(overlays.place_at(camera, point) == hovered);
-        const auto picked = overlays.click(camera, point, Selection{}).picked;
+        const auto picked = overlays.click(camera, point, Selection{});
         CHECK(picked && picked->kind == Selection::Kind::Place && picked->index == *hovered);
         const auto card = overlays.take_card();
         CHECK(card && card->title == places->name(*hovered));
@@ -172,9 +172,7 @@ int main(int argc, char** argv) {
     const auto turned = *turned_result;
     CHECK(!hover_city(overlays, turned, alpha, {}));
     // Measuring owns the pointer: no names.
-    overlays.toggle_measure();
-    CHECK(!hover_city(overlays, camera, bravo, drawn));
-    overlays.toggle_measure();
+    CHECK(!hover_city(overlays, camera, bravo, drawn, true));
     CHECK(hover_city(overlays, camera, bravo, drawn) == 1);
 
     // Selection transitions through click(): one place dot inside the test country (id 2).
@@ -200,14 +198,14 @@ int main(int argc, char** argv) {
         const auto sea = where(0, 60);
         const Selection place_zero{Selection::Kind::Place, 0};
         // The front end sends PickResolved through apply() and redraws when the focused country
-        // changed (or a measure click happened). apply() is not reachable from a host test, so this
+        // changed . apply() is not reachable from a host test, so this
         // models the same decision on the Model's selection.
         const auto click = [&](Overlays& o, Model& m, ScreenPoint point) {
             const auto before = focused_country(m.selection);
-            const auto result = o.click(view, point, m.selection);
-            if (result.picked)
-                update(m, PickResolved{*result.picked});
-            return result.measured || focused_country(m.selection) != before;
+            const auto picked = o.click(view, point, m.selection);
+            if (picked)
+                update(m, PickResolved{*picked});
+            return focused_country(m.selection) != before;
         };
         Overlays full;
         full.attach(&*countries, &*country_scene, &*dot_places, &*dot_scene);
@@ -222,7 +220,7 @@ int main(int argc, char** argv) {
         CHECK(country_card_shown && country_card_shown->title == "Hole country");
         CHECK(click(full, m, dot)); // redraw: the highlight must go
         CHECK(m.selection == place_zero);
-        CHECK(!focused_country(m.selection).has_value() && !full.active(m.selection));
+        CHECK(!focused_country(m.selection).has_value() && !full.active(m.selection, m.view));
         const auto dot_card = full.take_card();
         CHECK(dot_card && dot_card->title == "Dot");
 
@@ -239,17 +237,16 @@ int main(int argc, char** argv) {
         no_table.attach(&*countries, &*country_scene, nullptr, &*dot_scene);
         Model n = initial_model(160, 120);
         update(n, PickResolved{{Selection::Kind::Country, 2}});
-        const auto result = no_table.click(view, dot, n.selection);
-        CHECK(!result.measured);
-        CHECK(result.picked && *result.picked == place_zero);
-        update(n, PickResolved{*result.picked});
+        const auto picked = no_table.click(view, dot, n.selection);
+        CHECK(picked && *picked == place_zero);
+        update(n, PickResolved{*picked});
         CHECK(!focused_country(n.selection).has_value());
         const auto fallthrough = no_table.take_card();
         CHECK(fallthrough && fallthrough->title == "Hole country");
         CHECK(!no_table.take_card());
         // With a Nothing selection the same hit still picks the place and offers the country card.
         const auto from_nothing = no_table.click(view, dot, Selection{});
-        CHECK(from_nothing.picked && from_nothing.picked->kind == Selection::Kind::Place);
+        CHECK(from_nothing && from_nothing->kind == Selection::Kind::Place);
         const auto from_nothing_card = no_table.take_card();
         CHECK(from_nothing_card && from_nothing_card->title == "Hole country");
     }

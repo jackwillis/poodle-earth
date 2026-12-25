@@ -118,8 +118,8 @@ void run(Display* display, const Scene& scene, ElevationPacks& packs) {
     app.model_.stage = QualityStage::Refine;
     app.model_.refine_active = false;
     app.model_.refine_first = false;
-    app.city_names_ = false;
-    app.country_names_ = false;
+    app.model_.view.city_names = false;
+    app.model_.view.country_names = false;
     app.present();
     app.need_redraw_ = false;
     CHECK(app.hover_possible());

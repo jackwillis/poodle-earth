@@ -123,6 +123,10 @@ struct Rng {
     double real(double low, double high) { return low + (high - low) * (next() / 16777216.0); }
 };
 
+bool same_point(const std::optional<LatLon>& a, const std::optional<LatLon>& b) {
+    return a.has_value() == b.has_value() &&
+           (!a || (a->lat_deg == b->lat_deg && a->lon_deg == b->lon_deg));
+}
 class Sim {
   public:
     Sim(World& world, Frontend frontend, unsigned levels, Fault fault)
@@ -148,14 +152,24 @@ class Sim {
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
         const auto focus = focused_country(model_.selection);
+        const View view = model_.view;
+        if (!std::holds_alternative<SetPreferences>(msg))
+            sent_.push_back(msg); // a preference has no trace form
         const Effects fx = update(model_, msg);
         // What each adapter used to work out for itself by comparing the model before and after.
         const bool cancelled = model_.generation != generation;
         expect(fx.cancel_refinement == cancelled, "cancel differs from the generation change");
         expect(fx.redraw || !cancelled || stage != QualityStage::Refine,
                "a cancelled refined frame is not replaced");
-        expect(fx.recompose == (focused_country(model_.selection) != focus),
-               "recompose differs from the highlight change");
+        const bool relabelled = view.country_names != model_.view.country_names ||
+                                view.city_names != model_.view.city_names;
+        expect(fx.recompose ==
+                   (focused_country(model_.selection) != focus || view.night != model_.view.night ||
+                    view.measuring != model_.view.measuring ||
+                    !same_point(view.measure_a, model_.view.measure_a) ||
+                    !same_point(view.measure_b, model_.view.measure_b)),
+               "recompose differs from what is drawn over the globe");
+        expect(fx.relabel == relabelled, "relabel differs from the names wanted");
         if (fx.recompose && fault_ == Fault::ReshowBeforeRender)
             reshow();
         if (fx.cancel_refinement && fault_ != Fault::KeepJob) {
@@ -168,7 +182,7 @@ class Sim {
             expect(runner_.start(model_, &*fb_, terrain()), "a job was refused");
         }
         redraw_ |= fx.redraw;
-        if (fx.recompose && fault_ != Fault::ReshowBeforeRender)
+        if ((fx.recompose && fault_ != Fault::ReshowBeforeRender) || fx.relabel)
             reshow();
         if (std::holds_alternative<PointerUp>(msg) && fault_ != Fault::DropRelease &&
             retained_publish_on_release(was_held, model_.stage == QualityStage::Moving, ahead_,
@@ -182,15 +196,11 @@ class Sim {
             wake_ = now_ + fx.wake_after_ms;
         if (fx.pick) {
             const auto click = overlays_.click(model_.camera, fx.pick_at, model_.selection);
-            if (click.picked)
-                send(PickResolved{*click.picked});
+            if (click)
+                send(PickResolved{*click});
         }
         if (!was_held && presentation_held(model_))
             held_image_ = image_;
-    }
-    void toggle_night() {
-        overlays_.toggle_night();
-        reshow();
     }
     void set_units(Units units) {
         send(SetPreferences{{units}});
@@ -349,9 +359,9 @@ class Sim {
                    same_orientation(rendered_->camera, model_.camera) &&
                    rendered_->camera.radius_px == model_.camera.radius_px,
                "a frame was shown under a view it does not have");
-        const auto& shown = shown_.begin(overlays_, *fb_, model_.camera, kWallClock,
-                                         frame_settled(model_, runner_.unfinished()),
-                                         bar_progress(model_, runner_.job()), model_.selection);
+        const auto& shown = shown_.begin(
+            overlays_, *fb_, model_.camera, kWallClock, frame_settled(model_, runner_.unfinished()),
+            bar_progress(model_, runner_.job()), model_.selection, model_.view);
         image_.assign(shown.data(), shown.data() + area());
         shown_.end();
         approved_ = true;
@@ -419,11 +429,9 @@ class Sim {
         }
         Overlays overlays;
         overlays.attach(&*world_.countries, &*world_.country_scene, nullptr, nullptr);
-        if (overlays_.night())
-            overlays.toggle_night();
         ShownFrame shown;
-        const auto& frame =
-            shown.begin(overlays, *fb, model.camera, kWallClock, true, -1.0, model.selection);
+        const auto& frame = shown.begin(overlays, *fb, model.camera, kWallClock, true, -1.0,
+                                        model.selection, model.view);
         Pixels out(frame.data(), frame.data() + area());
         shown.end();
         return out;
@@ -446,6 +454,28 @@ class Sim {
                "a late completion changed the model");
     }
 
+    // The recorded messages, written out and read back, must rebuild what the reader asked to see.
+    // Units are not in a trace, so they are left out.
+    bool replays() const {
+        Model model = initial_model(kWidth, kHeight);
+        for (unsigned i = 0; i < levels_; ++i)
+            update(model, RegisterElevation{i, world_.grids[i]->grid().width(),
+                                            world_.grids[i]->grid().height()});
+        for (const auto& msg : sent_) {
+            char line[kTraceMaxLine + 1];
+            const auto length = format_message(msg, line, sizeof line);
+            const auto back = parse_message({line, length});
+            if (!back)
+                return false;
+            update(model, *back);
+        }
+        const View &a = model.view, &b = model_.view;
+        return model.generation == model_.generation && model.selection == model_.selection &&
+               a.night == b.night && a.measuring == b.measuring &&
+               a.country_names == b.country_names && a.city_names == b.city_names &&
+               same_point(a.measure_a, b.measure_a) && same_point(a.measure_b, b.measure_b);
+    }
+
   private:
     struct RenderedView {
         Camera camera;
@@ -456,6 +486,7 @@ class Sim {
     unsigned levels_;
     Fault fault_;
     const char* broken_ = nullptr;
+    std::vector<Msg> sent_;
     Model model_ = initial_model(kWidth, kHeight);
     RefineRunner runner_;
     std::optional<Framebuffer> fb_;
@@ -476,7 +507,6 @@ struct Step {
     enum class Kind : std::uint8_t {
         Turn,
         Message,
-        Night,
         Uncover,
         Resize,
         RefusedResize,
@@ -489,6 +519,8 @@ struct Step {
     std::optional<Msg> msg; // its time is stamped when it is sent
     int width = 0, height = 0;
 };
+constexpr Shown kShown[] = {Shown::Night,   Shown::Night,        Shown::Night,
+                            Shown::Measure, Shown::CountryNames, Shown::CityNames};
 Step random_step(Rng& rng, bool pressed) {
     using K = Step::Kind;
     Step s;
@@ -512,7 +544,7 @@ Step random_step(Rng& rng, bool pressed) {
                            {static_cast<Selection::Kind>(1 + rng.below(2)), rng.below(170)},
                            {rng.below(5) == 0 ? 95.0 : rng.real(-90, 90), rng.real(-180, 180)}};
     else if (pick < 85)
-        s.kind = K::Night;
+        s.msg = SetShown{kShown[rng.below(std::size(kShown))], rng.below(2) == 0};
     else if (pick < 90)
         s.kind = K::Uncover;
     else if (pick < 94) {
@@ -548,9 +580,6 @@ void run_step(Sim& sim, const Step& step, Rng& rng) {
         sim.send(msg);
         break;
     }
-    case K::Night:
-        sim.toggle_night();
-        break;
     case K::Uncover:
         sim.uncover();
         break;
@@ -595,8 +624,11 @@ void paused_drag(Rng& rng, std::vector<Step>& steps) {
     for (unsigned turns = 4 + rng.below(30); turns != 0; --turns) {
         Step s;
         s.wait = 100;
-        if (rng.below(6) == 0)
-            s.kind = rng.below(2) == 0 ? K::Uncover : K::Night;
+        if (rng.below(6) == 0) {
+            s.kind = rng.below(2) == 0 ? K::Uncover : K::Message;
+            if (s.kind == K::Message)
+                s.msg = SetShown{Shown::Night, rng.below(2) == 0};
+        }
         steps.push_back(s);
         if (rng.below(40) == 0)
             steps.push_back(random_step(rng, true));
@@ -634,6 +666,8 @@ Outcome run(World& world, Frontend frontend, unsigned levels, Fault fault, std::
     }
     sim.settle(rng);
     out.broken = sim.broken();
+    if (out.broken == nullptr && !sim.replays())
+        out.broken = "the recorded messages rebuild a different view";
     return out;
 }
 // Drops steps while the same rule still breaks, so a report is short enough to read.
@@ -653,9 +687,9 @@ std::vector<Step> shrink(World& world, Frontend frontend, unsigned levels, Fault
     return steps;
 }
 void print(const std::vector<Step>& steps) {
-    constexpr const char* kNames[] = {"turn",   "message",        "night",           "uncover",
-                                      "resize", "refused resize", "late completion", "suspend",
-                                      "resume", "units"};
+    constexpr const char* kNames[] = {"turn",    "message",        "uncover",
+                                      "resize",  "refused resize", "late completion",
+                                      "suspend", "resume",         "units"};
     for (const auto& s : steps) {
         char line[kTraceMaxLine + 1] = "";
         if (s.msg)

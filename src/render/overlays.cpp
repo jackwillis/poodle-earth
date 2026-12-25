@@ -20,13 +20,6 @@ void draw_progress_bar(Framebuffer& fb, double progress) {
         fb.fill_span(y, 0, filled - 1, r == 0 ? kProgressEdge : kProgressFill);
     }
 }
-void Overlays::toggle_measure() {
-    measuring_ = !measuring_;
-    if (!measuring_) {
-        measure_a_.reset();
-        measure_b_.reset();
-    }
-}
 namespace {
 void place_text(char* out, std::size_t n, const char* label, LatLon q) {
     FixedText t(out, n);
@@ -35,29 +28,15 @@ void place_text(char* out, std::size_t n, const char* label, LatLon q) {
     t.add_lat_lon(q);
 }
 } // namespace
-void Overlays::measure_click(LatLon p) {
-    if (!measure_a_.has_value() || measure_b_.has_value()) {
-        measure_a_ = p;
-        measure_b_.reset();
-        return;
-    }
-    measure_b_ = p;
-    make_measure_card(*measure_a_, p);
-}
-void Overlays::set_preferences(const Preferences& prefs) {
-    const bool units_changed = prefs.units != prefs_.units;
-    prefs_ = prefs;
-    if (units_changed && measure_a_.has_value() && measure_b_.has_value())
-        make_measure_card(*measure_a_, *measure_b_);
-}
-void Overlays::make_measure_card(LatLon a, LatLon p) {
+InfoCard Overlays::measure_card(const View& view, Units units) {
+    const LatLon a = view.measure_a.value_or(LatLon{}), p = view.measure_b.value_or(a);
     const double km = great_circle_km(a, p);
     place_text(text_[0], sizeof text_[0], tr(Str::From), a);
     place_text(text_[1], sizeof text_[1], tr(Str::To), p);
     FixedText distance(text_[2], sizeof text_[2]);
     distance.add(tr(Str::GreatCircle));
     distance.add(" ");
-    if (prefs_.units == Units::Imperial) {
+    if (units == Units::Imperial) {
         distance.add_fixed(km * 0.621371, 0);
         distance.add(" mi");
     } else {
@@ -70,25 +49,21 @@ void Overlays::make_measure_card(LatLon a, LatLon p) {
     bearing.add_fixed(initial_bearing_deg(a, p), 0);
     bearing.add(" ");
     bearing.add(tr(Str::Degrees));
-    card_ = InfoCard{};
-    card_.title = tr(Str::Distance);
+    InfoCard card{};
+    card.title = tr(Str::Distance);
     for (unsigned i = 0; i < 4; ++i)
-        card_.lines[i] = text_[i];
-    card_.line_count = 4;
-    card_ready_ = true;
+        card.lines[i] = text_[i];
+    card.line_count = 4;
+    return card;
 }
-Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
-                                      const Selection& current) {
+std::optional<Selection> Overlays::click(const Camera& camera, ScreenPoint at,
+                                         const Selection& current) {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
         return {};
     const auto v = unproject_to_sphere(camera, at);
     const auto world = camera.right * v.x + camera.up * v.y + camera.forward * v.z;
-    if (measuring_) {
-        measure_click(from_unit_vector(world));
-        return {true, std::nullopt};
-    }
     if (country_scene_ == nullptr || countries_ == nullptr)
         return {};
     const auto city = place_scene_ != nullptr ? place_scene_->pick(camera, at) : std::nullopt;
@@ -110,21 +85,22 @@ Overlays::ClickResult Overlays::click(const Camera& camera, ScreenPoint at,
         card_ = nothing_selected_card(); // the click cleared a selection
         card_ready_ = true;
     }
-    return {false, picked};
+    return picked;
 }
-bool Overlays::clickable_at(const Camera& camera, ScreenPoint at) const {
+bool Overlays::clickable_at(const Camera& camera, ScreenPoint at, bool measuring) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
         return false;
-    if (measuring_)
+    if (measuring)
         return true;
     return place_scene_ != nullptr && place_scene_->pick(camera, at).has_value();
 }
-std::optional<std::uint32_t> Overlays::place_at(const Camera& camera, ScreenPoint at) const {
+std::optional<std::uint32_t> Overlays::place_at(const Camera& camera, ScreenPoint at,
+                                                bool measuring) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
-    if (!(x * x + y * y <= 1) || measuring_ || place_scene_ == nullptr)
+    if (!(x * x + y * y <= 1) || measuring || place_scene_ == nullptr)
         return std::nullopt;
     return place_scene_->pick(camera, at);
 }
@@ -135,11 +111,12 @@ std::optional<InfoCard> Overlays::take_card() {
     return card_;
 }
 Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
-                               std::int64_t unix_seconds, bool quick, const Selection& selection) {
+                               std::int64_t unix_seconds, bool quick, const Selection& selection,
+                               const View& view) {
     const auto focus = focused_country(selection);
-    const auto a = measure_a_;
-    const auto b = measure_b_;
-    if (!night_ && !focus.has_value() && !a.has_value())
+    const auto a = view.measure_a;
+    const auto b = view.measure_b;
+    if (!view.night && !focus.has_value() && !a.has_value())
         return nullptr;
     if (copy_.has_value() && (copy_->width() != frame.width() || copy_->height() != frame.height()))
         copy_.reset();
@@ -149,7 +126,7 @@ Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
         return nullptr;
     Framebuffer& out = *copy_;
     std::memcpy(out.data(), frame.data(), frame.byte_size());
-    if (night_) {
+    if (view.night) {
         // The sun moves a quarter of a degree a minute: recompute at most every 30 s.
         if (sun_time_ == 0 || unix_seconds - sun_time_ >= 30 || unix_seconds < sun_time_) {
             sun_time_ = unix_seconds;

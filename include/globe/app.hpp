@@ -61,6 +61,16 @@ constexpr std::optional<std::uint32_t> focused_country(const Selection& selectio
     return std::nullopt;
 }
 
+// What the reader asked to see over the globe. Intent only: whether names can be drawn (a font, a
+// pack) and where the sun is are facts the front end supplies when it draws.
+struct View {
+    bool night = false;
+    bool measuring = false; // clicks place points instead of picking
+    bool country_names = true, city_names = true;
+    std::optional<LatLon> measure_a, measure_b; // the measured points, first to last
+};
+enum class Shown : std::uint8_t { Night, Measure, CountryNames, CityNames };
+
 constexpr unsigned kElevationLevels = 4;
 struct ElevationLevel {
     std::uint32_t width = 0, height = 0;
@@ -71,6 +81,7 @@ struct Model {
     bool refine_active = false, refine_first = true;
     TerrainStyle terrain_style = TerrainStyle::Map;
     Preferences prefs;   // units; changed by SetPreferences, never redraws the globe
+    View view;           // set by SetShown, and by clicks while measuring
     Selection selection; // set by PickResolved (no camera move) and FindChosen (which centres)
     Camera camera;
     Layers layers;
@@ -125,6 +136,12 @@ struct CommandIssued {
 struct SetPreferences {
     Preferences prefs;
 };
+// Show or stop showing one thing. Says the state, not "toggle", so a replay does not depend on how
+// the recording program started. Leaving Measure forgets its points.
+struct SetShown {
+    Shown which;
+    bool on;
+};
 struct Resize {
     int width;
     int height;
@@ -164,9 +181,9 @@ struct FindChosen {
     Selection selection;
     LatLon anchor;
 };
-using Msg =
-    std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint, Tick,
-                 RegisterElevation, RefinementFinished, SetPreferences, PickResolved, FindChosen>;
+using Msg = std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint,
+                         Tick, RegisterElevation, RefinementFinished, SetPreferences, PickResolved,
+                         FindChosen, SetShown>;
 
 struct Effects {
     // The view or the data changed: a job started before this message is obsolete. Stop it, and any
@@ -177,9 +194,15 @@ struct Effects {
     // Render the view. Also set when a cancelled refinement leaves its refined frame of the old
     // generation on screen.
     bool redraw = false;
-    // The highlighted country changed. Compose and show the current frame again, unless a redraw is
+    // What is drawn over the globe changed: the highlighted country, the night side or the measured
+    // points. Compose and show the current frame again, unless a redraw is
     // owed: the working frame then still shows the old view, and the render brings the highlight.
     bool recompose = false;
+    // Which names are wanted changed. Apart from recompose because each front end draws names
+    // itself.
+    bool relabel = false;
+    // A measurement was finished, or its units changed: show its card.
+    bool measured = false;
     bool quit = false;
     // Request a wake (a Tick message) after this delay; 0 means no new request. A new request
     // replaces any earlier one that has not fired: platforms keep a single deadline (an X11 select

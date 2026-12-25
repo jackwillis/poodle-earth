@@ -89,7 +89,7 @@ void check_frame(int width, int height, double heading) {
     fb->clear(kBackground);
     Overlays overlays;
     ShownFrame shown;
-    const auto& frame = shown.begin(overlays, *fb, camera, 0, false, 0.5);
+    const auto& frame = shown.begin(overlays, *fb, camera, 0, false, 0.5, {}, {});
     int changed = 0;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
