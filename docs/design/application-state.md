@@ -181,7 +181,7 @@ None of these is implemented here.
 
 | Seam | Assessment |
 | --- | --- |
-| Navigation and Back ([plan](navigation-history-plan.md)) | **Next.** Model: a history of at most 32 entries within 2 KiB, each a selection, centre, zoom, heading and roll. Messages: `NavigateRequested`, `Back`, `Forward`. `FindChosen` is the first user. Waits for ADR 0005 and stable references; catalog rows must not become its lasting format. |
+| Navigation and Back ([plan](navigation-history-plan.md)) | **Next.** Model: a history of at most 32 entries within 2 KiB, each a selection, centre, zoom, heading and roll. Message: `HistoryMoved{time, back or forward}`. `FindChosen` is the first navigation. Jack approved a session-only history with catalog rows in principle; the plan states where it departs from draft ADR 0005. Rows are never saved: that needs stable references. |
 | Menu availability and checks | **Small and ready.** `view_item_state()` already derives them from `Model`. Extend it to Find, Information and Copy; add no stored state. |
 | Card view models | **Mostly done.** `information_card()` is the one place that maps state to a card. Links inside a card wait for navigation. |
 | Preferences and dialogs | **Leave native.** Units are in `Model`; whether a dialog is open matters to no other part. Loading and saving would be an effect and a message, and needs #49. |
@@ -200,7 +200,7 @@ None of these is implemented here.
 | 5 | A control to hide Information, on X11 first | a decision on the control and on who gets the space |
 | 6 | Classic uses it | 3 and a native run |
 | 7 | Menu state for Find and Information | 5 |
-| 8 | Navigation and Back | ADR 0005 accepted; stable references |
+| 8 | Navigation and Back, for the session only | review of the plan's history rules |
 | 9 | Choosing names in one place | native evidence for Classic; map styling plans |
 
 ## Decisions
