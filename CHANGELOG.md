@@ -28,6 +28,8 @@ remain under **Unreleased** until the release is published.
   being cut off at the card's edge.
 - On the Classic Mac, the information-card heading is set in Helvetica Bold
   (Geneva if Helvetica is missing) instead of the bold system font.
+- On the Classic Mac, choosing a place in Find hides the Find window, so the
+  place is in view. Opening Find again shows the same search.
 - X11: turning on the night side or measuring from the keyboard while a paused
   drag is held no longer shows the half-refined globe. The setting changes at
   once; the globe shows it when the button is released.
