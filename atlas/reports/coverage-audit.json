@@ -1,0 +1,1249 @@
+{
+ "schema": 1,
+ "basis": "Shipped packs against locked Natural Earth layers. Capital flags and populations are Natural Earth source values, unreviewed.",
+ "cities": {
+  "count": 323,
+  "tiers": [
+   31,
+   47,
+   49,
+   196
+  ],
+  "countries_with_a_city": 101,
+  "countries_without_a_city": 76,
+  "most": [
+   [
+    "India",
+    33
+   ],
+   [
+    "China",
+    31
+   ],
+   [
+    "Turkey",
+    15
+   ],
+   [
+    "Brazil",
+    14
+   ],
+   [
+    "Russia",
+    12
+   ],
+   [
+    "Nigeria",
+    11
+   ],
+   [
+    "Pakistan",
+    10
+   ],
+   [
+    "Mexico",
+    9
+   ]
+  ],
+  "largest_countries_without": [
+   [
+    "Nepal",
+    28608710
+   ],
+   [
+    "Sri Lanka",
+    21803000
+   ],
+   [
+    "Malawi",
+    18628747
+   ],
+   [
+    "Netherlands",
+    17332850
+   ],
+   [
+    "Guatemala",
+    16604026
+   ],
+   [
+    "Benin",
+    11801151
+   ],
+   [
+    "Tunisia",
+    11694719
+   ],
+   [
+    "Burundi",
+    11530580
+   ],
+   [
+    "Belgium",
+    11484055
+   ],
+   [
+    "Haiti",
+    11263077
+   ],
+   [
+    "South Sudan",
+    11062113
+   ],
+   [
+    "Greece",
+    10716322
+   ],
+   [
+    "Sweden",
+    10285453
+   ],
+   [
+    "Portugal",
+    10269417
+   ],
+   [
+    "Tajikistan",
+    9321018
+   ],
+   [
+    "Papua New Guinea",
+    8776109
+   ],
+   [
+    "Switzerland",
+    8574832
+   ],
+   [
+    "Sierra Leone",
+    7813215
+   ],
+   [
+    "Laos",
+    7169455
+   ],
+   [
+    "Paraguay",
+    7044636
+   ]
+  ]
+ },
+ "capitals": {
+  "flagged_on_the_map": 171,
+  "shipped": 95,
+  "missing_by_cause": {
+   "not in the Wikidata response; Natural Earth has 1,000,000 or more": 21,
+   "not in the Wikidata response; Natural Earth has under 1,000,000": 55
+  },
+  "missing": [
+   {
+    "name": "Washington,  D.C.",
+    "country": "USA",
+    "min_zoom": 2.1,
+    "natural_earth_population": 4338000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "New Delhi",
+    "country": "IND",
+    "min_zoom": 2.1,
+    "natural_earth_population": 317797,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Stockholm",
+    "country": "SWE",
+    "min_zoom": 3.0,
+    "natural_earth_population": 1264000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Athens",
+    "country": "GRC",
+    "min_zoom": 3.7,
+    "natural_earth_population": 3242000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Amsterdam",
+    "country": "NLD",
+    "min_zoom": 3.7,
+    "natural_earth_population": 1031000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Reykjavík",
+    "country": "ISL",
+    "min_zoom": 3.7,
+    "natural_earth_population": 166212,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Lisbon",
+    "country": "PRT",
+    "min_zoom": 4.0,
+    "natural_earth_population": 2812000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Asunción",
+    "country": "PRY",
+    "min_zoom": 4.0,
+    "natural_earth_population": 1870000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "La Paz",
+    "country": "BOL",
+    "min_zoom": 4.0,
+    "natural_earth_population": 1590000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Helsinki",
+    "country": "FIN",
+    "min_zoom": 4.0,
+    "natural_earth_population": 1115000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "København",
+    "country": "DNK",
+    "min_zoom": 4.0,
+    "natural_earth_population": 1085000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Dublin",
+    "country": "IRL",
+    "min_zoom": 4.0,
+    "natural_earth_population": 1059000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Oslo",
+    "country": "NOR",
+    "min_zoom": 4.0,
+    "natural_earth_population": 835000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Riga",
+    "country": "LVA",
+    "min_zoom": 4.0,
+    "natural_earth_population": 742572,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Wellington",
+    "country": "NZL",
+    "min_zoom": 4.0,
+    "natural_earth_population": 393400,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Canberra",
+    "country": "AUS",
+    "min_zoom": 4.0,
+    "natural_earth_population": 327700,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Port Moresby",
+    "country": "PNG",
+    "min_zoom": 4.0,
+    "natural_earth_population": 283733,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Georgetown",
+    "country": "GUY",
+    "min_zoom": 4.0,
+    "natural_earth_population": 264350,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Port Vila",
+    "country": "VUT",
+    "min_zoom": 4.0,
+    "natural_earth_population": 44040,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Brussels",
+    "country": "BEL",
+    "min_zoom": 4.7,
+    "natural_earth_population": 1743000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Sucre",
+    "country": "BOL",
+    "min_zoom": 4.7,
+    "natural_earth_population": 224838,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Tunis",
+    "country": "TUN",
+    "min_zoom": 5.0,
+    "natural_earth_population": 2412500,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Port-au-Prince",
+    "country": "HTI",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1998000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Rabat",
+    "country": "MAR",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1705000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "San Salvador",
+    "country": "SLV",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1433000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Pretoria",
+    "country": "ZAF",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1338000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "San José",
+    "country": "CRI",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1284000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Sofia",
+    "country": "BGR",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1185000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Dushanbe",
+    "country": "TJK",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1086244,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Guatemala City",
+    "country": "GTM",
+    "min_zoom": 5.0,
+    "natural_earth_population": 1024000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Kingston",
+    "country": "JAM",
+    "min_zoom": 5.0,
+    "natural_earth_population": 937700,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Managua",
+    "country": "NIC",
+    "min_zoom": 5.0,
+    "natural_earth_population": 920000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Tirana",
+    "country": "ALB",
+    "min_zoom": 5.0,
+    "natural_earth_population": 895350,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Kathmandu",
+    "country": "NPL",
+    "min_zoom": 5.0,
+    "natural_earth_population": 895000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bangui",
+    "country": "CAF",
+    "min_zoom": 5.0,
+    "natural_earth_population": 831925,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Freetown",
+    "country": "SLE",
+    "min_zoom": 5.0,
+    "natural_earth_population": 827000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Cotonou",
+    "country": "BEN",
+    "min_zoom": 5.0,
+    "natural_earth_population": 762000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Vientiane",
+    "country": "LAO",
+    "min_zoom": 5.0,
+    "natural_earth_population": 754000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Zagreb",
+    "country": "HRV",
+    "min_zoom": 5.0,
+    "natural_earth_population": 722526,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Sarajevo",
+    "country": "BIH",
+    "min_zoom": 5.0,
+    "natural_earth_population": 696731,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Chișinău",
+    "country": "MDA",
+    "min_zoom": 5.0,
+    "natural_earth_population": 688134,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Lilongwe",
+    "country": "MWI",
+    "min_zoom": 5.0,
+    "natural_earth_population": 646750,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Asmara",
+    "country": "ERI",
+    "min_zoom": 5.0,
+    "natural_earth_population": 620802,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Libreville",
+    "country": "GAB",
+    "min_zoom": 5.0,
+    "natural_earth_population": 578156,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Vilnius",
+    "country": "LTU",
+    "min_zoom": 5.0,
+    "natural_earth_population": 542366,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bloemfontein",
+    "country": "ZAF",
+    "min_zoom": 5.0,
+    "natural_earth_population": 463064,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bissau",
+    "country": "GNB",
+    "min_zoom": 5.0,
+    "natural_earth_population": 403339,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Tallinn",
+    "country": "EST",
+    "min_zoom": 5.0,
+    "natural_earth_population": 394024,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Maseru",
+    "country": "LSO",
+    "min_zoom": 5.0,
+    "natural_earth_population": 361324,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bandar Seri Begawan",
+    "country": "BRN",
+    "min_zoom": 5.0,
+    "natural_earth_population": 296500,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Windhoek",
+    "country": "NAM",
+    "min_zoom": 5.0,
+    "natural_earth_population": 268132,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Paramaribo",
+    "country": "SUR",
+    "min_zoom": 5.0,
+    "natural_earth_population": 254169,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Dili",
+    "country": "TLS",
+    "min_zoom": 5.0,
+    "natural_earth_population": 234331,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Nassau",
+    "country": "BHS",
+    "min_zoom": 5.0,
+    "natural_earth_population": 227940,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Nicosia",
+    "country": "CYP",
+    "min_zoom": 5.0,
+    "natural_earth_population": 224300,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Colombo",
+    "country": "LKA",
+    "min_zoom": 5.0,
+    "natural_earth_population": 217000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Gaborone",
+    "country": "BWA",
+    "min_zoom": 5.0,
+    "natural_earth_population": 208411,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Yamoussoukro",
+    "country": "CIV",
+    "min_zoom": 5.0,
+    "natural_earth_population": 206499,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Suva",
+    "country": "FJI",
+    "min_zoom": 5.0,
+    "natural_earth_population": 175399,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Malabo",
+    "country": "GNQ",
+    "min_zoom": 5.0,
+    "natural_earth_population": 155963,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Thimphu",
+    "country": "BTN",
+    "min_zoom": 5.0,
+    "natural_earth_population": 98676,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Honiara",
+    "country": "SLB",
+    "min_zoom": 5.0,
+    "natural_earth_population": 76328,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Belmopan",
+    "country": "BLZ",
+    "min_zoom": 5.0,
+    "natural_earth_population": 15220,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bratislava",
+    "country": "SVK",
+    "min_zoom": 5.1,
+    "natural_earth_population": 423737,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Port-of-Spain",
+    "country": "TTO",
+    "min_zoom": 5.1,
+    "natural_earth_population": 294934,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Doha",
+    "country": "QAT",
+    "min_zoom": 5.6,
+    "natural_earth_population": 1450000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Djibouti",
+    "country": "DJI",
+    "min_zoom": 5.6,
+    "natural_earth_population": 923000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Skopje",
+    "country": "MKD",
+    "min_zoom": 5.6,
+    "natural_earth_population": 494087,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Pristina",
+    "country": "KOS",
+    "min_zoom": 5.6,
+    "natural_earth_population": 465186,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bujumbura",
+    "country": "BDI",
+    "min_zoom": 5.6,
+    "natural_earth_population": 331700,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Ljubljana",
+    "country": "SVN",
+    "min_zoom": 5.6,
+    "natural_earth_population": 314807,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Bern",
+    "country": "CHE",
+    "min_zoom": 5.6,
+    "natural_earth_population": 275329,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Podgorica",
+    "country": "MNE",
+    "min_zoom": 5.6,
+    "natural_earth_population": 145850,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Mbabane",
+    "country": "SWZ",
+    "min_zoom": 5.6,
+    "natural_earth_population": 90138,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Banjul",
+    "country": "GMB",
+    "min_zoom": 5.6,
+    "natural_earth_population": 43094,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Luxembourg",
+    "country": "LUX",
+    "min_zoom": 6.0,
+    "natural_earth_population": 107260,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   }
+  ]
+ },
+ "major_places": {
+  "basis": "Natural Earth MIN_ZOOM 3 or less",
+  "count": 56,
+  "shipped": 43,
+  "missing_by_cause": {
+   "not in the Wikidata response; Natural Earth has 1,000,000 or more": 6,
+   "not in the Wikidata response; Natural Earth has under 1,000,000": 7
+  },
+  "missing": [
+   {
+    "name": "Miami",
+    "country": "USA",
+    "min_zoom": 2.1,
+    "natural_earth_population": 5585000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Washington,  D.C.",
+    "country": "USA",
+    "min_zoom": 2.1,
+    "natural_earth_population": 4338000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Vancouver",
+    "country": "CAN",
+    "min_zoom": 2.1,
+    "natural_earth_population": 2313328,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "New Delhi",
+    "country": "IND",
+    "min_zoom": 2.1,
+    "natural_earth_population": 317797,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "San Francisco",
+    "country": "USA",
+    "min_zoom": 2.7,
+    "natural_earth_population": 3450000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Atlanta",
+    "country": "USA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 4506000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Stockholm",
+    "country": "SWE",
+    "min_zoom": 3.0,
+    "natural_earth_population": 1264000,
+    "cause": "not in the Wikidata response; Natural Earth has 1,000,000 or more"
+   },
+   {
+    "name": "Anchorage",
+    "country": "USA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 260283,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Punta Arenas",
+    "country": "CHL",
+    "min_zoom": 3.0,
+    "natural_earth_population": 117430,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "McMurdo Station",
+    "country": "ATA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 1000,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Esperanza Base",
+    "country": "ATA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 250,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Casey Station",
+    "country": "ATA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 200,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   },
+   {
+    "name": "Mirny Station",
+    "country": "ATA",
+    "min_zoom": 3.0,
+    "natural_earth_population": 169,
+    "cause": "not in the Wikidata response; Natural Earth has under 1,000,000"
+   }
+  ]
+ },
+ "land_distance_to_a_city": {
+  "basis": "equal-area samples of the 110m land, no Antarctica",
+  "samples": 10556,
+  "median_km": 508,
+  "p90_km": 1699,
+  "max_km": 3774,
+  "share_within_500_km": 0.495,
+  "widest_gaps": [
+   {
+    "country": "United States of America",
+    "km": 3774,
+    "near": [
+     -156,
+     20
+    ]
+   },
+   {
+    "country": "Russia",
+    "km": 3634,
+    "near": [
+     -179,
+     69
+    ]
+   },
+   {
+    "country": "Canada",
+    "km": 3525,
+    "near": [
+     -66,
+     82
+    ]
+   },
+   {
+    "country": "Greenland",
+    "km": 3505,
+    "near": [
+     -60,
+     80
+    ]
+   },
+   {
+    "country": "Papua New Guinea",
+    "km": 2927,
+    "near": [
+     142,
+     -3
+    ]
+   },
+   {
+    "country": "Indonesia",
+    "km": 2918,
+    "near": [
+     141,
+     -3
+    ]
+   },
+   {
+    "country": "Australia",
+    "km": 2705,
+    "near": [
+     132,
+     -13
+    ]
+   },
+   {
+    "country": "Chile",
+    "km": 2397,
+    "near": [
+     -70,
+     -55
+    ]
+   },
+   {
+    "country": "Argentina",
+    "km": 2346,
+    "near": [
+     -68,
+     -55
+    ]
+   },
+   {
+    "country": "Fiji",
+    "km": 2305,
+    "near": [
+     180,
+     -17
+    ]
+   },
+   {
+    "country": "Norway",
+    "km": 2282,
+    "near": [
+     25,
+     80
+    ]
+   },
+   {
+    "country": "Solomon Islands",
+    "km": 2270,
+    "near": [
+     159,
+     -8
+    ]
+   }
+  ]
+ },
+ "scenarios": {
+  "a capital for each country without a city": {
+   "added": 66,
+   "under_1000000": 49,
+   "median_km": 461,
+   "p90_km": 1408,
+   "max_km": 3774,
+   "share_within_500_km": 0.537
+  },
+  "missing major places": {
+   "added": 9,
+   "under_1000000": 3,
+   "median_km": 485,
+   "p90_km": 1494,
+   "max_km": 3750,
+   "share_within_500_km": 0.514
+  },
+  "both": {
+   "added": 74,
+   "under_1000000": 52,
+   "median_km": 446,
+   "p90_km": 1262,
+   "max_km": 3750,
+   "share_within_500_km": 0.553
+  }
+ },
+ "clusters": {
+  "pairs_within_60_km": 48,
+  "closest": [
+   [
+    5.4,
+    "Luanda",
+    "Quilamba Quiaxi"
+   ],
+   [
+    5.8,
+    "Ho Chi Minh City",
+    "Thu Duc"
+   ],
+   [
+    6.8,
+    "Cairo",
+    "Giza"
+   ],
+   [
+    7.1,
+    "Guadalajara",
+    "Zapopan"
+   ],
+   [
+    7.4,
+    "Kinshasa",
+    "Brazzaville"
+   ],
+   [
+    9.4,
+    "Cairo",
+    "Shobra Elkhema"
+   ],
+   [
+    10.2,
+    "Taipei",
+    "New Taipei City"
+   ],
+   [
+    10.7,
+    "Maputo",
+    "Matola"
+   ],
+   [
+    11.2,
+    "Khartoum",
+    "Omdurman"
+   ],
+   [
+    11.3,
+    "Islamabad",
+    "Rawalpindi"
+   ],
+   [
+    11.8,
+    "Manila",
+    "Taguig"
+   ],
+   [
+    12.8,
+    "Dubai",
+    "Sharjah"
+   ],
+   [
+    13.9,
+    "Sao Paulo",
+    "Guarulhos"
+   ],
+   [
+    14.7,
+    "Mumbai",
+    "Thane"
+   ],
+   [
+    14.8,
+    "Mumbai",
+    "Navi Mumbai"
+   ]
+  ]
+ },
+ "identity": {
+  "repeated_names": [],
+  "same_place_other_item": [
+   {
+    "name": "Hue",
+    "shipped": "Q36399",
+    "natural_earth": "Q36167"
+   },
+   {
+    "name": "Madrid",
+    "shipped": "Q116170766",
+    "natural_earth": "Q2807"
+   },
+   {
+    "name": "Taoyuan",
+    "shipped": "Q115256",
+    "natural_earth": "Q715975"
+   }
+  ],
+  "over_25_km_from_natural_earth": [
+   [
+    94,
+    "Pyongyang"
+   ],
+   [
+    32,
+    "Can Tho"
+   ]
+  ],
+  "names_that_differ": [
+   [
+    "Astana",
+    "Nur-Sultan"
+   ],
+   [
+    "Balikesir",
+    "Balıkesir"
+   ],
+   [
+    "Belem",
+    "Belém"
+   ],
+   [
+    "Bien Hoa",
+    "Biên Hòa"
+   ],
+   [
+    "Brasilia",
+    "Brasília"
+   ],
+   [
+    "Chittagong",
+    "Chattogram"
+   ],
+   [
+    "Ciudad Juarez",
+    "Ciudad Juárez"
+   ],
+   [
+    "Diyarbakir",
+    "Diyarbakır"
+   ],
+   [
+    "Goiania",
+    "Goiânia"
+   ],
+   [
+    "Kobe",
+    "Kōbe"
+   ],
+   [
+    "Leon de Los Aldama",
+    "León de Los Aldama"
+   ],
+   [
+    "Lome",
+    "Lomé"
+   ],
+   [
+    "Marrakech",
+    "Marrakesh"
+   ],
+   [
+    "New Taipei City",
+    "New Taipei"
+   ],
+   [
+    "Nova Iguacu",
+    "Nova Iguaçu"
+   ],
+   [
+    "Prayagraj",
+    "Allahabad"
+   ],
+   [
+    "San Luis Potosi",
+    "San Luis Potosí"
+   ],
+   [
+    "Sanliurfa",
+    "Şanlıurfa"
+   ],
+   [
+    "Sao Luis",
+    "São Luís"
+   ],
+   [
+    "Sao Paulo",
+    "São Paulo"
+   ],
+   [
+    "Yaounde",
+    "Yaoundé"
+   ]
+  ]
+ },
+ "cities_of_countries_not_on_the_map": [
+  "Singapore"
+ ],
+ "cities_off_the_coarse_land": [
+  "Algiers",
+  "Conakry",
+  "Istanbul",
+  "Montevideo",
+  "Muscat",
+  "Recife",
+  "Sao Luis",
+  "Tainan",
+  "Tangier",
+  "Tripoli",
+  "Vasai-Virar",
+  "Veracruz"
+ ],
+ "countries_absent": {
+  "count": 81,
+  "by_type": {
+   "Country": 9,
+   "Dependency": 30,
+   "Disputed": 2,
+   "Indeterminate": 9,
+   "Lease": 2,
+   "Sovereign country": 29
+  },
+  "sovereign_by_population": [
+   [
+    "Singapore",
+    5703569
+   ],
+   [
+    "Bahrain",
+    1641172
+   ],
+   [
+    "Mauritius",
+    1265711
+   ],
+   [
+    "Comoros",
+    850886
+   ],
+   [
+    "Cabo Verde",
+    549935
+   ],
+   [
+    "Maldives",
+    530953
+   ],
+   [
+    "Malta",
+    502653
+   ],
+   [
+    "Barbados",
+    287025
+   ],
+   [
+    "São Tomé and Principe",
+    215056
+   ],
+   [
+    "Samoa",
+    197097
+   ],
+   [
+    "Saint Lucia",
+    182790
+   ],
+   [
+    "Kiribati",
+    117606
+   ],
+   [
+    "Federated States of Micronesia",
+    113815
+   ],
+   [
+    "Grenada",
+    112003
+   ],
+   [
+    "Saint Vincent and the Grenadines",
+    110589
+   ],
+   [
+    "Tonga",
+    104494
+   ],
+   [
+    "Seychelles",
+    97625
+   ],
+   [
+    "Antigua and Barbuda",
+    97118
+   ],
+   [
+    "Andorra",
+    77142
+   ],
+   [
+    "Dominica",
+    71808
+   ],
+   [
+    "Marshall Islands",
+    58791
+   ],
+   [
+    "Saint Kitts and Nevis",
+    52834
+   ],
+   [
+    "Monaco",
+    38964
+   ],
+   [
+    "Liechtenstein",
+    38019
+   ],
+   [
+    "San Marino",
+    33860
+   ],
+   [
+    "Palau",
+    18008
+   ],
+   [
+    "Nauru",
+    12581
+   ],
+   [
+    "Tuvalu",
+    11646
+   ],
+   [
+    "Vatican",
+    825
+   ]
+  ]
+ }
+}

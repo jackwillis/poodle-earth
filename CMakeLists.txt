@@ -220,6 +220,8 @@ if(GLOBE_BUILD_TESTS)
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_atlas_builder.py)
   endif()
   if(Python3_Interpreter_FOUND)
+    add_test(NAME atlas_coverage_tools
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/atlas/research/test_coverage_tools.py)
     add_test(NAME strings_generated COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_strings.py --check)
     add_test(NAME x11_acceptance_harness
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
