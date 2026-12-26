@@ -125,12 +125,16 @@ issues/labels/milestones as the source of truth.
   change display permissions, overwrite the owner's binaries, erase or mount volumes,
   or end another session's process. Cross-build on the host, use fresh distinctive
   artifact names, record exactly what ran.
-- **Build hosts** ([owner decision, 2026-11-21](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-7074569546)).
-  Modern Linux (current Ubuntu or Fedora) is the canonical compilation environment; the host CPU
-  architecture is flexible. Cross-compile for non-Linux targets. Compiling on the target is never an
-  automatic fallback: if cross-building is blocked, stop and ask Jack. Reproducible GitHub Actions
-  builds are canonical for release artifacts: pinned inputs, cold-cache reproducibility, artifact
-  provenance, and acceptance of the exact candidate.
+- **Build hosts** ([owner decision, 2026-11-21](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-7074569546),
+  [clarified 2026-12-25](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-8085849688)).
+  Modern Linux (current Ubuntu or Fedora, any suitable CPU architecture) is the reference environment
+  for reproducible compilation, cross-building and official release artifacts. It is not the only one
+  allowed: portable development builds, host tests and toolchain experiments may use other suitable
+  development hosts, with the environment recorded accurately. Cross-compile for the supported
+  non-Linux targets. Compiling on a target is never an automatic fallback: if cross-building is
+  blocked, stop and ask Jack. Release artifacts come from reproducible GitHub Actions builds: pinned
+  inputs, cold-cache reproducibility, artifact provenance, and acceptance of the exact candidate.
+  None of this permits compiling on the G4 or using protected hardware.
 - Follow §2 for task-branch pushes and actions that require explicit approval.
   Never commit binaries, archives, disk images or secrets. Never write
   preferences or caches on a user's machine silently (#49).
