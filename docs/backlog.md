@@ -69,6 +69,13 @@ After v0.2.0, **v0.2.x** patches can incrementally build toward **v0.3.0 — Mem
 - **Track parity debt as features land:** each platform-specific issue/PR identifies frontend coverage, missing equivalents and a linked catch-up task or acceptance item. Plan and integrate catch-up throughout the cycle when practical; verify and close or expressly waive the remaining debt at the minor/major graduation gate. See [#114](https://github.com/jackwillis/poodle-earth/issues/114) for exploratory shared-presentation research; parity does not require adopting a shared UI abstraction.
 - This policy applies **prospectively**; it does not reinterpret historical v0.1.0 claims, change supported-platform declarations, automatically move issues/milestones, or authorize release-scope changes, hardware access or publication.
 
+> **Later direction, 2026-11-18:** Jack described parity as shared meaning: correct geography, stable
+> identities, the same actions and the same application state. Windows, controls, tools and appearance
+> may differ ([#114](https://github.com/jackwillis/poodle-earth/issues/114#issuecomment-6994745328)).
+> Whether the minor-release checkpoint above should change is
+> [still an open question](https://github.com/jackwillis/poodle-earth/issues/114#issuecomment-7146175630).
+> Until Jack decides, it stands as written.
+
 **GitHub tracking:** An issue can have only one milestone. Assign concrete deliverables to the *specific approved release milestone* when ready; use the cross-release epic ([#35](https://github.com/jackwillis/poodle-earth/issues/35) for v0.2 usability), issue links and the thematic milestone's remaining integration/acceptance work to track the full outcome. Avoid double-counting issues or insisting that every exploratory idea must ship before graduation. The release roadmap is explanatory; GitHub issues, labels and milestones are the live state. **This policy does not assign work, set `status: ready`, move issues, change release scope, create release tags or authorize hardware access.**
 
 **Hardware acceptance per release (owner decision, 2026-11-10).** Each release gets one "Hardware acceptance: vX.Y" issue with a fixed checklist, a run record (hardware, OS, build, StuffIt Expander version) and evidence per item. #8 was closed and its open items carried into the v0.1 issue. #9 and #10 stay as measurement issues that feed it. Proposal, not adopted: use the Classic Mac `vers` resource stages (for example 0.2b1) to label candidate builds, and run the acceptance issue against each candidate.
@@ -80,6 +87,10 @@ No due dates or fixed feature commitments have been set.
 - **The 1.44 MB floppy edition is paused.** It stays buildable and its build target stays in CI, but it is no longer a release target and size squeezing stops. Its first bare OS 9 run (2026-11-07) remains the performance baseline.
 - **Distribution is digital first:** a StuffIt archive as the headline download, with the MacBinary file and a raw HFS disk image as fallbacks ([#47](https://github.com/jackwillis/poodle-earth/issues/47), [#12](https://github.com/jackwillis/poodle-earth/issues/12)). Physical media (CD-R, floppy) come later and are optional.
 - **A larger edition ships as an application plus a data folder**, laid out like a CD and published as a disk image first: external data packs on Classic Mac OS ([#48](https://github.com/jackwillis/poodle-earth/issues/48)), running from a read-only volume ([#49](https://github.com/jackwillis/poodle-earth/issues/49)), the full-edition data ([#50](https://github.com/jackwillis/poodle-earth/issues/50)) and the volume layout ([#51](https://github.com/jackwillis/poodle-earth/issues/51)).
+
+### Layered atlas (2026-11-09)
+
+**Agreed product direction:** an immediately usable Earth bundled into the executable, with optional external finer world/regional data. The same renderer and automatic managed-RAM policy work with standalone, copied-to-disk, read-only image or eventual CD distributions. There is **no Full/Compact startup chooser**. The embedded atlas is the reliable fallback; optional resources are validated, loaded/evicted safely, and must not block active navigation.
 
 ## Adaptive memory and developer diagnostics (owner decision, 2026-11-08)
 
@@ -94,6 +105,15 @@ Keep these as separate tracked changes rather than expanding the memory-manageme
 ## Atlas production as a parallel project (2026-11-07)
 
 The owner approved treating Globe as **two cooperating projects in one repository**: the portable interactive runtime and a reproducible, transparent atlas-production pipeline whose source selection, editorial rules, geographic QA and edition recipes can evolve separately. The interface is versioned, strictly bounded atlas packs; no new runtime GIS dependency or infrastructure is implied. See [ADR 0003](adr/0003-atlas-production-boundary.md).
+
+## Planning vocabulary
+
+- **Area labels** (such as `area: data` or `area: architecture`) identify a durable field of responsibility; they are not deliverables.
+- **Epics** collect substantial multi-issue capabilities with a recognizable completion condition. Some existing historical `epic` issues also serve as long-lived coordination umbrellas; **do not automatically reorganize, relabel or close them** to enforce a taxonomy.
+- **Vertical slices** are the smallest useful, testable outcomes for a person using or developing the product. They may cross data preparation, portable model, native presentation and acceptance; they need not each be a new epic or a standalone issue.
+- **Milestones** describe what an approved release delivers and what must be accepted for publication. They are neither workstream tags nor epic-completion counters. An issue has one milestone; cross-release work can be linked through existing epics and issues. Only the owner may approve scope or readiness changes.
+
+Avoid an evergreen catch-all Future milestone.
 
 ## Epics
 
