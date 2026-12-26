@@ -1,0 +1,57 @@
+# Research index
+
+Two things are hard to find from the document list alone: finished research that was never merged, and
+questions that already have an experiment designed for them. This page points to both. It decides
+nothing. An issue owns each topic, and nothing here is approved for implementation.
+
+Research documents that are on `main` are listed in the [documentation index](../README.md).
+Rendering and presentation experiments (EXP-01 to EXP-09, X0, X1a, X1b, X-AF1) have their own
+[registry](rendering-experiment-program.md), and are not repeated here.
+
+## Finished research kept on closed pull requests
+
+Each pull request was closed without merging, and its branch was kept. The links go to the exact
+commit. "Synthetic" means invented test data, not real geography.
+
+| Question | What was found | Limits | Report | Owner |
+| --- | --- | --- | --- | --- |
+| How should several data packs combine into one atlas? | A single edition sealed by its publisher is simplest. A manifest adds only an explicit choice of packs. No measured need for a package manager. | Synthetic, host only | [report](https://github.com/jackwillis/poodle-earth/blob/badf347/docs/research/composition-ade-experiment-2026-11-16.md) ([#179](https://github.com/jackwillis/poodle-earth/issues/179)), [background](https://github.com/jackwillis/poodle-earth/blob/ce4035f/docs/research/composable-atlas-bazaar-and-experiments-2026-11-16.md) ([#177](https://github.com/jackwillis/poodle-earth/issues/177)) | [#52](https://github.com/jackwillis/poodle-earth/issues/52), [#31](https://github.com/jackwillis/poodle-earth/issues/31) |
+| What must stay the same when a reader changes edition? | Identity must not depend on which editions are installed. Installation order must not set priority. Conflicts and missing sources must be reported. | Synthetic; tests are not in CI | [report](https://github.com/jackwillis/poodle-earth/blob/f6a453d/docs/research/edition-selection-semantics-2026-11-16.md) ([#182](https://github.com/jackwillis/poodle-earth/issues/182)), [open points](https://github.com/jackwillis/poodle-earth/issues/52#issuecomment-7146178721) | [#52](https://github.com/jackwillis/poodle-earth/issues/52) |
+| Which responsibilities do publishing, combining and reading have? | Three logical roles. Three competing models stay open. | Synthesis, no experiment | [note](https://github.com/jackwillis/poodle-earth/blob/33aca9e/docs/research/atlas-publication-composition-runtime.md) ([#207](https://github.com/jackwillis/poodle-earth/issues/207)) | [#52](https://github.com/jackwillis/poodle-earth/issues/52) |
+| Can the atlas formats carry real Wisconsin data? | Yes. Keep specialized layers; the differences are in meaning, not byte layout. Two predictions failed. | Host only. Source licences unresolved: the county history has conflicting terms | [report](https://github.com/jackwillis/poodle-earth/blob/7fecddd/atlas/research/wi_data/report.md) ([#187](https://github.com/jackwillis/poodle-earth/issues/187)) | [#52](https://github.com/jackwillis/poodle-earth/issues/52), [#53](https://github.com/jackwillis/poodle-earth/issues/53) |
+| When may a card show a population? | Proposed rule: only for a reviewed entity with one preferred claim, a year and a known definition. | Ten synthetic cases. The script was never run at that commit | [note](https://github.com/jackwillis/poodle-earth/blob/8f051ef/atlas/reports/facts-contract-pilot.md) ([#191](https://github.com/jackwillis/poodle-earth/issues/191)) | [#137](https://github.com/jackwillis/poodle-earth/issues/137) |
+| How should portable packs be distributed? | Build once, let each system's package only install the files. | Waits for external pack loading ([#48](https://github.com/jackwillis/poodle-earth/issues/48)) | [note](https://github.com/jackwillis/poodle-earth/blob/7722453/docs/research/portable-atlas-distribution.md) ([#206](https://github.com/jackwillis/poodle-earth/issues/206)) | [#50](https://github.com/jackwillis/poodle-earth/issues/50) |
+| Does a card fit beside the globe at 640×480? | The sidebar is readable: 25 rows, where a sourced card needs 11 to 13. | Host mock-ups. Written for the multi-window plan that [#404](https://github.com/jackwillis/poodle-earth/issues/404) replaced; the measurements still apply | [note](https://github.com/jackwillis/poodle-earth/blob/21bcb1b/docs/design/workspace-usability-experiment-148.md) ([#186](https://github.com/jackwillis/poodle-earth/issues/186)) | [#404](https://github.com/jackwillis/poodle-earth/issues/404) |
+| What should the pointer promise? | Proposed priority table. A selected country makes the whole globe show the pointing hand. | Not implemented | [note](https://github.com/jackwillis/poodle-earth/blob/99d2923/docs/design/cursor-affordance-contract.md) ([#244](https://github.com/jackwillis/poodle-earth/issues/244)) | [#242](https://github.com/jackwillis/poodle-earth/issues/242) |
+| Which platforms could share an FLTK front end? | A dependency map and test gates. | Nothing was built. Frontend policy has moved since: read [#183](https://github.com/jackwillis/poodle-earth/issues/183) first | [note](https://github.com/jackwillis/poodle-earth/blob/6a5ae99/docs/research/fltk-portability-dependency-model.md) ([#236](https://github.com/jackwillis/poodle-earth/issues/236)) | [#183](https://github.com/jackwillis/poodle-earth/issues/183) |
+| Which of 71 platform scenarios are worth pursuing? | 106 candidate routes, none with full evidence. The next step is real cost data, not more modelling. | The costs in the model are synthetic | [model](https://github.com/jackwillis/poodle-earth/blob/0cda391/research/platform-strategy/README.md) ([#239](https://github.com/jackwillis/poodle-earth/issues/239)), [coverage](https://github.com/jackwillis/poodle-earth/blob/c7bcec2/research/platform-strategy/COVERAGE.md) ([#241](https://github.com/jackwillis/poodle-earth/issues/241)) | [#238](https://github.com/jackwillis/poodle-earth/issues/238), [#240](https://github.com/jackwillis/poodle-earth/issues/240) |
+| Would a faster reciprocal square root help on the G4? | No gain shown for a whole render, and no drawing bug found. The current code stays. | Host measurements | [record](https://github.com/jackwillis/poodle-earth/blob/5153b1f/docs/research/rsqrt-experiment-145.md) ([#180](https://github.com/jackwillis/poodle-earth/issues/180)) | [#145](https://github.com/jackwillis/poodle-earth/issues/145) |
+| Should PowerPC builds turn off fused multiply-add? | No. It costs about 2.6% per drag frame, and it cannot by itself make G4 pixels equal host pixels. | G4 under NetBSD | [result](https://github.com/jackwillis/poodle-earth/pull/387#issuecomment-7797101315) ([#387](https://github.com/jackwillis/poodle-earth/issues/387)) | [#145](https://github.com/jackwillis/poodle-earth/issues/145) |
+| Should names during a drag also refresh on a timer? | No. Short gaps rose from 17 to 33. Every fourth frame was kept. | Host replay | [result](https://github.com/jackwillis/poodle-earth/pull/355#issuecomment-8006378374) ([#355](https://github.com/jackwillis/poodle-earth/issues/355)) | [#346](https://github.com/jackwillis/poodle-earth/issues/346) |
+| Can anti-aliasing quality be judged with certified error bounds? | The mathematics exists. No scoring was authorized. | Paused; CI fails at these commits | [#195](https://github.com/jackwillis/poodle-earth/issues/195), [#196](https://github.com/jackwillis/poodle-earth/issues/196), [#202](https://github.com/jackwillis/poodle-earth/issues/202) | [#25](https://github.com/jackwillis/poodle-earth/issues/25) |
+
+The CI strategy in [#250](https://github.com/jackwillis/poodle-earth/issues/250) was closed as out of date. [#249](https://github.com/jackwillis/poodle-earth/issues/249) owns any new version.
+
+## Questions with an experiment already designed
+
+Start from the linked comment. Each says what to compare and what to hold fixed.
+
+| Question | Design | Related |
+| --- | --- | --- |
+| Which city dots and names should a view show? | [#38, comparison of six rules](https://github.com/jackwillis/poodle-earth/issues/38#issuecomment-8080771956) | [#88](https://github.com/jackwillis/poodle-earth/issues/88), [#153](https://github.com/jackwillis/poodle-earth/issues/153); interim proposal in draft [#336](https://github.com/jackwillis/poodle-earth/issues/336) |
+| Capitals for country names, and city names left of their dot: what is lost or gained? | [#38, host counts](https://github.com/jackwillis/poodle-earth/issues/38#issuecomment-8043280316). The comparison by eye is still to do | [#342](https://github.com/jackwillis/poodle-earth/issues/342) |
+| What should Back return to after the reader has wandered? | [Counterexample](https://github.com/jackwillis/poodle-earth/pull/436#issuecomment-8081517937) and [candidate rule](https://github.com/jackwillis/poodle-earth/pull/436#issuecomment-8082461732) on draft [#436](https://github.com/jackwillis/poodle-earth/issues/436) | [#378](https://github.com/jackwillis/poodle-earth/issues/378), [#296](https://github.com/jackwillis/poodle-earth/issues/296) |
+| What should the reader see when memory is short? | [#56, four outcomes and the faults to inject](https://github.com/jackwillis/poodle-earth/issues/56#issuecomment-8082461505), with an [observed case](https://github.com/jackwillis/poodle-earth/issues/56#issuecomment-8081517622) | [#114](https://github.com/jackwillis/poodle-earth/issues/114), [#58](https://github.com/jackwillis/poodle-earth/issues/58) |
+| Is a browser front end practical? | [#178, sequence](https://github.com/jackwillis/poodle-earth/issues/178#issuecomment-7720076423) and [first result: the core runs under Node](https://github.com/jackwillis/poodle-earth/issues/178#issuecomment-8057431746) | [#256](https://github.com/jackwillis/poodle-earth/issues/256) |
+| Which platform next, and what counts as supported? | [#247, reader journey and proposed support levels](https://github.com/jackwillis/poodle-earth/issues/247#issuecomment-8082636143) | [#183](https://github.com/jackwillis/poodle-earth/issues/183), [#253](https://github.com/jackwillis/poodle-earth/issues/253) |
+| Does the atlas prompt a second question? | [#392, an open-ended reader session](https://github.com/jackwillis/poodle-earth/issues/392#issuecomment-8082462586) | [#404](https://github.com/jackwillis/poodle-earth/issues/404) |
+
+Sources on revisiting pages, map lettering, information foraging and older electronic atlases, with
+what each one does and does not show, are in the
+[reading list on #392](https://github.com/jackwillis/poodle-earth/issues/392#issuecomment-8082523343).
+
+## Adding to this page
+
+Add a row when research is closed without merging, or when an experiment is designed in a comment.
+Give the result, its limits and a link to an exact commit or comment. Remove a question when its issue
+records an answer. Do not copy status here.
