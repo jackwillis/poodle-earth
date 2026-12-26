@@ -60,6 +60,10 @@ milestones are the state; the Project is a view.
 
 ### Verification gate integrity and stop conditions
 
+- Choose verification methods for the changed contract and its risks. See
+  [testing and code analysis](docs/testing-and-analysis.md#choosing-verification)
+  for existing tools, experiment patterns and evidence limits. Explain relevant
+  omissions; this is not a new set of mandatory gates.
 - Keep each assignment within its authorized issue or written task scope. Treat its acceptance criteria as fixed; do not silently narrow the work or redefine “done” to make a failing result pass.
 - When a deterministic check fails, investigate and fix it if the correction is within scope. Do not build dependent work on an unresolved failure. Stop and report the exact failure when resolving it requires a scope or requirement change, weakening or removing an acceptance check, changing release policy, unavailable owner-controlled hardware, an unsafe action, or an owner decision.
 - Implementation work may add or adjust tests as needed. If changing an existing assertion, golden, mutation control, required workflow, policy check, branch protection or release gate, explain the reason and the contract the change preserves. Do not weaken a check solely to obtain a green result; use an independent oracle or negative control where practical.
