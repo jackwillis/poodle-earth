@@ -7,6 +7,7 @@ import unittest
 
 import city_visibility as visibility
 import coverage_audit as audit
+import natural_earth_rank as natural_earth
 import selection_policies as policies
 
 
@@ -88,6 +89,34 @@ class Policies(unittest.TestCase):
         for name in policies.POLICIES:
             self.assertEqual(sorted(order(name, tied)), [1, 2, 3, 4, 5, 6])
             self.assertEqual(order(name, tied), order(name, tied[::-1]), name)
+
+
+class NaturalEarthRank(unittest.TestCase):
+    def place(self, q, lon, lat, zoom, name='Town'):
+        return {'q': q, 'v': audit.vector(lon, lat), 'zoom': zoom, 'name': name, 'name_en': name}
+
+    def rank(self, *places):
+        shipped = {**city(1, 0, 0, 5000000), 'name': 'Alpha', 'tier': 0}
+        return natural_earth.rank([shipped], places)[0]
+
+    def test_steps(self):
+        self.assertEqual([natural_earth.size_class(z) for z in (1.7, 2.7, 3, 3.7, 4, 4.7, 9)],
+                         [0, 0, 1, 1, 2, 3, 3])
+
+    def test_an_item_far_away_is_not_the_city(self):
+        self.assertEqual(self.rank(self.place(1, .1, 0, 3))['class'], 1)
+        # One degree is 111 km: the same item on another town, as with Pyongyang and Pyongsan.
+        self.assertEqual(self.rank(self.place(1, .1, 0, 4), self.place(1, 1, 0, 1.7))['class'], 2)
+        self.assertEqual(self.rank(self.place(1, 1, 0, 1.7))['match'], 'none')
+
+    def test_a_name_counts_only_nearby_and_only_once(self):
+        self.assertEqual(self.rank(self.place(9, .1, 0, 2, 'Alpha'))['class'], 0)
+        self.assertEqual(self.rank(self.place(9, 1, 0, 2, 'Alpha'))['class'], 3)
+        both = self.rank(self.place(8, .1, 0, 2, 'Alpha'), self.place(9, 0, .1, 2, 'Alpha'))
+        self.assertEqual((both['class'], both['match']), (3, 'more than one'))
+
+    def test_a_large_population_does_not_raise_an_unmatched_city(self):
+        self.assertEqual(self.rank(self.place(9, .1, 0, 1.7))['class'], natural_earth.LAST_CLASS)
 
 
 if __name__ == '__main__':

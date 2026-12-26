@@ -20,7 +20,11 @@
 using namespace globe;
 
 namespace {
-constexpr std::size_t kSizes[] = {31, 78, 127}; // how many cities tiers 0, 0-1 and 0-2 hold today
+// Cities, best first, and how many of them the first class, the first two and the first three hold.
+struct Order {
+    std::vector<std::uint32_t> ids;
+    std::size_t sizes[3] = {};
+};
 struct Font {
     int ascent = 0, descent = 0, advance[128] = {};
 };
@@ -42,7 +46,7 @@ struct City {
 };
 struct Rule {
     const char* name;
-    bool by_zoom; // only the first 31, 78 or 127 cities of the order, until the closest zoom
+    bool by_zoom; // only the classes that may have names at this zoom, until the closest zoom
     int apart;    // and none within this many pixels of a dot already taken; 0: no such test
 };
 constexpr Rule kRules[] = {{"every city", false, 0},           {"by zoom", true, 0},
@@ -68,14 +72,15 @@ bool in_view(const Camera& camera, Vec3 world, int& x, int& y) {
     y = static_cast<int>(std::floor(p.y + 0.5));
     return true;
 }
-void admit(const Camera& camera, const std::vector<City>& cities,
-           const std::vector<std::uint32_t>& order, const Rule& rule, std::vector<Dot>& out) {
+void admit(const Camera& camera, const std::vector<City>& cities, const Order& order,
+           const Rule& rule, std::vector<Dot>& out) {
     out.clear();
     const auto tier = max_place_tier(camera);
-    const std::size_t limit = rule.by_zoom && tier < kLastPlaceTier ? kSizes[tier] : order.size();
+    const std::size_t limit =
+        rule.by_zoom && tier < kLastPlaceTier ? order.sizes[tier] : order.ids.size();
     for (std::size_t i = 0; i < limit; ++i) {
-        Dot dot{order[i], 0, 0};
-        if (!in_view(camera, cities[order[i]].at, dot.x, dot.y))
+        Dot dot{order.ids[i], 0, 0};
+        if (!in_view(camera, cities[order.ids[i]].at, dot.x, dot.y))
             continue;
         const auto near = [&](const Dot& other) {
             const int dx = dot.x - other.x, dy = dot.y - other.y;
@@ -85,10 +90,10 @@ void admit(const Camera& camera, const std::vector<City>& cities,
             out.push_back(dot);
     }
 }
-Seen look(const Camera& camera, const std::vector<City>& cities,
-          const std::vector<std::uint32_t>& order, const std::vector<std::uint8_t>& tiers,
-          const Rule& rule, const std::vector<LabelCandidate>& countries,
-          const std::vector<LabelCandidate>& names, Font (&fonts)[3]) {
+Seen look(const Camera& camera, const std::vector<City>& cities, const Order& order,
+          const std::vector<std::uint8_t>& tiers, const Rule& rule,
+          const std::vector<LabelCandidate>& countries, const std::vector<LabelCandidate>& names,
+          Font (&fonts)[3]) {
     Seen seen;
     std::vector<Dot> dots;
     admit(camera, cities, order, rule, dots);
@@ -170,7 +175,7 @@ int main(int argc, char** argv) {
     for (std::uint32_t i = 0; i < places->count(); ++i)
         cities[i].at = to_unit_vector(places->point(i));
     Font fonts[3];
-    std::map<std::string, std::vector<std::uint32_t>> orders;
+    std::map<std::string, Order> orders;
     std::vector<std::string> ranking_names;
     struct View {
         std::string group;
@@ -211,8 +216,10 @@ int main(int argc, char** argv) {
         } else if (kind == "order") {
             std::getline(row, word, '\t');
             ranking_names.push_back(word);
+            auto& order = orders[word];
+            row >> order.sizes[0] >> order.sizes[1] >> order.sizes[2];
             for (std::uint32_t id; row >> id;)
-                orders[word].push_back(id);
+                order.ids.push_back(id);
         } else if (kind == "view") {
             View view;
             row >> view.group >> view.lat >> view.lon;
@@ -226,10 +233,10 @@ int main(int argc, char** argv) {
     const int sizes[][2] = {{480, 440}, {1000, 860}};
     for (const auto& ranking : ranking_names) {
         const auto& order = orders[ranking];
-        std::vector<std::uint8_t> tiers(order.size());
-        for (std::size_t i = 0; i < order.size(); ++i)
-            tiers[order[i]] = static_cast<std::uint8_t>(std::count_if(
-                std::begin(kSizes), std::end(kSizes), [i](auto n) { return i >= n; }));
+        std::vector<std::uint8_t> tiers(order.ids.size());
+        for (std::size_t i = 0; i < order.ids.size(); ++i)
+            tiers[order.ids[i]] = static_cast<std::uint8_t>(std::count_if(
+                std::begin(order.sizes), std::end(order.sizes), [i](auto n) { return i >= n; }));
         for (const auto& rule : kRules)
             for (const std::string group : {"named", "lattice"})
                 for (const auto& size : sizes)

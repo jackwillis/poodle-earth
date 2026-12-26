@@ -4,7 +4,68 @@
 reader code changes, and nothing here is approved. It extends the ranking section of
 [the coverage report](coverage-2026-12-26.md) with fixed cameras, more rules, turning, and cost.
 
-## In short
+## Leading candidate: Natural Earth alone
+
+The owner provisionally prefers Natural Earth's own ranking, without isolation scores, zones or quotas, pending a
+look at the pictures. This is not approval to change the pack. The other orders stay below as evidence.
+
+**The rule.** A city's class is set by the zoom at which Natural Earth first shows it (`MIN_ZOOM`), cut at Natural
+Earth's own steps. A cut at a fixed number of cities, such as today's 31 and 78, falls inside a group that Natural
+Earth ranks equally, and then population decides after all.
+
+| Class | `MIN_ZOOM` | Cities | Today |
+| --- | --- | --- | --- |
+| 0, whole globe | up to 2.7 | 25 | 31 |
+| 1 | up to 3.7 | 42 | 47 |
+| 2 | up to 4.0 | 70 | 49 |
+| 3, closest zoom | later, or no match | 186 | 196 |
+
+**Results** (12 named views, 480×440, dots by class):
+
+| | Whole globe (0.45) | Continent (0.9) | Region (1.8) |
+| --- | --- | --- | --- |
+| Country names, today → candidate | 15.1 → 23.6 | 18.8 → 22.5 | 9.9 → 10.6 |
+| City names | 5.9 → 3.4 | 7.7 → 7.3 | 6.6 → 7.8 |
+| Dots | 203 → 14.6 | 86 → 15.7 | 28 → 11.2 |
+| Names over another city's dot | 5.5 → 0.1 | 4.9 → 0.2 | 2.0 → 0.3 |
+| Familiar cities with a dot | 100% → 53% | 100% → 89% | 100% → 100% |
+| Dots that come or go in a small turn | 0% → 0% | 0% → 0% | 0% → 0% |
+
+Clearance is good without a distance rule. The label placer's own collision test stays as it is.
+
+![Whole globe, today and candidate](images/natural-earth-globe-2026-12-26.png)
+![Closer, still the first class](images/natural-earth-continent-2026-12-26.png)
+![Region, first two classes](images/natural-earth-region-2026-12-26.png)
+
+**Three separate things.** *Catalog*: the 323 cities, unchanged. *Marker*: a dot, when the class allows it at this
+zoom. *Name*: placed after country names, where it fits. A city without a dot can still be found by search.
+
+**Cities without a confident match.** A match is the same Wikidata item within 50 km, or the same name within 30 km,
+and only one such place. That gives 310 of 323. It rejects a town 94 km from Pyongyang that carries
+Pyongyang's item.
+The other 13 are Taguig, Navi Mumbai, Saitama, Zapopan, Guarulhos, Thane, Soweto, Shobra Elkhema,
+Vasai-Virar, Quilamba Quiaxi, Gazipur, New Cairo and Thu Duc. Each lies 5 to 45 km from a matched, larger city.
+
+- **Proposed fallback: the last class,** with the reason listed. Nothing is guessed. The city stays in the catalog,
+  in search, and at the closest zoom. A reviewed entry can raise it.
+- *Today's population class instead* differs for one city only: Gazipur, 29 km from Dhaka, would be in class 2.
+  It would bring a second ranking back for a single case.
+- *The class of the nearest large city* would put Soweto beside Johannesburg and Navi Mumbai beside Mumbai at the
+  whole-globe zoom, which is what the ranking is meant to avoid.
+
+**Where the ranking looks weak.** These are candidates for a reviewed exception, none applied:
+
+- **Delhi** is in class 2, because Natural Earth gives the prominence to New Delhi (class 0), 8 km away and not a
+  separate city in this atlas. The capital study already treats Delhi as standing for New Delhi.
+- **Dhaka, Karachi, Lahore, Ho Chi Minh City, Guangzhou and Tianjin** are in class 2 and **Shenzhen** in class 3,
+  though all are among today's first 31. The regional picture of South Asia shows the effect.
+- **Miami, Vancouver, Washington, San Francisco and Stockholm** rank high but are not in the catalog. That is a
+  catalog question, not a ranking one.
+
+`natural-earth-rank.json` lists every city with its zoom, match, class and class today. An exception would be a
+reviewed entry in the city curation file (#448), which has no field for a class yet.
+
+## In short: all rules compared
 
 - **Limiting dots by the size classes the pack already has is what frees country names.** At the whole globe,
   names shown go from 15.1 to 23.6 in a 480×440 window. After that, changing the ranking moves the figure by
@@ -21,7 +82,7 @@ reader code changes, and nothing here is approved. It extends the ranking sectio
 ## What was compared
 
 Five orders of the same 323 cities, each cut into today's class sizes (31, 78, 127, 323 in total), so every order
-has the same budget:
+has the same budget. The candidate above is a sixth, with its own sizes.
 
 | Order | Rule |
 | --- | --- |
@@ -127,9 +188,10 @@ means giving it a higher class, which takes a place from another city or enlarge
    closest zoom. **The smallest slice is this alone,** with no pack change: one shared
    test used by the three functions that go over all cities (`PlaceScene::draw`, `dot_boxes` and `pick`), so a
    hidden city neither pushes names away nor answers a click, plus the selected city always shown.
-2. If so, which order fills the classes? This changes pack data. Making the first change with today's order is
-   possible, but it leaves North America empty on the whole globe.
-3. **Changing nothing** keeps every dot at every zoom, at the cost of the missing country names in the first table.
+2. After looking at the pictures: is Natural Earth alone, with unmatched cities last, the order that fills the
+   classes? This changes pack data. The first change with today's order leaves North America empty on the whole globe.
+3. Should Delhi take New Delhi's class? Do any of the other cities named above need an exception?
+4. **Changing nothing** keeps every dot at every zoom, at the cost of the missing country names in the first table.
 
 ## Limits
 
@@ -139,6 +201,7 @@ The measures count labels; they do not say whether a map reads well.
 ## Reproduce
 
 ```sh
+python3 atlas/research/natural_earth_rank.py CACHE --report atlas/reports/natural-earth-rank.json
 python3 atlas/research/city_visibility.py CACHE BUILD/libglobe_core.a FONTS atlas/reports/city-visibility.json
 python3 atlas/research/city_visibility.py CACHE BUILD/libglobe_core.a FONTS \
   atlas/reports/city-visibility-with-capitals.json --capitals capital-candidates.json

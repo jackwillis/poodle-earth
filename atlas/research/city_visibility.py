@@ -9,9 +9,10 @@ CACHE holds the locked Natural Earth archives, CORE_LIBRARY is libglobe_core.a f
 tree, and FONTS is a folder with LiberationSans-Regular.ttf and LiberationSans-Bold.ttf. Needs g++
 and Pillow.
 
-Five orders of the same 323 cities are crossed with six admission rules. Every order fills the size
-classes to the same counts (31, 78, 127, 323), so all rules have the same budget at a zoom, and
-every city stays in the catalog. With --capitals, the proposed capitals of #151 are added after the
+Six orders of the same 323 cities are crossed with six admission rules. Every city stays in the
+catalog. Five orders fill the size classes to today's counts (31, 78, 127, 323), so all have the same
+budget at a zoom. The sixth is natural_earth_rank.py: Natural Earth alone, its classes cut at its own
+steps. With --capitals, the proposed capitals of #151 are added after the
 323 cities, in the last size class, and only today's order is run.
 """
 import argparse
@@ -22,9 +23,12 @@ import subprocess
 import tempfile
 
 from coverage_audit import ROOT, km, load
+from natural_earth_rank import LAST_CLASS, rank
 from selection_policies import by_isolation, by_natural_earth, by_population
 
 DOMINANCE_KM = 400
+SIZES = (31, 78, 127)  # cities in classes 0, 0-1 and 0-2 today
+ALONE = 'Natural Earth alone, its own steps'
 # Cities most readers would expect on a map of their region. Written down before the first run, by
 # hand, from no ranking compared here. It is an editorial list: edit it, but not to favour a rule.
 ANCHORS = '''London; Paris; Berlin; Madrid; Rome; Moscow; Istanbul; Cairo; Lagos; Nairobi; Johannesburg;
@@ -93,11 +97,15 @@ def inputs(cache, fonts, capitals=()):
               f'{c["wikidata_country"]}' for c in pack]
     lines += [f'extra\t{lat}\t{lon}\t{code}\t{name}' for lon, lat, code, name in capitals]
     first = {}
-    for name, order in list(ORDERS.items())[:1 if capitals else None]:
-        ranked = order(pack, lambda c: c['population'])
-        first[name] = [c['name'] for c in ranked[:31]]
-        lines.append(f'order\t{name}\t' + '\t'.join(str(i) for i in [row[c['q']] for c in ranked] +
-                     list(range(len(pack), len(pack) + len(capitals)))))
+    classes = {row['item']: row['class'] for row in rank(pack, places)}
+    size_class = lambda c: classes['Q%d' % c['q']]
+    orders = {name: (order(pack, lambda c: c['population']), SIZES) for name, order in ORDERS.items()}
+    orders[ALONE] = (sorted(pack, key=lambda c: (size_class(c), c['q'])),
+                     [sum(size_class(c) <= i for c in pack) for i in range(LAST_CLASS)])
+    for name, (ranked, sizes) in list(orders.items())[:1 if capitals else None]:
+        first[name] = [c['name'] for c in ranked[:sizes[0]]]
+        ids = [row[c['q']] for c in ranked] + list(range(len(pack), len(pack) + len(capitals)))
+        lines.append('\t'.join(str(field) for field in ('order', name, *sizes, *ids)))
     lines += [f'view\tnamed\t{lat}\t{lon}' for lat, lon in VIEWS.values()]
     lines += [f'view\tlattice\t{lat}\t{lon}' for lat in range(-40, 61, 20) for lon in range(-173, 180, 24)]
     return lines, missing, first
@@ -121,7 +129,7 @@ def run(cache, library, fonts, capitals=()):
     return {'schema': 1, 'added_capitals': len(capitals), 'dominance_km': DOMINANCE_KM,
             'anchors_not_in_the_pack': missing,
             'anchors': ANCHORS, 'named_views': {k: list(v) for k, v in VIEWS.items()},
-            'first_31': first, 'rows': rows}
+            'first_class': first, 'rows': rows}
 
 
 if __name__ == '__main__':
