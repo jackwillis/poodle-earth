@@ -5,6 +5,7 @@
 import math
 import unittest
 
+import city_visibility as visibility
 import coverage_audit as audit
 import selection_policies as policies
 
@@ -55,6 +56,21 @@ class Policies(unittest.TestCase):
     # Two large neighbours, a smaller one beside them, and a small city far away.
     cities = [city(1, 0, 0, 100, zoom=3), city(2, 1, 0, 90, zoom=2), city(3, 2, 0, 80),
               city(4, 90, 0, 30, capital=True, zoom=4)]
+
+    def test_combined_orders(self):
+        # Natural Earth puts 2 first and isolation puts 1 first, so those two lead.
+        ranked = [c['q'] for c in visibility.interleaved(self.cities, lambda c: c['population'])]
+        self.assertEqual(set(ranked[:2]), {1, 2})
+        self.assertEqual(sorted(ranked), [1, 2, 3, 4])
+        # Cities 1 and 3 are 111 km from 2, which Natural Earth shows first.
+        ranked = [c['q'] for c in visibility.dominated_last(self.cities, lambda c: c['population'])]
+        self.assertEqual(ranked, [2, 4, 1, 3])
+
+    def test_every_order_keeps_every_city(self):
+        for name, rank in visibility.ORDERS.items():
+            with self.subTest(name):
+                ranked = rank(self.cities, lambda c: c['population'])
+                self.assertEqual(sorted(c['q'] for c in ranked), [1, 2, 3, 4])
 
     def test_orders(self):
         self.assertEqual(order('population (today)', self.cities), [1, 2, 3, 4])
