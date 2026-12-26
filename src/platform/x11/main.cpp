@@ -1409,9 +1409,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 return apply(PointerUp{now});
             return false;
         case MotionNotify: {
-            XEvent next;
-            while (XCheckTypedWindowEvent(dpy_, win_, MotionNotify, &next)) {
-                ev = next; // only the latest pointer position matters
+            // Only the latest position of a run of motion matters. Stop at any other event: taking
+            // a motion from behind a queued press or release would lose the drag, or its end.
+            while (XEventsQueued(dpy_, QueuedAfterReading) > 0) {
+                XEvent next;
+                XPeekEvent(dpy_, &next);
+                if (next.type != MotionNotify || next.xmotion.window != win_)
+                    break;
+                XNextEvent(dpy_, &ev);
             }
             pointer_ = {double(ev.xmotion.x), double(ev.xmotion.y)};
             update_cursor();
