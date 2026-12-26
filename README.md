@@ -14,7 +14,7 @@ Turn the Earth, explore countries and cities, and switch between a biome-colored
 
 - **Turn and zoom:** drag the globe, recenter or navigate with the keyboard.
 - **Read the landscape:** choose biome-colored **Map** or elevation-shaded **Relief**.
-- **Discover places:** select countries and cities for information cards; country labels appear when the globe settles.
+- **Discover places:** find a country or city by name, or select one on the globe, for its information card. Country names follow the globe as it turns.
 - **Add context:** toggle borders, latitude/longitude lines and the day/night boundary.
 - **Measure and orient:** find great-circle distances and bearings, with a compass, scale and metric or imperial units.
 
@@ -22,7 +22,7 @@ Built for older computers first, Poodle Earth has a portable C++20 core and nati
 
 ## Download and run
 
-**v0.1.5 — One Disc, Many Systems** was released on December 15, 2026.
+The links in this section are for **v0.1.5 — One Disc, Many Systems**, released on December 15, 2026. The rest of this page describes the source it comes with, which may be newer. See the [changelog](CHANGELOG.md) and [all releases](https://github.com/jackwillis/poodle-earth/releases).
 
 [**Download the multi-system CD image (.iso)**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso). Mount it or burn it as a CD image. The HFS view contains the Classic Mac application and ReadMe. Linux and NetBSD can install their packages from the ISO 9660 view. [Release notes](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) · [SHA-256 checksums](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/SHA256SUMS).
 
@@ -77,7 +77,7 @@ Host checks and cross-builds do not replace native acceptance on Classic Mac OS.
 
 The built-in atlas combines **[Natural Earth](https://www.naturalearthdata.com/)** coastlines and boundaries, **[NOAA NCEI ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model)** elevation and bathymetry, **[Wikidata](https://www.wikidata.org/)** places, and adapted **[RESOLVE Ecoregions](https://ecoregions.world/)** biome classes.
 
-The data are simplified for older computers: the current atlas contains **302 city points**, coarse terrain and generalized borders. Small islands, some countries and many cities are missing; there are no street maps. Boundaries are cartographic references, not statements about political status.
+The data are simplified for older computers: the current atlas contains **323 city points**, coarse terrain and generalized borders. Small islands, some countries and many cities are missing; there are no street maps. Boundaries are cartographic references, not statements about political status.
 
 See the [complete credits and license notices](data/DATA-CREDITS.txt), [source provenance](data/SOURCES.md) and [data licensing policy](docs/licensing-policy.md). Geographic datasets retain their own licenses; Poodle Earth code is **GNU GPL, version 3 or later**.
 
