@@ -13,8 +13,9 @@ Rendering and presentation experiments (EXP-01 to EXP-09, X0, X1a, X1b, X-AF1) h
 Each pull request was closed without merging. The links go to the exact commit. "Synthetic" means
 invented test data, not real geography.
 
-GitHub keeps the commits of a pull request even if its branch is deleted, but a normal clone does not
-fetch them. To get one, run `git fetch origin refs/pull/N/head` with the number in the Report column.
+GitHub currently serves the commits of a closed pull request, but a normal clone does not fetch them,
+and nothing guarantees that they stay available. To get one, run `git fetch origin refs/pull/N/head`
+with the number in the Report column.
 The conclusions worth keeping are written out [below](#conclusions-to-keep), so that they do not
 depend on those commits.
 
@@ -29,7 +30,7 @@ depend on those commits.
 | Does a card fit beside the globe at 640×480? | The sidebar is readable: 25 rows, where a sourced card needs 11 to 13. | Host mock-ups. Written for the multi-window plan that [#404](https://github.com/jackwillis/poodle-earth/issues/404) replaced; the measurements still apply | Measurements kept below; layout advice superseded | [note](https://github.com/jackwillis/poodle-earth/blob/21bcb1b/docs/design/workspace-usability-experiment-148.md) ([#186](https://github.com/jackwillis/poodle-earth/issues/186)) | [#404](https://github.com/jackwillis/poodle-earth/issues/404) |
 | What should the pointer promise? | Proposed priority table. A selected country makes the whole globe show the pointing hand. | Not implemented | Input to the next slice | [note](https://github.com/jackwillis/poodle-earth/blob/99d2923/docs/design/cursor-affordance-contract.md) ([#244](https://github.com/jackwillis/poodle-earth/issues/244)) | [#242](https://github.com/jackwillis/poodle-earth/issues/242) |
 | Which platforms could share an FLTK front end? | A dependency map and test gates. | Nothing was built. Frontend policy has moved since: read [#183](https://github.com/jackwillis/poodle-earth/issues/183) first | Recorded on the owner | [note](https://github.com/jackwillis/poodle-earth/blob/6a5ae99/docs/research/fltk-portability-dependency-model.md) ([#236](https://github.com/jackwillis/poodle-earth/issues/236)) | [#183](https://github.com/jackwillis/poodle-earth/issues/183) |
-| Which of 71 platform scenarios are worth pursuing? | 106 candidate routes, none with full evidence. The next step is real cost data, not more modelling. | The costs in the model are synthetic | Experiment to reuse, once real costs exist | [model](https://github.com/jackwillis/poodle-earth/blob/0cda391/research/platform-strategy/README.md) ([#239](https://github.com/jackwillis/poodle-earth/issues/239)), [coverage](https://github.com/jackwillis/poodle-earth/blob/c7bcec2/research/platform-strategy/COVERAGE.md) ([#241](https://github.com/jackwillis/poodle-earth/issues/241)) | [#238](https://github.com/jackwillis/poodle-earth/issues/238), [#240](https://github.com/jackwillis/poodle-earth/issues/240) |
+| Which of 71 platform scenarios are worth pursuing? | 106 candidate routes, none with full evidence. The next step is real cost data, not more modelling. | The costs are invented inputs to the model, not estimates | Experiment to reuse, once real costs exist | [model](https://github.com/jackwillis/poodle-earth/blob/0cda391/research/platform-strategy/README.md) ([#239](https://github.com/jackwillis/poodle-earth/issues/239)), [coverage](https://github.com/jackwillis/poodle-earth/blob/c7bcec2/research/platform-strategy/COVERAGE.md) ([#241](https://github.com/jackwillis/poodle-earth/issues/241)) | [#238](https://github.com/jackwillis/poodle-earth/issues/238), [#240](https://github.com/jackwillis/poodle-earth/issues/240) |
 | Would a faster reciprocal square root help on the G4? | No gain shown for a whole render, and no drawing bug found. The current code stays. | Host measurements | Settled; harness to reuse | [record](https://github.com/jackwillis/poodle-earth/blob/5153b1f/docs/research/rsqrt-experiment-145.md) ([#180](https://github.com/jackwillis/poodle-earth/issues/180)) | [#145](https://github.com/jackwillis/poodle-earth/issues/145) |
 | Should PowerPC builds turn off fused multiply-add? | No. It costs about 2.6% per drag frame, and it cannot by itself make G4 pixels equal host pixels. | G4 under NetBSD | Settled | [result](https://github.com/jackwillis/poodle-earth/pull/387#issuecomment-7797101315) ([#387](https://github.com/jackwillis/poodle-earth/issues/387)) | [#145](https://github.com/jackwillis/poodle-earth/issues/145) |
 | Should names during a drag also refresh on a timer? | No. Short gaps rose from 17 to 33. Every fourth frame was kept. | Host replay | Settled | [result](https://github.com/jackwillis/poodle-earth/pull/355#issuecomment-8006378374) ([#355](https://github.com/jackwillis/poodle-earth/issues/355)) | [#346](https://github.com/jackwillis/poodle-earth/issues/346) |
@@ -87,6 +88,6 @@ what each one does and does not show, are in the
 
 ## Adding to this page
 
-Add a row when research is closed without merging, or when an experiment is designed in a comment.
-Give the result, its limits and a link to an exact commit or comment. Remove a question when its issue
-records an answer. Do not copy status here.
+Add a row when finished research is closed without merging and nothing on `main` holds its conclusion.
+Routine decisions and comments need no row. Give the result, its limits and a link to an exact commit
+or comment. Remove a question when its issue records an answer. Do not copy status here.
