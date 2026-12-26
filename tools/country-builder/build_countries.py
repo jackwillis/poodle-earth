@@ -6,12 +6,14 @@ import argparse
 import hashlib
 import json
 import math
+from pathlib import Path
 import struct
 import unicodedata
 import zipfile
 import zlib
 
-DISPLAY_NAME_OVERRIDES = {'United Republic of Tanzania': 'Tanzania'}
+# Reviewed names shown in place of the source's ADMIN.
+NAMES_FILE = Path(__file__).resolve().parents[2] / 'data/country-names.json'
 
 SOURCE_SHA = '0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110'
 
@@ -64,12 +66,34 @@ def read_dbf(data):
         result.append({name:record[pos:pos+length].decode('utf-8').strip(' \0') for name,pos,length in fields})
     return result
 
+def display_names(records, document):
+    """The name shown for each DBF record. Every reviewed entry must match exactly one record."""
+    if document.get('format') != 'Poodle Earth country names, version 1':
+        raise ValueError('country names: format')
+    shown = [record['ADMIN'] for record in records]
+    named = set()
+    for entry in document['names']:
+        if set(entry) != {'admin', 'ne_id', 'wikidata', 'name', 'reason', 'review'} or \
+                not all(str(value).strip() for value in entry.values()):
+            raise ValueError(f'country names: fields of {entry.get("admin")!r}')
+        found = [i for i, record in enumerate(records)
+                 if (record['ADMIN'], record['NE_ID'], record['WIKIDATAID']) ==
+                    (entry['admin'], str(entry['ne_id']), entry['wikidata'])]
+        if len(found) != 1 or found[0] in named:
+            raise ValueError(f'country names: {entry["admin"]!r} does not match one record')
+        if entry['name'] in shown:
+            raise ValueError(f'country names: {entry["name"]!r} is already a name')
+        named.add(found[0])
+        shown[found[0]] = entry['name']
+    return shown
+
 def read_source(path, attributes=None):
     raw=open(path,'rb').read()
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA: raise ValueError('source hash mismatch')
     with zipfile.ZipFile(path) as z:
         base='ne_110m_admin_0_countries';dbf=read_dbf(z.read(base+'.dbf'));shp=z.read(base+'.shp')
     if struct.unpack_from('<II',shp,28)!=(1000,5): raise ValueError('expected Polygon shapefile')
+    names=display_names(dbf,json.loads(NAMES_FILE.read_text(encoding='utf-8')))
     result=[];offset=100
     while offset<len(shp):
         _,words=struct.unpack_from('>II',shp,offset);offset+=8;record=shp[offset:offset+words*2];offset+=words*2
@@ -89,8 +113,7 @@ def read_source(path, attributes=None):
         row = dbf[len(result)]
         if attributes is not None:
             attributes.append(row)
-        name = DISPLAY_NAME_OVERRIDES.get(row['ADMIN'], row['ADMIN'])
-        name=unicodedata.normalize('NFKD',name).encode('ascii','ignore').decode()
+        name=unicodedata.normalize('NFKD',names[len(result)]).encode('ascii','ignore').decode()
         result.append((name,rings))
     if len(result)!=len(dbf): raise ValueError('record count')
     return result

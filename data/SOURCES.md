@@ -96,7 +96,8 @@ ZIP inspected: ESRI Polygon shapefile, UTF-8 DBF, VERSION.txt 5.1.1. Source is o
 Builder preserves multipart exteriors and holes, normalizes spherical orientation, quantizes to
 microdegrees and transliterates English ADMIN labels to ASCII for classic font portability.
 Two Russian source longitudes 180.00000000000006 are clamped within a 1e-9-degree source tolerance.
-The builder uses Tanzania as the display name for the source record United Republic of Tanzania.
+The builder reads reviewed display names from `country-names.json`: Tanzania is shown for the source record
+United Republic of Tanzania. An entry that does not match its record stops the build.
 Generated `countries.gpol`: 91,909 bytes, SHA-256
 `7d10431c0a820023c11bfecf5812c32f38fbdafdf8108bd60e2b854efc1e4157`.
 The source's generalized de facto boundaries and labels are cartographic conventions; small islands

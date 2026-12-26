@@ -1,0 +1,13 @@
+{
+  "format": "Poodle Earth country names, version 1",
+  "approval": "An entry is approved when the owner explicitly approves the change that adds or edits it. Permission to work on the builder is not approval of a name.",
+  "fields": {
+    "admin": "ADMIN of the source record, with ne_id and wikidata. All three must match one record, or the build stops.",
+    "name": "The name the atlas shows. Only the text changes.",
+    "reason": "Why.",
+    "review": "Where it was decided."
+  },
+  "names": [
+    {"admin": "United Republic of Tanzania", "ne_id": 1159321337, "wikidata": "Q924", "name": "Tanzania", "reason": "The common short name.", "review": "#282"}
+  ]
+}
