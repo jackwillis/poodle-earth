@@ -218,6 +218,12 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME elevation_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_elevation_builder.py)
     add_test(NAME atlas_builder
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_atlas_builder.py)
+    # Atlas production checks that need only the standard library and committed files.
+    foreach(name audit catalog concordance country_selection inventory reproduce_packs reviews
+                 role_selection selection)
+      add_test(NAME atlas_research_${name}
+               COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/atlas/research/test_${name}.py)
+    endforeach()
   endif()
   if(Python3_Interpreter_FOUND)
     add_test(NAME strings_generated COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_strings.py --check)

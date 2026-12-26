@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "toolchain": {
+    "python": "3.14.11",
+    "zlib": "1.2.13",
+    "machine": "x86_64",
+    "system": "Linux",
+    "numpy": "2.5.4",
+    "h5py": "3.16.0"
+  },
+  "artifacts": [
+    {
+      "artifact": "data/atlas.gatl",
+      "command": "python3 tools/atlas-builder/build_atlas.py ne_110m_coastline.zip ne_110m_admin_0_boundary_lines_land.zip atlas.gatl",
+      "inputs": {
+        "ne_110m_coastline.zip": "664449b39070027e882abb295974d182afec18ca21107273d17e9e8bf6f64817",
+        "ne_110m_admin_0_boundary_lines_land.zip": "bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d"
+      },
+      "status": "identical",
+      "shipped_bytes": 35068,
+      "shipped_sha256": "ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773",
+      "rebuilt_bytes": 35068,
+      "rebuilt_sha256": "ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773"
+    },
+    {
+      "artifact": "data/countries.gpol",
+      "command": "python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip countries.gpol --labels country_anchors.inc --facts data/country-facts-review.json country_facts.inc",
+      "inputs": {
+        "ne_110m_admin_0_countries.zip": "0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110"
+      },
+      "status": "identical",
+      "shipped_bytes": 91909,
+      "shipped_sha256": "7d10431c0a820023c11bfecf5812c32f38fbdafdf8108bd60e2b854efc1e4157",
+      "rebuilt_bytes": 91909,
+      "rebuilt_sha256": "7d10431c0a820023c11bfecf5812c32f38fbdafdf8108bd60e2b854efc1e4157"
+    },
+    {
+      "artifact": "src/data/country_anchors.inc",
+      "command": "python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip countries.gpol --labels country_anchors.inc --facts data/country-facts-review.json country_facts.inc",
+      "inputs": {
+        "ne_110m_admin_0_countries.zip": "0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110"
+      },
+      "status": "identical",
+      "shipped_bytes": 4725,
+      "shipped_sha256": "ef7842391a5a3372be6b150e944e3eeac103d30cc8a6ff64d95c0de29f173f6d",
+      "rebuilt_bytes": 4725,
+      "rebuilt_sha256": "ef7842391a5a3372be6b150e944e3eeac103d30cc8a6ff64d95c0de29f173f6d"
+    },
+    {
+      "artifact": "src/data/country_facts.inc",
+      "command": "python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip countries.gpol --labels country_anchors.inc --facts data/country-facts-review.json country_facts.inc",
+      "inputs": {
+        "ne_110m_admin_0_countries.zip": "0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110"
+      },
+      "status": "identical",
+      "shipped_bytes": 592,
+      "shipped_sha256": "a069e5a76cf74e7c3fd6dd32f2184a47516cdc0d79683bd8eba57efbddffe85b",
+      "rebuilt_bytes": 592,
+      "rebuilt_sha256": "a069e5a76cf74e7c3fd6dd32f2184a47516cdc0d79683bd8eba57efbddffe85b"
+    },
+    {
+      "artifact": "data/cities.gplc",
+      "command": "python3 tools/places-builder/build_places.py --large data/wikidata-cities-large-20261102.json cities.gplc",
+      "inputs": {},
+      "status": "identical",
+      "shipped_bytes": 10234,
+      "shipped_sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed",
+      "rebuilt_bytes": 10234,
+      "rebuilt_sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed"
+    },
+    {
+      "artifact": "tests/data/cities-starter19.gplc",
+      "command": "python3 tools/places-builder/build_places.py data/wikidata-cities-20261101.json cities-starter19.gplc",
+      "inputs": {},
+      "status": "identical",
+      "shipped_bytes": 613,
+      "shipped_sha256": "6dec1b1d5251ca86a3e353147b2cc6e553d7e8d24df02181beb9581f7afc06e4",
+      "rebuilt_bytes": 613,
+      "rebuilt_sha256": "6dec1b1d5251ca86a3e353147b2cc6e553d7e8d24df02181beb9581f7afc06e4"
+    },
+    {
+      "artifact": "data/landclasses-1deg.ggrd",
+      "command": "python3 tools/landclass-builder/build_landclasses.py Ecoregions2017.zip landclasses-1deg.ggrd",
+      "inputs": {
+        "Ecoregions2017.zip": "be36d6209e443038d02e309f0447c6e7f2a62f5fe60c605ffe90d064952f2a60"
+      },
+      "status": "identical",
+      "shipped_bytes": 3607,
+      "shipped_sha256": "52f39e0b1623ccde92462c591da8335649064ff3d6e892b671cf02f3519070cc",
+      "rebuilt_bytes": 3607,
+      "rebuilt_sha256": "52f39e0b1623ccde92462c591da8335649064ff3d6e892b671cf02f3519070cc"
+    },
+    {
+      "artifact": "data/elevation-1deg.gelv",
+      "command": "python3 tools/elevation-builder/build_elevation.py ETOPO_2022_v1_60s_N90W180_surface.nc elevation-1deg.gelv --lakes ne_50m_lakes.zip",
+      "inputs": {
+        "ETOPO_2022_v1_60s_N90W180_surface.nc": "74bbc5c23e85188d93f0beba8116babf69e1a8f160e8dc9f053bf8df01b197b6",
+        "ne_50m_lakes.zip": "f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3"
+      },
+      "status": "identical",
+      "shipped_bytes": 65352,
+      "shipped_sha256": "8d0fd2e6777f24dc13ac47e0f73aa459e503c70116d66a61bb2b339b618766a6",
+      "rebuilt_bytes": 65352,
+      "rebuilt_sha256": "8d0fd2e6777f24dc13ac47e0f73aa459e503c70116d66a61bb2b339b618766a6"
+    },
+    {
+      "artifact": "data/elevation-0.5deg.gelv",
+      "command": "python3 tools/elevation-builder/build_elevation.py ETOPO_2022_v1_60s_N90W180_surface.nc elevation-0.5deg.gelv --cell-degrees 0.5 --lakes ne_50m_lakes.zip",
+      "inputs": {
+        "ETOPO_2022_v1_60s_N90W180_surface.nc": "74bbc5c23e85188d93f0beba8116babf69e1a8f160e8dc9f053bf8df01b197b6",
+        "ne_50m_lakes.zip": "f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3"
+      },
+      "status": "identical",
+      "shipped_bytes": 259752,
+      "shipped_sha256": "b51499b5c0a4dc09dd5ac62d27b6a520033b2411c858b71728e5e5df0f5e7906",
+      "rebuilt_bytes": 259752,
+      "rebuilt_sha256": "b51499b5c0a4dc09dd5ac62d27b6a520033b2411c858b71728e5e5df0f5e7906"
+    }
+  ]
+}
