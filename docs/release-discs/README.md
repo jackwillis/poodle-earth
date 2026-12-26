@@ -9,6 +9,7 @@ and checks a disc from a manifest. The Classic-only image is separate; see
 | Manifest | SHA-256 of the manifest |
 | --- | --- |
 | `v0.1.5.json` | `426249b4f705dec463aae7b94bc24115f0a22862401f16be197b99934969e7b0` |
+| `v0.1.6.json` | `6976d69c0344827402613070e2a3158086bc9742949c164ed60e686bdf68c40c` |
 
 `v0.1.5.json` describes the files published with v0.1.5. That release's disc was made with the
 one-off tool in [#366](https://github.com/jackwillis/poodle-earth/pull/366), which stays its record.
