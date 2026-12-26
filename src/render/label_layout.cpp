@@ -96,6 +96,14 @@ std::optional<Wrapped> wrap(std::string_view text, int max_width, LabelRole role
 
 } // namespace
 
+std::optional<ScreenPoint> label_point(const Camera& camera, Vec3 anchor) {
+    const Vec3 v = to_camera_space(camera, anchor);
+    const ScreenPoint p = to_screen(camera, v);
+    if (!is_front(v) || !(p.x >= 0 && p.x < camera.width && p.y >= 0 && p.y < camera.height))
+        return std::nullopt;
+    return p;
+}
+
 std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
                        std::array<LabelRun, kMaxLabelLines>& out) {
     if (placed.line_count == 0) {
@@ -139,12 +147,10 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
     std::size_t count = 0;
     for (auto index = order.begin(); index != end && count < cap; ++index) {
         const auto& label = candidates[*index];
-        const Vec3 anchor = to_camera_space(camera, label.anchor);
-        const ScreenPoint point = to_screen(camera, anchor);
-        if (!is_front(anchor) || label.text.empty() ||
-            !(point.x >= 0 && point.x < camera.width && point.y >= 0 && point.y < camera.height)) {
+        const auto at = label_point(camera, label.anchor);
+        if (!at || label.text.empty())
             continue;
-        }
+        const ScreenPoint point = *at;
 
         const auto wrapped = wrap(label.text, label.max_width, label.role, measure, context);
         if (!wrapped) {
@@ -235,10 +241,10 @@ std::size_t reattach_labels(const Camera& from, const Camera& to,
         if (label.candidate >= candidates.size())
             continue;
         const auto& candidate = candidates[label.candidate];
-        const Vec3 new_anchor = to_camera_space(to, candidate.anchor);
-        const ScreenPoint p = to_screen(to, new_anchor);
-        if (!is_front(new_anchor) || !(p.x >= 0 && p.x < to.width && p.y >= 0 && p.y < to.height))
+        const auto at = label_point(to, candidate.anchor);
+        if (!at)
             continue;
+        const ScreenPoint p = *at;
         // place_labels puts the box at whole-pixel offsets from the truncated anchor point, so the
         // shift between the two truncated points keeps the label where placement would put it.
         const ScreenPoint q = to_screen(from, to_camera_space(from, candidate.anchor));
