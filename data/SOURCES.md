@@ -269,6 +269,15 @@ The pack and the cards name no country for a city, so the additions make no admi
 out: Hyderabad in India (Q1361) would repeat the shipped name of Hyderabad in Pakistan. Dublin,
 Amsterdam, Athens, Lisbon, Washington and San Francisco are under the floor.
 
+## Reviewed decisions about single cities (2026-12-26)
+
+`data/city-curation.json` lists every exclusion, display name and addition described in the sections above,
+27 entries, each with its reason, where it was decided, and the label and country that the retained response
+gives. They were constants in the builder before; the pack is unchanged, byte for byte. The population
+floor, the limit per country and the tier floors are rules, not decisions about one city, and stay in the
+builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and
+populations, except for the shown name of a renamed city.
+
 ## GL-34 land classes — source check, 2026-11-02
 
 Chosen: **RESOLVE Ecoregions 2017**, Dinerstein et al. (2017), *An Ecoregion-Based Approach to

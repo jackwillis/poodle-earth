@@ -19,12 +19,15 @@ statement of at least 1,000,000, at most 30 per country (by population, ties by 
 China's 252 qualifying prefecture-level cities do not supply half the pack. Population itself is not stored
 in the pack, only its tier, and neither is a ranking: definitions differ between city proper, prefecture and urban area.
 The retained response (`data/wikidata-cities-large-20261102.json`) and exact query
-(`tools/places-builder/cities-large.sparql`) are pinned; the builder checks the response hash, skips
-the inspected Q3139 (Alpes-Maritimes, a department) and Q56037 (East Berlin, dissolved 1990), merges the reviewed additions in the retained include response (`data/wikidata-cities-include-20261206.json`, query `tools/places-builder/cities-include.sparql`: Q64 Berlin) under the same floor and cap, shows the reviewed display names in `DISPLAY_NAMES` in place of a record's English label (Q116170766 "Madrid city" is shown as Madrid; the item is unchanged) and transliterates labels to ASCII, failing on any
+(`tools/places-builder/cities-large.sparql`) are pinned; the builder checks the response hash. Reviewed
+decisions about single cities are in `data/city-curation.json`. The builder skips
+the inspected Q3139 (Alpes-Maritimes, a department) and Q56037 (East Berlin, dissolved 1990), merges the reviewed additions in the retained include response (`data/wikidata-cities-include-20261206.json`, query `tools/places-builder/cities-include.sparql`: Q64 Berlin) under the same floor and cap, shows the reviewed display names in place of a record's English label (Q116170766 "Madrid city" is shown as Madrid; the item is unchanged) and transliterates labels to ASCII, failing on any
 character it cannot map. The reviewed additions
 (`data/wikidata-cities-reviewed-20261225.json`, query `tools/places-builder/cities-reviewed.sparql`) are large
 cities the rule misses, such as Paris and Delhi. They pass the same floor but not the per-country cap, so
-they displace none of the 302; the builder refuses one that is dropped, already selected or repeats a name. The earlier 19-city starter is kept as a test fixture
+they displace none of the 302; the builder refuses one that is dropped, already selected or repeats a name.
+Every entry in the curation file states the label and country its response gives. The build stops if that no
+longer matches, if the item is missing, or if the entry has no effect on the pack. The earlier 19-city starter is kept as a test fixture
 (`tests/data/cities-starter19.gplc`). Multiple coordinates for one Q number are resolved
 deterministically by tuple order. See data/SOURCES.md for license, retrieval and hashes.
 
