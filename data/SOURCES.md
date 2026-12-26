@@ -278,6 +278,12 @@ floor, the limit per country and the tier floors are rules, not decisions about 
 builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and
 populations, except for the shown name of a renamed city.
 
+A change to this file or to a pack should show its geographic effect in words, not only as a binary
+difference. `python3 tools/geographic_delta.py OLD` compares the working tree with a Git revision and lists
+the cities added, removed, renamed, moved or given another size class, the countries renamed or redrawn, and
+the entries that changed, each with its reason. A city that changed without an entry is marked. For work that
+should not touch the map, `--expect-none` fails if anything on it differs.
+
 ## GL-34 land classes — source check, 2026-11-02
 
 Chosen: **RESOLVE Ecoregions 2017**, Dinerstein et al. (2017), *An Ecoregion-Based Approach to

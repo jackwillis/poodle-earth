@@ -1,6 +1,6 @@
 {
   "format": "Poodle Earth city curation, version 1",
-  "approval": "An entry is approved when the owner merges the pull request that adds or changes it. tools/places-builder/build_places.py reads this file and stops if an entry does not fit the retained response it names.",
+  "approval": "This file is the lasting record of decisions about single cities. An entry is approved when the owner explicitly approves the change that adds or edits it. Permission to work on the builder is not approval of a city or a name. tools/places-builder/build_places.py stops if an entry does not fit the retained response it names.",
   "fields": {
     "action": "exclude: leave the item out. rename: show \"name\" in place of its label. add: include the item.",
     "item": "Wikidata item. One entry per item.",
