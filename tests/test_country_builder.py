@@ -56,7 +56,7 @@ for value in ['', 'x'*41, 'Sud\u00e9', 'Say "hi"', 'back\\slash']:
 
 # Reviewed names: the committed file, then every way an entry can fail to describe its record.
 import json
-names=json.loads(m.NAMES_FILE.read_text(encoding='utf-8'))
+names=m.read_reviewed(m.NAMES_FILE)
 assert [(e['admin'],e['name']) for e in names['names']]==[('United Republic of Tanzania','Tanzania')]
 records=[{'ADMIN':'Kenya','NE_ID':'1','WIKIDATAID':'Q114'},
          {'ADMIN':'United Republic of Tanzania','NE_ID':'1159321337','WIKIDATAID':'Q924'}]
@@ -77,4 +77,34 @@ refuses(lambda n:n['names'][0].update(reason=' '))
 refuses(lambda n:n['names'][0].pop('review'))
 refuses(lambda n:n['names'][0].update(note='x'))
 refuses(lambda n:n.update(format='2'))
+
+# A key given twice is refused wherever it is, in both reviewed files that the builder reads. Each case
+# puts a second value in front of the real one, so the last value alone would pass every other check.
+import tempfile
+def repeats(path,key,at=0):
+    text=path.read_text(encoding='utf-8');mark=json.dumps(key)+':';i=-1
+    for _ in range(at+1):i=text.index(mark,i+1)
+    with tempfile.TemporaryDirectory() as d:
+        bad=Path(d)/path.name;bad.write_text(text[:i]+mark+' "TZ", '+text[i:],encoding='utf-8')
+        assert json.loads(bad.read_text(encoding='utf-8'))==json.loads(text)
+        try:m.read_reviewed(bad)
+        except ValueError as e:assert 'repeated key' in str(e),e
+        else:raise AssertionError(f'accepted a second {key} in {path.name}')
+for key in ('format','names'):repeats(m.NAMES_FILE,key)
+for key in ('admin','ne_id','wikidata','name','reason','review'):  # the last one is the entry's own key
+    repeats(m.NAMES_FILE,key,m.NAMES_FILE.read_text(encoding='utf-8').count(json.dumps(key)+':')-1)
+facts=ROOT/'data/country-facts-review.json'
+for key in ('edition','crc32','sha256','rows','wikidata','show'):repeats(facts,key)
+# The build itself refuses such a file, before it opens the source.
+import subprocess,sys
+with tempfile.TemporaryDirectory() as d:
+    bad=Path(d)/'reviewed.json';bad.write_text('{"format": "1", "format": "2"}',encoding='utf-8')
+    kept=m.NAMES_FILE;m.NAMES_FILE=bad
+    try:m.read_source(Path(d)/'absent.zip')
+    except ValueError as e:assert 'repeated key' in str(e),e
+    else:raise AssertionError('built from an ambiguous names file')
+    finally:m.NAMES_FILE=kept
+    done=subprocess.run([sys.executable,m.__file__,str(Path(d)/'absent.zip'),str(Path(d)/'out'),'--facts',
+                         str(bad),str(Path(d)/'facts')],capture_output=True,text=True)
+    assert done.returncode and 'repeated key' in done.stderr,done.stderr
 print('ok')

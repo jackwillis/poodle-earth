@@ -66,6 +66,16 @@ def read_dbf(data):
         result.append({name:record[pos:pos+length].decode('utf-8').strip(' \0') for name,pos,length in fields})
     return result
 
+def unique_keys(pairs):
+    if len({key for key, _ in pairs}) != len(pairs):
+        raise ValueError('repeated key in a reviewed file')
+    return dict(pairs)
+
+def read_reviewed(path):
+    """A reviewed JSON file. An object that gives a key twice is refused, at any depth: Python would keep
+    the last value and drop the other without a word."""
+    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique_keys)
+
 def display_names(records, document):
     """The name shown for each DBF record. Every reviewed entry must match exactly one record."""
     if document.get('format') != 'Poodle Earth country names, version 1':
@@ -88,12 +98,13 @@ def display_names(records, document):
     return shown
 
 def read_source(path, attributes=None):
+    reviewed=read_reviewed(NAMES_FILE)
     raw=open(path,'rb').read()
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA: raise ValueError('source hash mismatch')
     with zipfile.ZipFile(path) as z:
         base='ne_110m_admin_0_countries';dbf=read_dbf(z.read(base+'.dbf'));shp=z.read(base+'.shp')
     if struct.unpack_from('<II',shp,28)!=(1000,5): raise ValueError('expected Polygon shapefile')
-    names=display_names(dbf,json.loads(NAMES_FILE.read_text(encoding='utf-8')))
+    names=display_names(dbf,reviewed)
     result=[];offset=100
     while offset<len(shp):
         _,words=struct.unpack_from('>II',shp,offset);offset+=8;record=shp[offset:offset+words*2];offset+=words*2
@@ -241,6 +252,7 @@ if __name__ == '__main__':
     parser.add_argument('--labels')
     parser.add_argument('--facts', nargs=2, metavar=('REVIEW', 'OUTPUT'))
     args = parser.parse_args()
+    review = read_reviewed(args.facts[0]) if args.facts else None
     attributes = []
     countries = read_source(args.source, attributes)
     data = encode(countries)
@@ -248,8 +260,7 @@ if __name__ == '__main__':
         with open(args.labels, 'w', encoding='ascii') as output:
             output.write(label_source(countries, attributes, data))
     if args.facts:
-        with open(args.facts[0], encoding='utf-8') as review:
-            table = facts_source(attributes, data, json.load(review))
+        table = facts_source(attributes, data, review)
         with open(args.facts[1], 'w', encoding='ascii') as output:
             output.write(table)
     with open(args.output, 'wb') as output:
