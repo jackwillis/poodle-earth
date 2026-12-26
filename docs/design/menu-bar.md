@@ -1,11 +1,16 @@
 # Classic Mac menu bar: design for #46
 
-Status: **design only**, not implemented. The cursor and palette changes were kept separate and
-reviewable; the menu bar is a follow-up ticket (scope below). Header facts were checked against the
+Status: **implemented** (#46). `src/platform/os9/menu_bar.cpp` and `os9/globe.r` hold the menus, and
+`include/globe/menus.hpp` holds the shared item table, which is the current list of items. The menus
+passed on Mac OS 9.2.2 in the [0.1.0 acceptance record](https://github.com/jackwillis/poodle-earth/issues/95#issuecomment-6840673231). The rest of
+this page is the original design, kept for its reasons. Where it differs from the code, for example
+the Looks Palette item, the code is right.
+
+When this was written, header facts were checked against the
 Retro68 Multiversal `Multiverse.h`: `InsertMenu`, `AppendMenu`, `AppendResMenu`, `GetNewMBar`,
 `SetMenuBar`, `DrawMenuBar`, `MenuSelect`, `MenuKey`, `HiliteMenu`, `EnableItem`, `DisableItem`,
 `CheckItem`, `SetItemCmd`, `SystemEdit` and `OpenDeskAcc` are all declared. `main()` already calls
-`InitMenus()` and nothing installs a menu bar.
+`InitMenus()` and nothing installed a menu bar.
 
 ## Hierarchy and command ids
 

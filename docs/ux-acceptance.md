@@ -3,6 +3,11 @@
 Build status is not acceptance. Each item needs the owner on **bare OS 9** (judge Tiger Classic only
 for function, never speed). Record the build, the OS and the result next to each line.
 
+The "not run on any Macintosh" notes below date from 2026-11-08. Menus, cursors and sidebar scrolling
+were then tested on Mac OS 9.2.2 for 0.1.0. The [acceptance record](https://github.com/jackwillis/poodle-earth/issues/95#issuecomment-6840673231)
+lists what passed. It does not go item by item through this list, so an item it does not name is
+still open.
+
 ## Cursors (#44)
 
 Smoke test so far: the build with the pointing-hand cursor launched under Tiger Classic on the G4
@@ -73,7 +78,7 @@ private Xvfb display. **Not run on any Macintosh.** The list is `help_card()` in
 1. Press H, then ? (Shift-/): the pane titled Controls replaces the selection card; the Classic
    list distinguishes dual forms (G or Command-G, + or = or Command-+ or Command-=), plain-only
    S and H, and Command-only W, Q, comma and C. It includes Esc and omits Mouse wheel and F2.
-   See the [README controls summary](../README.md#build-and-use) for the shortcut rule.
+   See the [user guide](user-guide.md) for the shortcut rule.
 2. Apple menu > Controls (Cmd-?) shows the same list; the menu is About, Controls, divider, then
    desk accessories, and desk accessories still open.
 3. At 640x480 and the smallest window the G4 can show: the pane scrolls to the last row; nothing

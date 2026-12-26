@@ -42,9 +42,8 @@ ctest --test-dir build -j4 --schedule-random # shuffled order of test programs
 CTest prints each test's time. With CTest 4.1 or newer, add
 `--schedule-random-seed N` to repeat a shuffled order.
 
-The build and all 68 registered tests passed on Fedora 44 with GCC 16.2.1
-for this docs pass (the ten X11 tests needed a rerun with private-display
-socket access outside the execution sandbox). Run `./build/poodle-earth` on an authorized
+The X11 tests start a private display, so a sandbox that blocks its socket makes
+them fail. Run `./build/poodle-earth` on an authorized
 X display to explore the Unix frontend. Its toolbar/looks palette and keyboard
 handling differ from Classic; a passing host suite is not a claim of GUI parity.
 
