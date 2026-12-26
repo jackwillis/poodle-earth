@@ -82,6 +82,9 @@ int main(int argc, char** argv) {
     CHECK(!pick(0, 30));
     CHECK(!pick(0, 32));
     CHECK(pick(0, 20) == 2); // outer edge included; hole boundary excluded
+    CHECK(pick(-10, 170) == 0); // a corner of an exterior is in it, a corner of a hole is not
+    CHECK(pick(80, 45) == 1);
+    CHECK(!pick(3, 28));
     CHECK(!pick(NAN, 0));
     CardLines storage;
     const auto card = country_card(*data, 2, storage);

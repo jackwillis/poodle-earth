@@ -63,6 +63,28 @@ assert 'None on the map: 4 cities' in m.report('a', 'b', old, old, list(found.it
 assert not any(map(m.on_the_map, found))
 assert 'withdrawn' in changes(old, old, land, land, {'Q5': entry})['Curation entries changed (1)'][0]
 
+# The country of a point is the one the atlas picks. tests/test_countries.cpp asks CountryScene::pick for
+# the same points in the same pack: across the date line, round the pole, in and on the edge of a hole, and on corners.
+fixture = m.countries((ROOT / 'tests/data/countries.gpol').read_bytes())
+NONE = 'on no mapped country (coast, small state or sea)'
+for lat, lon, country in [(0, 175, 'Date line'), (0, -175, 'Date line'), (0, 0, NONE),
+                          (88, 0, 'North pole'), (88, 179, 'North pole'), (-88, 0, NONE),
+                          (0, 25, 'Hole country'), (0, 30, NONE), (0, 32, NONE), (0, 20, 'Hole country'),
+                          (-10, 170, 'Date line'), (80, 45, 'North pole'), (3, 28, NONE)]:
+    assert m.country_at(lon, lat, fixture) == country, (lat, lon, m.country_at(lon, lat, fixture))
+# A hole belongs to one outline: a second outline that fills it holds the point. The hole's parent is
+# counted within its country, so another ring in an earlier country is no change to this one.
+ring = lambda west, south, size: [(west, south), (west + size, south), (west + size, south + size),
+                                  (west, south + size)]
+holed = [(False, 0, ring(0, 0, 10)), (True, 0, ring(4, 4, 2))]
+filled = holed + [(False, 2, ring(4, 4, 2))]
+pack = lambda *rows: m.countries(encode_countries(list(rows)))
+assert m.country_at(5, 5, pack(('Ringland', holed))) == NONE
+assert m.country_at(5, 5, pack(('Ringland', filled))) == 'Ringland'
+two = [(False, 0, ring(30, 0, 5)), (False, 1, ring(40, 0, 5))]
+assert changes(old, old, [('Aland', two[:1]), ('Ringland', holed)], [('Aland', two), ('Ringland', holed)]) \
+    == {'Country outlines changed (1)': ['**Aland**.']}
+
 # The committed packs read back whole.
 assert len(m.cities((ROOT / m.CITIES).read_bytes())) == 323
 shipped = m.countries((ROOT / m.COUNTRIES).read_bytes())

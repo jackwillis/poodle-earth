@@ -51,6 +51,11 @@ def qid_of(text):
 def unique_keys(pairs):
     if len({k for k,_ in pairs})!=len(pairs):raise ValueError('curation: repeated key')
     return dict(pairs)
+def same_text(name,label):
+    """Whether the pack would show the label as this name anyway. It holds folded ASCII, so an entry that
+    only drops the accents of its label changes nothing. A label that cannot be folded needs its name."""
+    try:return ascii_name(name)==ascii_name(label)
+    except ValueError:return False
 def read_curation(raw):
     """Q number -> entry, from the bytes of the curation file. One entry per item, so two decisions
     about the same item cannot disagree."""
@@ -72,7 +77,7 @@ def read_curation(raw):
         if 'country' in expect:qid_of(expect['country'])
         if action=='rename':
             name=entry['name']
-            if not isinstance(name,str) or name!=name.strip() or not 1<=len(ascii_name(name))<=95 or name==expect['label']:raise bad('name %r'%(name,))
+            if not isinstance(name,str) or name!=name.strip() or not 1<=len(ascii_name(name))<=95 or same_text(name,expect['label']):raise bad('name %r'%(name,))
         if 'instead' in entry and qid_of(entry['instead'])==qid:raise bad('instead')
         entries[qid]=entry
     for qid,entry in entries.items():
@@ -93,6 +98,15 @@ def check_response(entries,response,bindings):
     if response in ADDITION_RESPONSES:
         extra=sorted(q for q in rows if entries.get(q,{}).get('response')!=response)
         if extra:raise ValueError('curation: Q%d is in the %s response without an entry'%(extra[0],response))
+def check_exclusions(entries,response,select):
+    """Every exclusion reviewed against this response takes something out. select(excluded) is the
+    selection when those items are left out. Each entry is judged with every other entry in force,
+    because the limit per country makes them depend on each other: an exclusion of the 31st city of a
+    country does nothing, until another entry takes out one of the first 30."""
+    excluded={q for q,e in entries.items() if e['action']=='exclude'}
+    for qid in sorted(excluded):
+        if entries[qid]['response']==response and qid not in {r[0] for r in select(excluded-{qid})}:
+            raise ValueError('curation: Q%d: exclude had no effect, the rules leave it out already'%qid)
 def check_effect(entries,selected):
     """Every entry shows in the finished pack."""
     names={r[0]:r[1] for r in selected}
@@ -162,13 +176,15 @@ def capped_source(path):
     bindings=json.loads(raw)['results']['bindings'];added=json.loads(extra)['results']['bindings']
     if {b['item']['value'] for b in bindings}&{b['item']['value'] for b in added}:raise ValueError('include repeats a large item')
     check_response(CURATION,'large',bindings);check_response(CURATION,'include',added)
+    check_exclusions(CURATION,'large',lambda excluded:select_large(bindings+added,excluded=excluded))
     return select_large(bindings+added)
-def select_large(bindings,per_country=PER_COUNTRY):
-    """per_country None: no cap."""
+def select_large(bindings,per_country=PER_COUNTRY,excluded=None):
+    """per_country None: no cap. excluded None: the items the curation file excludes."""
+    if excluded is None:excluded=EXCLUDED
     rows={}
     for row in bindings:
         qid=int(row['item']['value'].rsplit('/Q',1)[1])
-        if qid in EXCLUDED:continue
+        if qid in excluded:continue
         m=re.fullmatch(r'Point\(([-+0-9.eE]+) ([-+0-9.eE]+)\)',row['coord']['value'])
         if not m:raise ValueError('coordinate syntax')
         pop=float(row['pop']['value'])

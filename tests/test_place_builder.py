@@ -235,12 +235,41 @@ stops('Q116170766: rename had no effect',m.check_effect,entries,gone(116170766))
 stops('Q116170766: not renamed',m.check_effect,entries,[(r[0],'Madrid city',*r[2:]) if r[0]==116170766 else r for r in pack])
 stops('Q7473516: exclude had no effect',m.check_effect,entries,pack+[(7473516,'Tokyo',139.7,35.6,0)])
 stops('Q1490 is not in the pack',m.check_effect,entries,gone(1490))
+# An exclusion of a city that the rules leave out already changes nothing, so it is refused. The entries
+# are judged together, on the real response: China has more cities over the floor than the limit.
+def excluding(*items,base=entries):
+    labels={q(b):b for b in lr}
+    return {**base,**{i:{'action':'exclude','item':'Q%d'%i,'response':'large','reason':'Test.','review':'#53',
+        'expect':{'label':labels[i]['itemLabel']['value'],'country':labels[i]['country']['value'].rsplit('/',1)[1]}} for i in items}}
+def exclusions(changed_entries,bindings_=lr+inc):
+    m.check_exclusions(changed_entries,'large',lambda out:m.select_large(bindings_,excluded=out))
+ranked=list(dict.fromkeys(q(b) for b in china))
+last,over=ranked[m.PER_COUNTRY-1:m.PER_COUNTRY+1]
+exclusions(entries)
+stops('Q1011201: exclude had no effect',exclusions,excluding(1011201)) # Yuyao, over the limit
+exclusions(excluding(last))
+stops('Q%d: exclude had no effect'%over,exclusions,excluding(over))
+# Another exclusion can bring the 31st city in, so excluding both is two decisions. A useful entry
+# does not hide a useless one, and two useless ones do not hide each other.
+exclusions(excluding(last,over))
+stops('Q1011201: exclude had no effect',exclusions,excluding(last,1011201))
+stops('had no effect',exclusions,excluding(over,1011201))
+# An addition inside the limit can push the 30th city out, and then its exclusion does nothing.
+pushed=lr+inc+[{**next(b for b in lr if q(b)==ranked[0]),'item':{'value':'http://www.wikidata.org/entity/Q999999999'}}]
+stops('Q%d: exclude had no effect'%last,exclusions,excluding(last),pushed)
+# A name that differs from its label only by what the pack folds away is no change either.
+def renaming(label,name):
+    d=copy.deepcopy(document);at(d,'Q116170766').update(name=name,expect={'label':label,'country':'Q29'})
+    return m.read_curation(json.dumps(d).encode())
+stops('name',renaming,'S\u00e3o Paulo','Sao Paulo')
+renaming('S\u00e3o Paulo','St Paul');renaming('\u5317\u4eac','Beijing')
 # The build itself makes these checks.
 def build_stops(message,changed_entries,build=m.large_source,response='wikidata-cities-large-20261102.json'):
     kept=m.CURATION;m.CURATION=changed_entries
     try:stops(message,build,ROOT/'data'/response)
     finally:m.CURATION=kept
 build_stops('Q90 is in the reviewed response without an entry',without)
+build_stops('Q1011201: exclude had no effect',excluding(1011201))
 build_stops('Q56037',entry('Q56037',expect={'label':'East Berlin','country':'Q183'}))
 build_stops('Q64 is in the include response without an entry',{k:v for k,v in entries.items() if k!=64})
 build_stops('Q999999999 is not in the pack',entry('Q56037',instead='Q999999999'))

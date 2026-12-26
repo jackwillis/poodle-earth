@@ -282,7 +282,11 @@ A change to this file or to a pack should show its geographic effect in words, n
 difference. `python3 tools/geographic_delta.py OLD` compares the working tree with a Git revision and lists
 the cities added, removed, renamed, moved or given another size class, the countries renamed or redrawn, and
 the entries that changed, each with its reason. A city that changed without an entry is marked. For work that
-should not touch the map, `--expect-none` fails if anything on it differs.
+should not touch the map, `--expect-none` fails if anything on it differs. The country it gives for a city is
+the mapped outline that contains the point, by the same rule as a click in the atlas. It is not a statement of
+who governs the city.
+
+An exclusion must take out a city that the rules would otherwise select, with every other entry in force.
 
 ## GL-34 land classes — source check, 2026-11-02
 

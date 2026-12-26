@@ -9,6 +9,10 @@ OLD and NEW are Git revisions; without NEW, the files in the working tree. Print
 request: cities added, removed, renamed, moved or given another size class, countries whose name or
 outline changed, and the entries of data/city-curation.json that changed, with their reasons.
 
+The country given for a city is the mapped outline that contains its point, found as the atlas finds it
+for a click. It is not a statement of who governs the city, and it is not the country that a source
+response or a curation entry gives.
+
 --expect-none is for a change that should leave the map alone: exit status 1 if anything differs.
 """
 import argparse
@@ -52,7 +56,9 @@ def cities(raw):
 
 
 def countries(raw):
-    """[(name, [ring, ...])] in pack order; a ring is a tuple of (longitude, latitude)."""
+    """[(name, [ring, ...])] in pack order. A ring is (hole, parent, points): the parent is counted from
+    the country's own first ring, so that a change to one country does not alter the next, and a point is
+    (longitude, latitude) in microdegrees."""
     magic, version, _, count, rings, points, _ = struct.unpack_from('<4sHHIIII', raw)
     if magic != b'GPOL' or version != 1:
         raise ValueError('not a country pack')
@@ -64,23 +70,53 @@ def countries(raw):
         first, number, at, size = struct.unpack_from('<IIII', raw, 32 + 16 * i)
         shape = []
         for r in range(first, first + number):
-            start, length = struct.unpack_from('<II', raw, ring_at + 16 * r)
-            shape.append(tuple(struct.iter_unpack('<ii', raw[point_at + 8 * start:
-                                                             point_at + 8 * (start + length)])))
+            start, length, hole, parent = struct.unpack_from('<IIII', raw, ring_at + 16 * r)
+            shape.append((bool(hole), parent - first,
+                          tuple(struct.iter_unpack('<ii', raw[point_at + 8 * start:
+                                                              point_at + 8 * (start + length)]))))
         out.append((raw[text + at:text + at + size].decode('ascii'), shape))
     return out
 
 
+def unit(lon, lat):
+    """to_unit_vector (src/core/geometry.cpp), step for step: some borders have edges about a metre long,
+    where a different last digit decides whether a corner is on its own boundary."""
+    wrapped = math.fmod(lon + 180, 360)
+    turn = ((wrapped + 360 if wrapped < 0 else wrapped) - 180) * (math.pi / 180)
+    phi = lat * (math.pi / 180)
+    return math.cos(phi) * math.sin(turn), math.sin(phi), math.cos(phi) * math.cos(turn)
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def contains(points, p):
+    """Whether a ring holds the unit vector p, or has it on its boundary. This is CountryScene::contains
+    (src/core/countries.cpp) with the same tolerances: edges are great-circle arcs, and the signed angle
+    they turn through as seen from p is a full circle inside the ring. A flat longitude and latitude test
+    is wrong for a ring that crosses 180 degrees or goes round a pole."""
+    ring = [unit(lon / 1e6, lat / 1e6) for lon, lat in points]
+    winding = 0.0
+    for a, b in zip(ring[-1:] + ring, ring):
+        normal = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+        size = math.sqrt(dot(normal, normal))
+        if size > 1e-14 and abs(dot(p, normal)) <= 1e-10 * size and \
+                dot(p, (a[0] + b[0], a[1] + b[1], a[2] + b[2])) >= 1 + dot(a, b) - 1e-10:
+            return True
+        winding += math.atan2(dot(p, normal), dot(a, b) - dot(p, a) * dot(p, b))
+    return winding > math.pi
+
+
 def country_at(lon, lat, shapes):
-    x, y = lon * 1e6, lat * 1e6
+    """The first country in pack order with an outline around the point and no hole of that outline there,
+    as CountryScene::pick decides it. An outline includes its boundary; a hole takes its own away."""
+    p = unit(lon, lat)
     for name, rings in shapes:
-        hit = False
-        for ring in rings:
-            for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
-                if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay):
-                    hit = not hit
-        if hit:
-            return name
+        for i, (hole, _, outer) in enumerate(rings):
+            if not hole and contains(outer, p) and not any(
+                    inner and parent == i and contains(points, p) for inner, parent, points in rings):
+                return name
     return 'on no mapped country (coast, small state or sea)'
 
 
@@ -161,7 +197,8 @@ def on_the_map(title):
 def report(old_name, new_name, old, new, sections):
     lines = [f'## Geographic changes, {old_name} to {new_name}', '']
     if any(on_the_map(title) for title, _ in sections):
-        lines += [f'Cities: {len(old)} before, {len(new)} after.', '']
+        lines += [f'Cities: {len(old)} before, {len(new)} after. The country given for a city is the '
+                  'mapped outline that contains its point, not a statement of who governs it.', '']
     else:
         lines += [f'None on the map: {len(new)} cities, and every name, position, size class and country '
                   'outline is the same.', '']
