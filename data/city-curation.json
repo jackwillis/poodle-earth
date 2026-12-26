@@ -1,0 +1,42 @@
+{
+  "format": "Poodle Earth city curation, version 1",
+  "approval": "This file is the lasting record of decisions about single cities. An entry is approved when the owner explicitly approves the change that adds or edits it. Permission to work on the builder is not approval of a city or a name. tools/places-builder/build_places.py stops if an entry does not fit the retained response it names.",
+  "fields": {
+    "action": "exclude: leave the item out. rename: show \"name\" in place of its label. add: include the item.",
+    "item": "Wikidata item. One entry per item.",
+    "response": "The retained response the entry was reviewed against. An addition in \"include\" counts toward the limit of 30 cities per country; one in \"reviewed\" does not.",
+    "expect": "What that response says about the item. \"country\" is the response's value, used only for the limit; the atlas does not show it.",
+    "instead": "For an exclusion: the item the atlas shows there, which must be in the pack.",
+    "reason": "Why.",
+    "review": "Where it was decided."
+  },
+  "entries": [
+    {"action": "exclude", "item": "Q3139", "response": "starter", "expect": {"label": "Alpes-Maritimes"}, "reason": "A French department, not a city.", "review": "data/SOURCES.md, city starter snapshot"},
+    {"action": "exclude", "item": "Q7473516", "response": "large", "expect": {"label": "Tokyo", "country": "Q17"}, "instead": "Q1490", "reason": "The special wards inside Tokyo; the response returns both under one name. Wikidata places it in (P131) the item kept.", "review": "#334"},
+    {"action": "exclude", "item": "Q23696223", "response": "large", "expect": {"label": "Cali", "country": "Q739"}, "instead": "Q51103", "reason": "A settlement item inside Cali; the response returns both under one name. Wikidata places it in (P131) the item kept.", "review": "#334"},
+    {"action": "exclude", "item": "Q56037", "response": "large", "expect": {"label": "East Berlin", "country": "Q16957"}, "instead": "Q64", "reason": "Dissolved in 1990, with a 1989 population. Berlin is a different entity, not a new name for this one.", "review": "#339"},
+    {"action": "rename", "item": "Q116170766", "response": "large", "expect": {"label": "Madrid city", "country": "Q29"}, "name": "Madrid", "reason": "The city of Madrid. The label carries a disambiguating word.", "review": "#337"},
+    {"action": "add", "item": "Q64", "response": "include", "expect": {"label": "Berlin", "country": "Q183"}, "reason": "Takes the place of East Berlin. The large query does not return it.", "review": "#339"},
+    {"action": "add", "item": "Q65", "response": "reviewed", "expect": {"label": "Los Angeles", "country": "Q30"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q90", "response": "reviewed", "expect": {"label": "Paris", "country": "Q142"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q340", "response": "reviewed", "expect": {"label": "Montreal", "country": "Q16"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1335", "response": "reviewed", "expect": {"label": "Montevideo", "country": "Q77"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1348", "response": "reviewed", "expect": {"label": "Kolkata", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1352", "response": "reviewed", "expect": {"label": "Chennai", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1353", "response": "reviewed", "expect": {"label": "Delhi", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1354", "response": "reviewed", "expect": {"label": "Dhaka", "country": "Q902"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1486", "response": "reviewed", "expect": {"label": "Buenos Aires", "country": "Q414"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1741", "response": "reviewed", "expect": {"label": "Vienna", "country": "Q40"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1781", "response": "reviewed", "expect": {"label": "Budapest", "country": "Q28"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1899", "response": "reviewed", "expect": {"label": "Kyiv", "country": "Q212"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q3616", "response": "reviewed", "expect": {"label": "Tehran", "country": "Q794"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q3624", "response": "reviewed", "expect": {"label": "Addis Ababa", "country": "Q115"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q3630", "response": "reviewed", "expect": {"label": "Jakarta", "country": "Q252"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q3692", "response": "reviewed", "expect": {"label": "Riyadh", "country": "Q851"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q3838", "response": "reviewed", "expect": {"label": "Kinshasa", "country": "Q974"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q5806", "response": "reviewed", "expect": {"label": "Mecca", "country": "Q851"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q8646", "response": "reviewed", "expect": {"label": "Hong Kong", "country": "Q148"}, "reason": "In the large response, but past the limit of 30 for the country it has there.", "review": "#429"},
+    {"action": "add", "item": "Q23430", "response": "reviewed", "expect": {"label": "Ulaanbaatar", "country": "Q711"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q35765", "response": "reviewed", "expect": {"label": "Osaka", "country": "Q17"}, "reason": "A large city that the large response does not return.", "review": "#429"}
+  ]
+}

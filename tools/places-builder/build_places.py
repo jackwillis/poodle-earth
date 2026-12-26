@@ -39,19 +39,73 @@ def ascii_name(name):
     kept=''.join(c for c in folded if unicodedata.category(c)[0]!='M')
     if not kept.isascii():raise ValueError('untransliterated character in %r'%name)
     return kept.encode('ascii').strip()
-# Q3139: the inspected starter response included this French department; it is not a city.
-# Q7473516 and Q23696223: the large snapshot returns each of these alongside the item for the same
-# settlement, under the same English label and country, so the pack drew one city twice. Wikidata
-# records each as located in (P131) the item that is kept: Q7473516 is the Tokyo special wards
-# inside Tokyo (Q1490), and Q23696223 is a settlement item inside Cali (Q51103).
-# Q56037: East Berlin, dissolved in 1990, with a 1989 population; Q64 Berlin from the include
-# response replaces it (a different entity, not a relabelling).
-EXCLUDED={3139,7473516,23696223,56037}
-# Reviewed display names: Q number -> (English label in the pinned response, name shown). Only the
-# shown text changes; the item, coordinates, population and tier stay those of the same record.
-# Q116170766 is the city of Madrid ("capital and largest city of Spain", located in the municipality
-# Q2807); its English label carries a disambiguating "city".
-DISPLAY_NAMES={116170766:('Madrid city','Madrid')}
+# The reviewed decisions about single cities: which items to leave out, show under another name or
+# add, and what the retained response says about each. Every entry must fit its response and take
+# effect in the pack; one that does neither stops the build.
+CURATION_NAME='city-curation.json'
+ENTRY_FIELDS={'exclude':{'instead'},'rename':{'name'},'add':set()}
+ADDITION_RESPONSES={'include','reviewed'}
+def qid_of(text):
+    if not isinstance(text,str) or not re.fullmatch(r'Q[1-9][0-9]*',text):raise ValueError('curation: item %r'%(text,))
+    return int(text[1:])
+def unique_keys(pairs):
+    if len({k for k,_ in pairs})!=len(pairs):raise ValueError('curation: repeated key')
+    return dict(pairs)
+def read_curation(raw):
+    """Q number -> entry, from the bytes of the curation file. One entry per item, so two decisions
+    about the same item cannot disagree."""
+    document=json.loads(raw,object_pairs_hook=unique_keys)
+    if document.get('format')!='Poodle Earth city curation, version 1':raise ValueError('curation: format')
+    entries={}
+    for entry in document['entries']:
+        qid=qid_of(entry.get('item'));action=entry.get('action')
+        def bad(what):return ValueError('curation: Q%d: %s'%(qid,what))
+        if qid in entries:raise bad('more than one entry')
+        if action not in ENTRY_FIELDS:raise bad('action %r'%(action,))
+        required={'action','item','response','expect','reason','review'}|({'name'} if action=='rename' else set())
+        if not required<=set(entry)<=required|ENTRY_FIELDS[action]:raise bad('fields')
+        if (entry['response'] in ADDITION_RESPONSES)!=(action=='add') or entry['response'] not in ADDITION_RESPONSES|{'starter','large'}:raise bad('response %r'%(entry['response'],))
+        if not all(isinstance(entry[k],str) and entry[k].strip() for k in ('reason','review')):raise bad('no reason or review')
+        expect=entry['expect']
+        if not isinstance(expect,dict) or set(expect)!=({'label'} if entry['response']=='starter' else {'label','country'}):raise bad('expect')
+        if not isinstance(expect['label'],str) or not expect['label']:raise bad('expected label')
+        if 'country' in expect:qid_of(expect['country'])
+        if action=='rename':
+            name=entry['name']
+            if not isinstance(name,str) or name!=name.strip() or not 1<=len(ascii_name(name))<=95 or name==expect['label']:raise bad('name %r'%(name,))
+        if 'instead' in entry and qid_of(entry['instead'])==qid:raise bad('instead')
+        entries[qid]=entry
+    for qid,entry in entries.items():
+        other=entries.get(qid_of(entry['instead'])) if 'instead' in entry else None
+        if other and other['action']=='exclude':raise ValueError('curation: Q%d: instead is excluded too'%qid)
+    return entries
+def check_response(entries,response,bindings):
+    """Every entry reviewed against this response still describes it, and it adds nothing unreviewed."""
+    rows={}
+    for row in bindings:rows.setdefault(int(row['item']['value'].rsplit('/Q',1)[1]),[]).append(row)
+    for qid,entry in entries.items():
+        if entry['response']!=response:continue
+        if qid not in rows:raise ValueError('curation: Q%d is not in the %s response'%(qid,response))
+        for row in rows[qid]:
+            found={'label':row['itemLabel']['value']}
+            if 'country' in row:found['country']=row['country']['value'].rsplit('/',1)[1]
+            if found!=entry['expect']:raise ValueError('curation: Q%d: the %s response has %r, reviewed %r'%(qid,response,found,entry['expect']))
+    if response in ADDITION_RESPONSES:
+        extra=sorted(q for q in rows if entries.get(q,{}).get('response')!=response)
+        if extra:raise ValueError('curation: Q%d is in the %s response without an entry'%(extra[0],response))
+def check_effect(entries,selected):
+    """Every entry shows in the finished pack."""
+    names={r[0]:r[1] for r in selected}
+    for qid,entry in entries.items():
+        if (qid in names)!=(entry['action']!='exclude'):raise ValueError('curation: Q%d: %s had no effect'%(qid,entry['action']))
+        if entry['action']=='rename' and names[qid]!=entry['name']:raise ValueError('curation: Q%d: not renamed'%qid)
+        if 'instead' in entry and qid_of(entry['instead']) not in names:raise ValueError('curation: Q%d: %s is not in the pack'%(qid,entry['instead']))
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','data',CURATION_NAME),'rb') as file:
+    CURATION=read_curation(file.read())
+EXCLUDED={q for q,e in CURATION.items() if e['action']=='exclude'}
+# Q number -> (label in the response, name shown). Only the shown text changes; the item,
+# coordinates, population and tier stay those of the same record.
+DISPLAY_NAMES={q:(e['expect']['label'],e['name']) for q,e in CURATION.items() if e['action']=='rename'}
 def encode(records,version=1):
     """Version 2 records are (qid, name, lon, lat, tier); version 1 records have no tier."""
     if version not in (1,2):raise ValueError('version')
@@ -72,8 +126,9 @@ def encode(records,version=1):
 def source(path):
     raw=open(path,'rb').read()
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA:raise ValueError('source hash')
-    records={}
-    for row in json.loads(raw)['results']['bindings']:
+    records={};bindings=json.loads(raw)['results']['bindings']
+    check_response(CURATION,'starter',bindings)
+    for row in bindings:
         qid=int(row['item']['value'].rsplit('/Q',1)[1])
         if qid in EXCLUDED:continue
         m=re.fullmatch(r'Point\(([-+0-9.eE]+) ([-+0-9.eE]+)\)',row['coord']['value'])
@@ -85,7 +140,11 @@ def large_source(path):
     """Every city in the bundled pack: the capped selection, then the reviewed additions."""
     raw=open(os.path.join(os.path.dirname(path),REVIEWED_NAME),'rb').read()
     if hashlib.sha256(raw).hexdigest()!=REVIEWED_SHA:raise ValueError('reviewed hash')
-    return add_reviewed(capped_source(path),json.loads(raw)['results']['bindings'])
+    bindings=json.loads(raw)['results']['bindings']
+    check_response(CURATION,'reviewed',bindings)
+    pack=add_reviewed(capped_source(path),bindings)
+    check_effect(CURATION,pack)
+    return pack
 def add_reviewed(selected,bindings):
     added=select_large(bindings,None)
     if len(added)!=len({b['item']['value'] for b in bindings}):raise ValueError('reviewed city not added')
@@ -102,6 +161,7 @@ def capped_source(path):
     if hashlib.sha256(extra).hexdigest()!=INCLUDE_SHA:raise ValueError('include hash')
     bindings=json.loads(raw)['results']['bindings'];added=json.loads(extra)['results']['bindings']
     if {b['item']['value'] for b in bindings}&{b['item']['value'] for b in added}:raise ValueError('include repeats a large item')
+    check_response(CURATION,'large',bindings);check_response(CURATION,'include',added)
     return select_large(bindings+added)
 def select_large(bindings,per_country=PER_COUNTRY):
     """per_country None: no cap."""

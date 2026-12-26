@@ -172,4 +172,77 @@ assert m.ascii_name(' Pad ')==b'Pad'
 # Cities without a country each count as their own country, so the cap never merges them.
 loose=m.select_large([row(500+i,'L%d'%i,M+i) for i in range(m.PER_COUNTRY+3)])
 assert len(loose)==m.PER_COUNTRY+3
+# The reviewed decisions come from data/city-curation.json. Its entries are written out here so that a
+# change to the file is also a change to this test.
+import copy
+curation_raw=(ROOT/'data/city-curation.json').read_bytes()
+document=json.loads(curation_raw);entries=m.read_curation(curation_raw)
+assert entries==m.CURATION and len(entries)==27
+assert m.EXCLUDED=={3139,7473516,23696223,56037}
+assert {q for q,e in entries.items() if e['action']=='add'}==set(approved)|{64}
+assert {q:e['instead'] for q,e in entries.items() if 'instead' in e}=={7473516:'Q1490',23696223:'Q51103',56037:'Q64'}
+def stops(message,call,*args):
+    try:call(*args)
+    except ValueError as e:assert message in str(e),e
+    else:raise AssertionError('accepted: '+message)
+def at(d,item):return next(e for e in d['entries'] if e['item']==item)
+def file_stops(message,change):
+    d=copy.deepcopy(document);change(d);stops(message,m.read_curation,json.dumps(d).encode())
+# A file that is not well formed, or that decides one item twice.
+file_stops('format',lambda d:d.update(format='version 2'))
+file_stops('more than one entry',lambda d:d['entries'].append(dict(d['entries'][0])))
+file_stops('more than one entry',lambda d:d['entries'].append(dict(at(d,'Q116170766'),name='Madrid (Spain)')))
+file_stops('more than one entry',lambda d:d['entries'].append({**at(d,'Q65'),'action':'exclude','response':'large'}))
+stops('repeated key',m.read_curation,curation_raw.replace(b'"name": "Madrid"',b'"name": "Madrid", "name": "Toledo"'))
+for item in ('Q0','64','Q64 ','Q-1',64,None):file_stops('item',lambda d:at(d,'Q64').update(item=item))
+file_stops('action',lambda d:at(d,'Q64').update(action='move'))
+file_stops('fields',lambda d:at(d,'Q64').update(latitude=1))
+file_stops('fields',lambda d:at(d,'Q64').update(name='Berlin'))
+file_stops('fields',lambda d:at(d,'Q64').pop('reason'))
+file_stops('no reason or review',lambda d:at(d,'Q64').update(reason=' '))
+file_stops('response',lambda d:at(d,'Q64').update(response='large'))
+file_stops('response',lambda d:at(d,'Q56037').update(response='include'))
+file_stops('expect',lambda d:at(d,'Q64')['expect'].pop('country'))
+file_stops('instead',lambda d:at(d,'Q56037').update(instead='Q56037'))
+file_stops('instead is excluded too',lambda d:at(d,'Q56037').update(instead='Q7473516'))
+for name in ('',' Madrid','Madrid city','x'*96,7):file_stops('name',lambda d:at(d,'Q116170766').update(name=name))
+file_stops('untransliterated',lambda d:at(d,'Q116170766').update(name='\u5317\u4eac'))
+# A file that is well formed but does not fit the responses.
+responses={'starter':rows('wikidata-cities-20261101.json'),'large':lr,'include':inc,'reviewed':reviewed}
+for response,bindings_ in responses.items():m.check_response(entries,response,bindings_)
+def entry(which,**changes):
+    d=copy.deepcopy(document);at(d,which).update(changes);return m.read_curation(json.dumps(d).encode())
+stops('Q999999999 is not in the large response',m.check_response,entry('Q7473516',item='Q999999999'),'large',lr)
+# A Q number that belongs to another place in the same response: here Beijing in place of East Berlin.
+stops('Q956: the large response has',m.check_response,entry('Q56037',item='Q956'),'large',lr)
+stops('Q56037',m.check_response,entry('Q56037',expect={'label':'East Berlin','country':'Q183'}),'large',lr)
+stops('Q65',m.check_response,entry('Q65',expect={'label':'Los Angeles','country':'Q142'}),'reviewed',reviewed)
+# The upstream label or country changed since the review.
+def upstream(bindings_,item,key,value):
+    return [dict(b,**{key:{'value':value}}) if q(b)==item else b for b in bindings_]
+stops('Q56037',m.check_response,entries,'large',upstream(lr,56037,'itemLabel','Berlin'))
+stops('Q7473516',m.check_response,entries,'large',upstream(lr,7473516,'country','http://www.wikidata.org/entity/Q183'))
+stops('Q3139',m.check_response,entries,'starter',upstream(responses['starter'],3139,'itemLabel','Nice'))
+# An addition nobody reviewed, or an entry left behind when its item goes.
+without={k:v for k,v in entries.items() if k!=90}
+stops('Q90 is in the reviewed response without an entry',m.check_response,without,'reviewed',reviewed)
+stops('Q90 is not in the reviewed',m.check_response,entries,'reviewed',[b for b in reviewed if q(b)!=90])
+# Every entry has to show in the pack that comes out.
+m.check_effect(entries,pack)
+gone=lambda *items:[r for r in pack if r[0] not in items]
+stops('Q90: add had no effect',m.check_effect,entries,gone(90))
+stops('Q116170766: rename had no effect',m.check_effect,entries,gone(116170766))
+stops('Q116170766: not renamed',m.check_effect,entries,[(r[0],'Madrid city',*r[2:]) if r[0]==116170766 else r for r in pack])
+stops('Q7473516: exclude had no effect',m.check_effect,entries,pack+[(7473516,'Tokyo',139.7,35.6,0)])
+stops('Q1490 is not in the pack',m.check_effect,entries,gone(1490))
+# The build itself makes these checks.
+def build_stops(message,changed_entries,build=m.large_source,response='wikidata-cities-large-20261102.json'):
+    kept=m.CURATION;m.CURATION=changed_entries
+    try:stops(message,build,ROOT/'data'/response)
+    finally:m.CURATION=kept
+build_stops('Q90 is in the reviewed response without an entry',without)
+build_stops('Q56037',entry('Q56037',expect={'label':'East Berlin','country':'Q183'}))
+build_stops('Q64 is in the include response without an entry',{k:v for k,v in entries.items() if k!=64})
+build_stops('Q999999999 is not in the pack',entry('Q56037',instead='Q999999999'))
+build_stops('Q3139',entry('Q3139',expect={'label':'Nice'}),m.source,'wikidata-cities-20261101.json')
 print('ok')
