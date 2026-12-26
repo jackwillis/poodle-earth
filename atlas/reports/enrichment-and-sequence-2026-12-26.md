@@ -15,7 +15,7 @@ from November. They choose layers and detail, but they write research files, not
 | Compact, embedded | Every shipped artifact rebuilds byte for byte | One command that builds all of it from a recipe |
 | Finer coastline and borders | The line format and builder already fit | The builder is pinned to 110m files. Nothing ships them ([#48](https://github.com/jackwillis/poodle-earth/issues/48), [#50](https://github.com/jackwillis/poodle-earth/issues/50)) |
 | Finer terrain | The half-degree pack exists and loads by hand | An edition that carries it |
-| Larger catalog | The format holds 4,096 places | The 256-name list in the reader. All of Natural Earth's 7,342 places would exceed the format. |
+| Larger catalog | The format holds 4,096 places | The 256-name list in the reader (#450 drafts a fix). All of Natural Earth's 7,342 places would exceed the format. |
 | Separate enrichment packs | Research only | A layer contract ([#31](https://github.com/jackwillis/poodle-earth/issues/31)) |
 
 Measured with the shipped line encoder:
@@ -59,14 +59,18 @@ biome names, because the data is already in hand and it answers a question about
 
 ## Sequence
 
-Each step is useful alone. Owner decisions are marked.
+Each step is useful alone. Revised on 2026-12-26 after the owner's direction on capitals and ranking.
 
-1. **Reproduction check and city curation file.** Drafted under #53.
-2. **Reader:** test visibility before filling the 256-name list, and admit dots by tier (#38). This gives the
-   largest visible gain, and it lets the catalog grow.
-3. **Owner decision:** are capitals exempt from the one-million floor? Then review the capitals (#151), pin one
-   response and add them through the curation file.
-4. **Owner decision:** the ranking rule. Fill the existing tier field from it (#153). No format change.
-5. **Rivers:** one layer number in the line format (a contract change, #31), then the main 50m rivers.
-6. **Stable country keys**, then the 50m country shapes and the small states.
-7. **One recipe that builds the compact edition**, once a second edition is ready to share it.
+1. **Reproduction check and city curation file.** Drafted (#447, #448), with a report of geographic changes in
+   words. An explicitly approved change to the curation file is what approves a decision about a city.
+2. **Names by visibility** (#450): the 256-name list admits only cities in view, so the catalog can grow.
+3. **Dots by zoom** (#38). Today every city in view gets a dot. Until dots are limited, each added city costs
+   country names. No ranking is chosen: [the comparison](coverage-2026-12-26.md) is evidence, not a result to
+   adopt. Isolation alone leaves out Paris and Beijing at the broadest scale.
+4. **Capitals** (#151). The owner favours exempting reviewed national capitals from the one-million floor. The
+   candidates need review, one retained response and a change to the curation file. Best after step 3.
+5. **Ranking.** Compared further under #38. A chosen order can fill the existing tier field (#153).
+6. **Rivers:** one layer number in the line format (a contract change, #31), then the main 50m rivers.
+7. **Stable country keys**, then the 50m country shapes and the small states.
+8. **One recipe that builds a reader edition**, once a second edition is ready to share it.
+   `reproduce_packs.py --editions` already rebuilds the shipped packs and the research layers in one command.
