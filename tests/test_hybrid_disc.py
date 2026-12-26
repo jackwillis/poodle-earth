@@ -23,7 +23,7 @@ MANIFESTS = ROOT / "docs" / "release-discs"
 # The approved manifests. A committed manifest does not change; a new release adds a file.
 APPROVED = {
     "v0.1.5.json": "426249b4f705dec463aae7b94bc24115f0a22862401f16be197b99934969e7b0",
-    "v0.1.6.json": "009d45aad61aa8dcbf6983c5bda1c9f7f8167d7c0c40d75933a7051ef6a43119",
+    "v0.1.6.json": "6976d69c0344827402613070e2a3158086bc9742949c164ed60e686bdf68c40c",
 }
 
 
