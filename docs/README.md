@@ -33,6 +33,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 | 2026-12-19 | FLTK is the preferred direction to evaluate for the Unix reader. Xlib stays the working reference, and no migration is authorized. | [#183](https://github.com/jackwillis/poodle-earth/issues/183) |
 | 2026-12-15 | Country names will be in capitals. A comparison by eye comes before the change. | [#38](https://github.com/jackwillis/poodle-earth/issues/38#issuecomment-7760271681) |
 | 2026-12-14 | One cartographic style for moving and settled maps. | [#25](https://github.com/jackwillis/poodle-earth/issues/25#issuecomment-7717824246) |
+| 2026-11-21 | Compile on modern Linux, cross-compiling for every other system. Release files come from reproducible CI builds. | [#212](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-7074569546) |
 | 2026-11-20 | Collect acceptance evidence with instruments where they can be trusted, not from memory. | [#254](https://github.com/jackwillis/poodle-earth/issues/254) |
 
 ## For users
