@@ -53,6 +53,7 @@ void FindPlacesWindow::open() {
     XMapRaised(display_, window_);
     open_ = true;
     wants_focus_ = true; // taken once the window can be seen: see take_focus()
+    claims_keys_ = true;
     take_focus();
     draw();
 }
@@ -66,8 +67,17 @@ void FindPlacesWindow::take_focus() {
     if (!wants_focus_ || XGetWindowAttributes(display_, window_, &attributes) == 0 ||
         attributes.map_state != IsViewable)
         return;
+    focus_request_ = NextRequest(display_);
     XSetInputFocus(display_, window_, RevertToParent, CurrentTime);
     wants_focus_ = false;
+}
+
+// A key pressed after Find was asked for, but before the server gave it the focus, is still sent
+// to the globe or the toolbar. The reader meant it for Find. An event carries the serial of the
+// last request the server had processed, so a key older than the focus request is such a key.
+bool FindPlacesWindow::typed_for_find(const XEvent& e) const {
+    return e.type == KeyPress && open_ && claims_keys_ &&
+           (wants_focus_ || e.xkey.serial < focus_request_);
 }
 
 void FindPlacesWindow::close() {
@@ -181,8 +191,13 @@ void FindPlacesWindow::draw() {
 
 FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
     Result r;
-    if (!window_ || e.xany.window != window_)
+    if (!window_)
         return r;
+    if (e.xany.window != window_ && !typed_for_find(e)) {
+        if (e.type == ButtonPress && e.xbutton.button == Button1)
+            claims_keys_ = false; // the reader went back to the globe
+        return r;
+    }
     r.handled = true;
     if (e.type == Expose) {
         take_focus();

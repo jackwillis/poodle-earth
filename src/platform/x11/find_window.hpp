@@ -39,6 +39,7 @@ class FindPlacesWindow {
   private:
     void draw();
     void take_focus();
+    bool typed_for_find(const XEvent& event) const;
     int row_height() const;
     int list_top() const;
     Display* display_;
@@ -51,6 +52,9 @@ class FindPlacesWindow {
     GC gc_ = nullptr;
     XFontStruct* font_ = nullptr;
     bool open_ = false, wants_focus_ = false;
+    // Set by open(), cleared by a click elsewhere: keys sent before Find had the focus are its own.
+    bool claims_keys_ = false;
+    unsigned long focus_request_ = 0; // serial of the last request for the focus
     Time last_click_ = 0;
     std::size_t last_row_ = static_cast<std::size_t>(-1);
 };
