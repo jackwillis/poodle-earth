@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Jack Willis
 """Rebuild every shipped geographic artifact from its pinned inputs and compare the bytes.
 
-    reproduce_packs.py OUT --sources DIR [--sources DIR ...] [--report FILE]
+    reproduce_packs.py OUT --sources DIR [--sources DIR ...] [--editions] [--report FILE]
 
 Runs the production builders as they are, into OUT, and never writes to the repository. DIR is
 searched (not recursively) for the source files by name. Nothing is downloaded. Each artifact gets
@@ -14,6 +14,12 @@ one status:
     failed          the builder stopped with an error
     input-missing   a source file is not in any DIR
     input-mismatch  a source file is there and its SHA-256 is not the pinned one
+
+--editions also builds the three research editions (audit.py) into OUT/editions and compares each layer
+with atlas/reports/editions.json. That is a weaker claim than the one about packs, and it is reported
+apart: a layer's status is about its uncompressed records. "gzip" says whether the compressed copy
+matches too, which depends on the zlib used and not on the atlas. Editions are research files that no
+reader loads.
 
 Exit status 0 only when every artifact is identical. The two elevation packs need h5py and NumPy
 (requirements-research.lock.txt); the rest needs the standard library alone.
@@ -172,6 +178,36 @@ def reproduce(output, folders, runs=None, pins=None, python=sys.executable):
     return results
 
 
+def reproduce_editions(output, folders):
+    """Rebuild the research editions; one row per layer, compared with the committed report."""
+    import audit
+    cache = find('ne_10m_coastline.zip', folders)
+    if cache is None:
+        return [{'layer': 'all', 'status': 'input-missing', 'detail': 'the locked Natural Earth files'}]
+    output = Path(output).resolve() / 'editions'
+    output.mkdir(parents=True, exist_ok=True)
+    audit.main(cache.parent, output)
+    recorded = json.loads((ROOT / 'atlas/reports/editions.json').read_text())
+    return compare_editions(recorded, json.loads((output / 'editions.json').read_text()))
+
+
+def compare_editions(recorded, rebuilt):
+    same = lambda a, b, key: 'identical' if b and a[key] == b[key] else 'different'
+    rows = []
+    for edition in sorted(recorded.keys() | rebuilt.keys()):
+        old, new = (d.get(edition, {'layers': {}})['layers'] for d in (recorded, rebuilt))
+        for layer in sorted(old.keys() | new.keys()):
+            a, b = old.get(layer), new.get(layer)
+            row = {'layer': edition + '/' + layer}
+            if a is None or b is None:
+                row.update(status='different', detail='not in the ' + ('report' if a is None else 'rebuild'))
+            else:
+                row.update(status=same(a, b, 'sha256'), gzip=same(a, b, 'gzip_sha256'),
+                           sha256=b['sha256'])
+            rows.append(row)
+    return rows
+
+
 def toolchain():
     versions = {'python': platform.python_version(), 'zlib': zlib.ZLIB_RUNTIME_VERSION,
                 'machine': platform.machine(), 'system': platform.system()}
@@ -187,6 +223,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('output', type=Path, help='folder outside the repository')
     parser.add_argument('--sources', action='append', type=Path, default=[], metavar='DIR')
+    parser.add_argument('--editions', action='store_true', help='also rebuild the research editions')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     missing = uncovered()
@@ -196,7 +233,13 @@ if __name__ == '__main__':
     for row in rows:
         print('%-15s %s%s' % (row['status'], row['artifact'],
                               '  (%s)' % row['detail'] if 'detail' in row else ''))
+    result = {'schema': 1, 'toolchain': toolchain(), 'artifacts': rows}
+    if args.editions:
+        layers = result['edition_layers'] = reproduce_editions(args.output, args.sources)
+        for row in layers:
+            print('%-15s %s  (gzip %s)' % (row['status'], row['layer'],
+                                           row.get('gzip', row.get('detail'))))
+        rows = rows + layers
     if args.report:
-        args.report.write_text(json.dumps({'schema': 1, 'toolchain': toolchain(), 'artifacts': rows},
-                                          indent=2) + '\n')
+        args.report.write_text(json.dumps(result, indent=2) + '\n')
     sys.exit(any(row['status'] != 'identical' for row in rows))

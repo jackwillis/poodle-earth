@@ -116,5 +116,133 @@
       "rebuilt_bytes": 259752,
       "rebuilt_sha256": "b51499b5c0a4dc09dd5ac62d27b6a520033b2411c858b71728e5e5df0f5e7906"
     }
+  ],
+  "edition_layers": [
+    {
+      "layer": "compact/borders",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "5ab1bea386bb65654c0b768a188d6abf6aaba86b4a72ea889c3506dcd73f4da0"
+    },
+    {
+      "layer": "compact/coastline",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "95b44dc34a4693b9e31e1b9041107e216f13bf6225ecf23c60b1c3b449465d3d"
+    },
+    {
+      "layer": "compact/countries",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "fea9b2777160085d3e427ad9bdeced1c084bc1b40dcc47207bebd47fe9a119b8"
+    },
+    {
+      "layer": "compact/identity",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "011714d6a8042c75bd43b15cfd2c40c3181948b512a6de7eab6467075b59d8bd"
+    },
+    {
+      "layer": "compact/lakes",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "2a3c46c3e0a7212839aaec3396227b45460dfd083ab16112f134a6c4852cf5eb"
+    },
+    {
+      "layer": "compact/places",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "6c6ebc243f592092498403a41db500d16930f38a195f3e72f32efbc05cf591f5"
+    },
+    {
+      "layer": "compact/rivers",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "207c56f6d402ecb3478c5e825ff2c18fc38da1259376d3101d92f12bd4ed8296"
+    },
+    {
+      "layer": "expanded/borders",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "cf3fe05765ee5bf91e0071c9dfd16099df933789641cd713b4fc27e1a94bd884"
+    },
+    {
+      "layer": "expanded/coastline",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "06f74b6d005874d3d8c1cb267ef48f11af3e7c336952304f1dae811f6ff369c7"
+    },
+    {
+      "layer": "expanded/countries",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "749caa931aaa5eb27206de3c7a306cbc57b2dd0c70ab44d172245fc139ec0f39"
+    },
+    {
+      "layer": "expanded/identity",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "011714d6a8042c75bd43b15cfd2c40c3181948b512a6de7eab6467075b59d8bd"
+    },
+    {
+      "layer": "expanded/lakes",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "ab4190b59ae070c99ebb293e71a26c6a07c9deea3de1da4c19a4a2db902e9907"
+    },
+    {
+      "layer": "expanded/places",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "d806227de2e911eac4bbadaab17aa7ee6d8858d2fe996dedcd7b97198f971448"
+    },
+    {
+      "layer": "expanded/rivers",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "259b09313d4b091c81dfd97fbcba7572e2c9c493abbe197ec3021cc8c4f2090a"
+    },
+    {
+      "layer": "standard/borders",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "3fc3b12930ee2de72bc7824caa1f163021ed689ba3046892a3ded618505523b1"
+    },
+    {
+      "layer": "standard/coastline",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "22e999c3ba9d6e8af96babbb1e12038cb58ddf4e52625614f81a8cc3c658ca42"
+    },
+    {
+      "layer": "standard/countries",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "bf5f71e1044dfc3729f52b9b35da046ded99d45b22892925c4487c137e79ff39"
+    },
+    {
+      "layer": "standard/identity",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "011714d6a8042c75bd43b15cfd2c40c3181948b512a6de7eab6467075b59d8bd"
+    },
+    {
+      "layer": "standard/lakes",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "aba413b73c022e2be8bef8e4a29d31dcb5e6755f7cf7168cd5278a74133c7445"
+    },
+    {
+      "layer": "standard/places",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "65bbc12fdfc2bb5e46cf0019dc781565c9f1179c4ac5484399a3cb8a4328e6aa"
+    },
+    {
+      "layer": "standard/rivers",
+      "status": "identical",
+      "gzip": "different",
+      "sha256": "5abba18b821c9db1fa2d727221569978c6efae45b8e1809c8dc5cb03316e9897"
+    }
   ]
 }

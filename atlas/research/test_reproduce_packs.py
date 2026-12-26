@@ -2,15 +2,79 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Jack Willis
 """Every status is reachable, and none of the failures reads as a reproduction. Stdlib only."""
+import copy
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
+from baseline import inventory
 import reproduce_packs as m
+from sources import locked_sources
 
 CITY = next(r for r in m.RUNS if 'data/cities.gplc' in r['outputs'])
 STARTER = next(r for r in m.RUNS if 'tests/data/cities-starter19.gplc' in r['outputs'])
+
+LEDGER = (m.ROOT / 'data/SOURCES.md').read_text()
+
+
+def disagreements(packs, report, ledger):
+    """The shipped packs against two records that regenerating baseline.json does not touch: the last
+    rebuild from the pinned sources, and the hash written in the source ledger."""
+    rebuilt = {row['artifact']: row for row in report['artifacts']}
+    out = []
+    for pack in packs:
+        row = rebuilt.get(pack['path'], {})
+        if row.get('status') != 'identical' or row.get('rebuilt_sha256') != pack['sha256']:
+            out.append(pack['path'] + ': no rebuild of these bytes in pack-reproduction.json')
+        if pack['sha256'] not in ledger:
+            out.append(pack['path'] + ': hash not in data/SOURCES.md')
+    return out
+
+
+class Records(unittest.TestCase):
+    def setUp(self):
+        self.packs = inventory()['packs']
+        self.report = json.loads((m.ROOT / 'atlas/reports/pack-reproduction.json').read_text())
+
+    def test_packs_match_the_rebuild_report_and_the_ledger(self):
+        self.assertEqual(disagreements(self.packs, self.report, LEDGER), [])
+
+    def test_regenerating_the_baseline_alone_does_not_hide_a_changed_pack(self):
+        changed = copy.deepcopy(self.packs)
+        changed[0]['sha256'] = '0' * 64  # what a regenerated baseline.json would accept
+        self.assertEqual(len(disagreements(changed, self.report, LEDGER)), 2)
+        for artifact in self.report['artifacts']:
+            artifact['status'] = 'input-missing'
+        self.assertEqual(len(disagreements(self.packs, self.report, LEDGER)), len(self.packs))
+
+    def test_every_production_input_has_one_pin_and_one_record(self):
+        pins = m.external_inputs()
+        locked = {s['path']: s for s in locked_sources()}
+        listed = json.loads((m.ROOT / 'atlas/production-sources.json').read_text())['sources']
+        self.assertEqual(sorted(pins), sorted([n for n in pins if n in locked] +
+                                              [s['file'] for s in listed]))
+        for name in pins.keys() & locked.keys():
+            self.assertEqual(pins[name], locked[name]['sha256'])
+        for source in listed:
+            self.assertNotIn('sha256', source)
+            builder, constant = source['pin'].split(':')
+            self.assertEqual(getattr(m.load(builder), constant), pins[source['file']])
+            for fact in (pins[source['file']], source['url'], format(source['bytes'], ',')):
+                self.assertIn(fact, LEDGER)
+
+    def test_an_edition_layer_and_its_gzip_copy_are_separate_claims(self):
+        layer = {'sha256': 'a', 'gzip_sha256': 'b'}
+        old = {'compact': {'layers': {'rivers': layer, 'lakes': layer}}}
+        new = {'compact': {'layers': {'rivers': {**layer, 'gzip_sha256': 'c'}, 'places': layer}}}
+        rows = {row['layer']: row for row in m.compare_editions(old, new)}
+        self.assertEqual((rows['compact/rivers']['status'], rows['compact/rivers']['gzip']),
+                         ('identical', 'different'))
+        self.assertEqual(rows['compact/lakes']['status'], 'different')
+        self.assertEqual(rows['compact/places']['status'], 'different')
+        new['compact']['layers']['rivers']['sha256'] = 'd'
+        self.assertEqual(m.compare_editions(old, new)[-1]['status'], 'different')
 
 
 class Reproduction(unittest.TestCase):

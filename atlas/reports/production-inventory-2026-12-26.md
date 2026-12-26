@@ -20,8 +20,7 @@ exists. It changes no pack.
 | The same two files | the same builder, `--cell-degrees 0.5` | `data/elevation-0.5deg.gelv`, 259,752 bytes (in `data/`, in no edition) | identical |
 
 Source hashes, exact commands, output hashes and tool versions are in
-[pack-reproduction.json](pack-reproduction.json). No artifact was different, failed or lacked an input, so
-no case of "equivalent but not identical" arose.
+[pack-reproduction.json](pack-reproduction.json). No artifact was different, failed or lacked an input.
 
 - **Command:** `atlas/research/reproduce_packs.py` (see the [README](../README.md#rebuild-the-shipped-packs)).
 - **Environment:** Linux x86-64, CPython 3.14.11, zlib 1.2.13, and the h5py 3.16.0 and NumPy 2.5.4 wheels in
@@ -36,15 +35,39 @@ no case of "equivalent but not identical" arose.
 | Gap | State |
 | --- | --- |
 | The RESOLVE archive had been kept only in temporary storage and was gone. | Downloaded again from the recorded URL. 149,248,653 bytes, and the hash matched. If the publisher had changed the file, the land classes could not have been rebuilt. |
-| ETOPO and RESOLVE are not in `atlas/sources.lock.json`; their pins are in the builders and `data/SOURCES.md`. `sources.py` fetches Natural Earth only. | Open. `reproduce_packs.py` reads the pins from the builders, so there is no second list. |
-| `test_audit.py` had failed since the packs changed in December. It compares the packs with a November snapshot, and no CI job ran the `atlas/research` tests. | Fixed here: snapshot regenerated, nine standard-library tests added to CTest. |
+| ETOPO and RESOLVE are not in `atlas/sources.lock.json`. | Fixed here with `atlas/production-sources.json`: address, version, size and licence, and the name of the builder constant that holds the hash. No hash is written twice. The lock file itself is unchanged, because the November geometry report is bound to its exact bytes and `inventory.py` refuses any other. A test compares each record with the builder and with `data/SOURCES.md`. `sources.py` still fetches Natural Earth only. |
+| `test_audit.py` had failed since the packs changed in December. It compares the packs with a November snapshot, and no CI job ran the `atlas/research` tests. | Fixed here: snapshot regenerated, nine standard-library tests added to CTest. See the next section for what they protect. |
 | `editions.json` and `places.json` still describe the 304-city pack. | Left as November evidence. Rerunning `audit.py` changes only the figures that come from the city and country packs. |
 | City names come from a list of at most 256 candidates, filled in Q-number order before anything tests visibility (`select_place_labels`, `src/render/places.cpp`). Tiers 2 and 3 go through it together at close zoom and are now 245. | Open, runtime. Twelve more cities in those tiers would silently lose the names with the highest Q numbers, wherever the globe is turned. Fix before a larger catalog. |
 | `test_geometry_qa.py` needs Shapely, so CTest does not run it. | Open. |
 
-The three experimental editions also reproduce. All their uncompressed layers match the files kept from
-November. The gzip copies match only when the zlib is the same: zlib 1.2.13 and zlib-ng compress differently.
-Compare the uncompressed layers.
+## Two different claims
+
+**The packs** a reader loads are compared as whole files, and are identical under both toolchains above.
+None contains zlib-compressed data.
+
+**The research editions** are 21 layers of text records with gzip copies. `reproduce_packs.py --editions`
+rebuilds them in the same command and reports the two parts apart:
+
+| Toolchain | Uncompressed layers | gzip copies |
+| --- | --- | --- |
+| CPython 3.15.3, zlib-ng | 21 of 21 identical | 21 of 21 identical |
+| CPython 3.14.11, zlib 1.2.13 | 21 of 21 identical | 0 of 21 identical |
+
+So the content of an edition reproduces, and its compressed bytes reproduce only with the same compressor.
+Quote the uncompressed hash.
+
+## What a changed pack must get past
+
+`baseline.json` is generated from the packs, so on its own it only repeats what they are now. A pack that
+changes must also agree with two records that regenerating it does not touch, or
+`test_reproduce_packs.py` fails:
+
+1. `pack-reproduction.json` must hold a rebuild of those exact bytes from the pinned sources.
+2. `data/SOURCES.md` must state the new hash.
+
+The two city packs are also rebuilt from the committed responses on every test run. The others need sources
+that are not in Git, so CI cannot rebuild them; it checks that somebody did.
 
 ## Where the editorial decisions are
 

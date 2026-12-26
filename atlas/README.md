@@ -64,8 +64,13 @@ geographic artifact byte for byte. It writes only to the folder you name and dow
 
 ```sh
 python3 atlas/research/reproduce_packs.py /tmp/globe-rebuild --sources /path/to/natural-earth \
-  --sources /path/to/etopo --sources /path/to/ecoregions --report /tmp/reproduction.json
+  --sources /path/to/etopo --sources /path/to/ecoregions --editions --report /tmp/reproduction.json
 ```
+
+`--editions` also builds the three research editions and compares each uncompressed layer with
+`reports/editions.json`. Whether the gzip copies match is reported apart, since it depends on the zlib used.
+Leave it out to check only the shipped packs. ETOPO and RESOLVE are described in
+[production-sources.json](production-sources.json); the builders hold their hashes.
 
 The [production inventory](reports/production-inventory-2026-12-26.md) lists each source, builder and
 artifact, where each editorial decision is written down, and the last result. The two elevation packs need
