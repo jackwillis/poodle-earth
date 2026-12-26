@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+# NOT RUN. The request that would supply the capitals proposed in atlas/reports/capital-candidates.json
+# if the owner approves them (#151). Same projection and aggregation as
+# tools/places-builder/cities-reviewed.sparql, plus what each item is the capital of (P1376), so that
+# the role can be checked against the proposal. The retained response would be the pin.
+SELECT ?item (SAMPLE(?label) AS ?itemLabel) (SAMPLE(?c) AS ?coord) (MAX(?p) AS ?pop) (SAMPLE(?country) AS ?country)
+  (GROUP_CONCAT(DISTINCT ?of; separator=" ") AS ?capitalOf) WHERE {
+  VALUES ?item {
+    wd:Q61 wd:Q70 wd:Q216 wd:Q239 wd:Q384 wd:Q437 wd:Q472 wd:Q585 wd:Q597 wd:Q727 wd:Q1435
+    wd:Q1491 wd:Q1524 wd:Q1555 wd:Q1748 wd:Q1754 wd:Q1757 wd:Q1761 wd:Q1764 wd:Q1770 wd:Q1773
+    wd:Q1780 wd:Q1842 wd:Q1947 wd:Q2467 wd:Q2907 wd:Q2933 wd:Q3001 wd:Q3037 wd:Q3043 wd:Q3070
+    wd:Q3110 wd:Q3114 wd:Q3274 wd:Q3551 wd:Q3572 wd:Q3604 wd:Q3642 wd:Q3726 wd:Q3739 wd:Q3768
+    wd:Q3780 wd:Q3825 wd:Q3832 wd:Q3856 wd:Q3861 wd:Q3866 wd:Q3876 wd:Q3904 wd:Q3909 wd:Q3919
+    wd:Q3926 wd:Q3935 wd:Q9270 wd:Q9279 wd:Q9310 wd:Q9326 wd:Q9365 wd:Q10717 wd:Q11194 wd:Q19689
+    wd:Q21197 wd:Q23564 wd:Q23661 wd:Q25270 wd:Q34261 wd:Q34692 wd:Q35381 wd:Q36526 wd:Q36600
+    wd:Q37806 wd:Q38807 wd:Q39178 wd:Q40921 wd:Q43595 wd:Q167551
+  }
+  ?item wdt:P1082 ?p; wdt:P625 ?c.
+  ?item rdfs:label ?label. FILTER(LANG(?label) = "en")
+  OPTIONAL { ?item wdt:P17 ?country. }
+  OPTIONAL { ?item wdt:P1376 ?of. }
+} GROUP BY ?item
+ORDER BY ?item
