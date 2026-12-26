@@ -65,7 +65,7 @@ These are the four **thematic** milestones (v0.1 through v0.4), established with
 | Milestone | Outcome | Practical gate |
 | --- | --- | --- |
 | **v0.1 — The Classic Atlas** | The application as built on `main`: single window with sidebar, menus, palette, About and Preferences | [Hardware acceptance: v0.1](https://github.com/jackwillis/poodle-earth/issues/95), CI, verified minimum memory (#10), essential Mac polish (#11), fork-preserving release (#47, #12) |
-| **v0.2 — The Atlas on the Map** | Text, labels, pointer readout, scale bar and compass, city symbols, help overlay, render performance | Placement function and label rules (#36, #38), measured cost on the G4, hardware acceptance for the release |
+| **v0.2 — The Atlas on the Map** | Text, labels, pointer readout, scale bar and compass, city symbols, help overlay, render performance measured (targeted improvements are v0.2.1) | Placement function and label rules (#36, #38), measured cost on the G4 (the measurements listed in #377, compared with the previous release), hardware acceptance for the release |
 | **v0.3 — Memory and Packs** | Memory ledger and budget, low-memory handling, stable resource handles, versioned packs, external packs on Classic Mac OS, Preferences handling | Memory regression gate, tested degradation ladder, safe pack lifecycle (#55, #56, #58, #26, #31, #48, #49) |
 | **v0.4 — The Expandable Atlas** | Richer optional data and editions | Full-edition data and volume layout (#50, #51), a third look (#75), optional acquisition (#28), CD-ROM research (#72) |
 
