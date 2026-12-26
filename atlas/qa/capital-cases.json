@@ -1,0 +1,331 @@
+{
+ "schema": 1,
+ "status": "Proposals for the owner's review (#151). Nothing here is approved, and no build reads it.",
+ "rule": "Propose a place that is the official capital or the seat of the executive government. Where two such places lie within 30 km, propose the larger and hold the other, because one dot stands for both at the zooms the atlas offers; the owner may prefer the official one. Also hold a place when governments dispute the claim or the evidence is out of date.",
+ "code_aliases": {
+  "SSD": "SDS"
+ },
+ "cases": [
+  {
+   "country": "TZA",
+   "places": {
+    "Q3866": ["propose", "national"]
+   },
+   "note": "The source flags Dar es Salaam and calls Dodoma the alternative. A 2018 Act declares Dodoma the capital.",
+   "evidence": [
+    "https://tanzlii.org/en/akn/tz/act/2018/5/eng@2018-09-25"
+   ]
+  },
+  {
+   "country": "BDI",
+   "places": {
+    "Q167551": ["propose", "national"],
+    "Q3854": ["hold", null]
+   },
+   "note": "The source flags Bujumbura and gives Gitega no flag. Parliament made Gitega the political capital on 2019-01-16. Bujumbura is the economic capital and the larger city: include it as a city, if wanted, not as the capital.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Gitega",
+    "https://www.theeastafrican.co.ke/tea/news/east-africa/burundi-names-gitega-as-new-capital-1409084"
+   ]
+  },
+  {
+   "country": "GNQ",
+   "places": {
+    "Q3818": ["hold", null]
+   },
+   "note": "A decree of 2026-01-02 declares Ciudad de la Paz the capital in place of Malabo. The pinned source does not have that city, and the government's move was still under way in the reports found. Needs current evidence and a new source record.",
+   "evidence": [
+    "https://www.africanews.com/2026/01/05/equatorial-guinea-relocates-capital/",
+    "https://en.wikipedia.org/wiki/Ciudad_de_la_Paz"
+   ]
+  },
+  {
+   "country": "BOL",
+   "places": {
+    "Q2907": ["propose", "national"],
+    "Q1491": ["propose", "multiple-function"]
+   },
+   "note": "Sucre is the constitutional capital; La Paz is the seat of government.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ]
+  },
+  {
+   "country": "BEN",
+   "places": {
+    "Q43595": ["propose", "multiple-function"],
+    "Q3799": ["hold", null]
+   },
+   "note": "Porto-Novo is the official capital; Cotonou, within 30 km and larger, is the seat of government. The source flags only Cotonou. Which one to show is an editorial choice.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ]
+  },
+  {
+   "country": "CIV",
+   "places": {
+    "Q3768": ["propose", "national"]
+   },
+   "note": "Yamoussoukro is the official capital. Abidjan, already shown, keeps much of the government.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "LKA",
+   "places": {
+    "Q35381": ["propose", "multiple-function"],
+    "Q41963": ["hold", null]
+   },
+   "note": "Sri Jayawardenepura Kotte, the official and legislative capital, adjoins the larger Colombo. Which one to show is an editorial choice.",
+   "evidence": [
+    "source field CAPIN",
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ]
+  },
+  {
+   "country": "SWZ",
+   "places": {
+    "Q3904": ["propose", "multiple-function"],
+    "Q101418": ["hold", null]
+   },
+   "note": "Mbabane is the administrative capital; Lobamba, close by, holds Parliament and the royal residence.",
+   "evidence": [
+    "source field CAPIN",
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ]
+  },
+  {
+   "country": "NLD",
+   "places": {
+    "Q727": ["propose", "national"],
+    "Q36600": ["propose", "multiple-function"]
+   },
+   "note": "Amsterdam is the capital; The Hague is the seat of government.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "ZAF",
+   "places": {
+    "Q3926": ["propose", "multiple-function"],
+    "Q37701": ["hold", null]
+   },
+   "note": "Pretoria holds the executive, Cape Town (already shown) Parliament, Bloemfontein the judiciary. The source also classes Johannesburg as a capital, with its flag off; it is not one.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "IND",
+   "shown_as": "Q1353",
+   "places": {
+    "Q987": ["hold", null]
+   },
+   "note": "New Delhi is a district of Delhi, which is already shown 8 km away. A second dot would show one settlement twice.",
+   "evidence": [
+    "source position"
+   ]
+  },
+  {
+   "country": "MYS",
+   "places": {
+    "Q182378": ["hold", null]
+   },
+   "note": "Putrajaya holds the administration and lies near Kuala Lumpur, already shown.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "CHL",
+   "places": {
+    "Q33986": ["hold", null]
+   },
+   "note": "Valparaíso is the seat of the legislature only. Santiago is already shown.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "PHL",
+   "places": {
+    "Q1475": ["hold", null],
+    "Q1822": ["hold", null]
+   },
+   "note": "Manila is already shown. The source's alternatives are a seat of the lower house and a former summer capital.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "CYP",
+   "places": {
+    "Q3856": ["propose", "national"]
+   },
+   "note": "The source calls Nicosia the capital of both sides. On the coarse map its dot falls inside the shape drawn for Northern Cyprus, so a reader who clicks beside it gets that name.",
+   "evidence": [
+    "source field CAPIN",
+    "source position"
+   ]
+  },
+  {
+   "country": "CYN",
+   "places": {},
+   "note": "The source gives no separate capital: see Cyprus.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "KOS",
+   "places": {
+    "Q25270": ["propose", "national"]
+   },
+   "note": "Kosovo's status is disputed. The atlas already draws and names it, following the source; adding Pristina takes no further position.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "PSX",
+   "places": {
+    "Q158119": ["hold", null],
+    "Q47492": ["hold", null]
+   },
+   "note": "The source gives two regional seats and no capital. Naming one is a political choice for the owner.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "SAH",
+   "places": {
+    "Q614754": ["hold", null]
+   },
+   "note": "Claims conflict: the source calls Bir Lehlou an interim claim, and lists Laayoune under Morocco.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "MAR",
+   "places": {
+    "Q3551": ["propose", "national"],
+    "Q47837": ["hold", null]
+   },
+   "note": "Rabat is not in question. Laayoune belongs to the Western Sahara dispute.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "ISR",
+   "places": {
+    "Q33935": ["hold", null]
+   },
+   "note": "Jerusalem is already shown as a city. Whether to mark any city here as a capital is a separate political choice for the owner.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "SDS",
+   "places": {
+    "Q1947": ["propose", "national"]
+   },
+   "note": "The source classes Juba as a capital with its flag off, and uses the code SSD for the place and SDS for the country, so a join on the code finds nothing. A move to Ramciel was planned in 2011; no report found shows it happened.",
+   "evidence": [
+    "source",
+    "https://en.wikipedia.org/wiki/Ramciel"
+   ]
+  },
+  {
+   "country": "FLK",
+   "places": {
+    "Q12245": ["hold", "territorial"]
+   },
+   "note": "Seat of a disputed territory.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "GRL",
+   "places": {
+    "Q226": ["hold", "territorial"]
+   },
+   "note": "Seat of a self-governing territory. It would put a city on the largest empty area of the map.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "NCL",
+   "places": {
+    "Q9733": ["hold", "territorial"]
+   },
+   "note": "Seat of a dependent territory.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "PRI",
+   "places": {
+    "Q41211": ["hold", "territorial"]
+   },
+   "note": "The source gives San Juan no capital flag or class. It has more than one million people in the source's metropolitan count.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "ATF",
+   "places": {},
+   "note": "No permanent settlement in the source.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "ATA",
+   "places": {},
+   "note": "Research stations only.",
+   "evidence": [
+    "source"
+   ]
+  },
+  {
+   "country": "NGA",
+   "places": {
+    "Q3787": ["propose", "national"]
+   },
+   "note": "Abuja is the capital and is already shown, as is Lagos, which the source calls a former capital.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "MMR",
+   "places": {
+    "Q37400": ["propose", "national"]
+   },
+   "note": "Naypyidaw is the capital and is already shown, as is Yangon, a former capital that the source still classes as one.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  },
+  {
+   "country": "JPN",
+   "places": {
+    "Q1490": ["propose", "national"]
+   },
+   "note": "Tokyo is the capital and is already shown, as is Kyoto, which the source lists as an alternative.",
+   "evidence": [
+    "source field CAPIN"
+   ]
+  }
+ ]
+}
