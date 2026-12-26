@@ -53,4 +53,28 @@ rejects(lambda r:r['rows'][0].update(show=['region','region']))
 for value in ['', 'x'*41, 'Sud\u00e9', 'Say "hi"', 'back\\slash']:
     records=copy.deepcopy(attrs);records[0]['SUBREGION']=value
     rejects(lambda r:None,records)
+
+# Reviewed names: the committed file, then every way an entry can fail to describe its record.
+import json
+names=json.loads(m.NAMES_FILE.read_text(encoding='utf-8'))
+assert [(e['admin'],e['name']) for e in names['names']]==[('United Republic of Tanzania','Tanzania')]
+records=[{'ADMIN':'Kenya','NE_ID':'1','WIKIDATAID':'Q114'},
+         {'ADMIN':'United Republic of Tanzania','NE_ID':'1159321337','WIKIDATAID':'Q924'}]
+assert m.display_names(records,names)==['Kenya','Tanzania']
+def refuses(change,rows=records):
+    bad=copy.deepcopy(names);change(bad)
+    try:m.display_names(rows,bad)
+    except ValueError:pass
+    else:raise AssertionError('accepted a name that does not fit')
+refuses(lambda n:None,records[:1])                               # the record is gone
+refuses(lambda n:None,records+records[1:])                       # two records match
+for field,value in [('ADMIN','Tanzania, United Republic of'),('NE_ID','2'),('WIKIDATAID','Q1')]:
+    refuses(lambda n:None,[records[0],{**records[1],field:value}])  # the source changed
+refuses(lambda n:n['names'].append(dict(n['names'][0],name='TZ')))  # two names for one record
+refuses(lambda n:n['names'][0].update(name='Kenya'))             # another country's name
+refuses(lambda n:n['names'][0].update(name='United Republic of Tanzania'))  # changes nothing
+refuses(lambda n:n['names'][0].update(reason=' '))
+refuses(lambda n:n['names'][0].pop('review'))
+refuses(lambda n:n['names'][0].update(note='x'))
+refuses(lambda n:n.update(format='2'))
 print('ok')
