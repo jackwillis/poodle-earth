@@ -1,0 +1,894 @@
+{
+ "schema": 1,
+ "status": "research; no river is approved and no format is adopted",
+ "source": {
+  "id": "ne_50m_rivers_lake_centerlines",
+  "sha256": "c607d9d7e7702827a7996fff6dc17b87a338c5ed3b52d12c402e0c9669cc7b56"
+ },
+ "join_km": 1.0,
+ "shore_km": 5.0,
+ "source_records": 478,
+ "canal_records_left_out": 4,
+ "choices": {
+  "2": {
+   "parts": 150,
+   "parts_by_rank_alone": 131,
+   "rivers_added_to_complete_a_system": [
+    "Paranaíba",
+    "Paraná",
+    "Verkhniy Yenisey",
+    "Yenisey"
+   ],
+   "lake_parts": 28,
+   "connected_systems": 16,
+   "connected_systems_by_rank_alone": 21,
+   "connected_systems_without_lake_lines": 43,
+   "systems_reaching": {
+    "sea": 16,
+    "lake": 0,
+    "river not chosen": 0,
+    "nothing": 0
+   },
+   "named_rivers": 45,
+   "rivers_with_a_wikidata_item": 37,
+   "of_those_also_in_the_10m_source": 37,
+   "rivers_in_more_than_one_piece": [
+    "Irrawaddy: 2"
+   ],
+   "mouths": 30,
+   "mouths_over_10_km_from_the_110m_coast": 26,
+   "mouths_over_50_km_from_the_110m_coast": 11,
+   "mouths_that_stop_on_land_over_10_km_short": 21,
+   "mouths_that_end_in_the_sea_over_10_km_out": 5,
+   "name_bytes": 446,
+   "encodings": {
+    "0": {
+     "lines": 148,
+     "points": 5706,
+     "as_gatl": 23416,
+     "as_gatl_deflated": 21607,
+     "as_deltas": 12438
+    },
+    "0.02": {
+     "lines": 148,
+     "points": 2950,
+     "as_gatl": 12392,
+     "as_gatl_deflated": 11753,
+     "as_deltas": 7245
+    },
+    "0.05": {
+     "lines": 148,
+     "points": 1452,
+     "as_gatl": 6400,
+     "as_gatl_deflated": 6062,
+     "as_deltas": 4639
+    },
+    "0.1": {
+     "lines": 148,
+     "points": 935,
+     "as_gatl": 4332,
+     "as_gatl_deflated": 4051,
+     "as_deltas": 3597
+    }
+   },
+   "rivers": [
+    "Amazon",
+    "Angara",
+    "Borcea",
+    "Brahmaputra",
+    "Bykovskaya Protoka",
+    "Chilia branch",
+    "Congo",
+    "Damietta Branch",
+    "Damqogkanbab",
+    "Danube",
+    "Derung-Nmai",
+    "Ider",
+    "Irrawaddy",
+    "Irtysh",
+    "Jinsha",
+    "Kagera",
+    "Lena",
+    "Lualaba",
+    "Mackenzie",
+    "Madison",
+    "Mekong",
+    "Mississippi",
+    "Missouri",
+    "Nile",
+    "Ob",
+    "Olenekskaya Protoka",
+    "Paranaíba",
+    "Paraná",
+    "Paraná River",
+    "Peace",
+    "Rosetta Branch",
+    "Saint Lawrence",
+    "Selenga",
+    "Sfântu Gheorghe branch",
+    "Slave",
+    "Sulina branch",
+    "Tongtian",
+    "Tuotuo He",
+    "Ucayali",
+    "Verkhniy Yenisey",
+    "White Nile",
+    "Yangtze",
+    "Yarlung",
+    "Yenisey",
+    "Za"
+   ],
+   "systems_not_reaching_the_sea": []
+  },
+  "3": {
+   "parts": 301,
+   "parts_by_rank_alone": 275,
+   "rivers_added_to_complete_a_system": [
+    "Grande",
+    "Paranaíba",
+    "Paraná",
+    "Verkhniy Yenisey",
+    "Yenisey"
+   ],
+   "lake_parts": 62,
+   "connected_systems": 30,
+   "connected_systems_by_rank_alone": 42,
+   "connected_systems_without_lake_lines": 90,
+   "systems_reaching": {
+    "sea": 28,
+    "lake": 2,
+    "river not chosen": 0,
+    "nothing": 0
+   },
+   "named_rivers": 82,
+   "rivers_with_a_wikidata_item": 73,
+   "of_those_also_in_the_10m_source": 73,
+   "rivers_in_more_than_one_piece": [
+    "Grande: 2",
+    "Irrawaddy: 2",
+    "Negro: 2"
+   ],
+   "mouths": 59,
+   "mouths_over_10_km_from_the_110m_coast": 50,
+   "mouths_over_50_km_from_the_110m_coast": 14,
+   "mouths_that_stop_on_land_over_10_km_short": 41,
+   "mouths_that_end_in_the_sea_over_10_km_out": 9,
+   "name_bytes": 726,
+   "encodings": {
+    "0": {
+     "lines": 298,
+     "points": 9961,
+     "as_gatl": 41036,
+     "as_gatl_deflated": 38293,
+     "as_deltas": 21931
+    },
+    "0.02": {
+     "lines": 298,
+     "points": 5298,
+     "as_gatl": 22384,
+     "as_gatl_deflated": 21352,
+     "as_deltas": 13165
+    },
+    "0.05": {
+     "lines": 298,
+     "points": 2629,
+     "as_gatl": 11708,
+     "as_gatl_deflated": 11103,
+     "as_deltas": 8506
+    },
+    "0.1": {
+     "lines": 298,
+     "points": 1711,
+     "as_gatl": 8036,
+     "as_gatl_deflated": 7478,
+     "as_deltas": 6693
+    }
+   },
+   "rivers": [
+    "Allegheny",
+    "Amazon",
+    "Amur",
+    "Angara",
+    "Argun",
+    "Barwon",
+    "Blue Nile",
+    "Borcea",
+    "Brahmaputra",
+    "Bykovskaya Protoka",
+    "Chilia branch",
+    "Columbia",
+    "Congo",
+    "Damietta Branch",
+    "Damqogkanbab",
+    "Danube",
+    "Darling",
+    "Derung-Nmai",
+    "Euphrates",
+    "Ganges",
+    "Grande",
+    "Grande",
+    "Guaporé",
+    "Huang",
+    "Ider",
+    "Indus",
+    "Irrawaddy",
+    "Irtysh",
+    "Jinsha",
+    "Kagera",
+    "Kasai",
+    "Kibali",
+    "Lena",
+    "Lesser Abay",
+    "Lualaba",
+    "Mackenzie",
+    "Madeira",
+    "Madison",
+    "Mamoré",
+    "Mekong",
+    "Mississippi",
+    "Missouri",
+    "Murray",
+    "Negro",
+    "Niagara",
+    "Niger",
+    "Nile",
+    "Ob",
+    "Ohio",
+    "Olenekskaya Protoka",
+    "Orinoco",
+    "Paranaíba",
+    "Paraná",
+    "Paraná River",
+    "Peace",
+    "Rosetta Branch",
+    "Saint Lawrence",
+    "Selenga",
+    "Sfântu Gheorghe branch",
+    "Shatt al-Arab",
+    "Shiquan He",
+    "Shire",
+    "Slave",
+    "St. Clair",
+    "Sulina branch",
+    "Teslin",
+    "Tongtian",
+    "Tuotuo He",
+    "Ubangi",
+    "Ucayali",
+    "Uele",
+    "Verkhniy Yenisey",
+    "Volga",
+    "Weir",
+    "White Nile",
+    "Yangtze",
+    "Yarlung",
+    "Yellow",
+    "Yenisey",
+    "Yukon",
+    "Za",
+    "Zambezi"
+   ],
+   "systems_not_reaching_the_sea": [
+    {
+     "names": [
+      "Niagara"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -79.06,
+        43.28
+       ],
+       [
+        -79.07,
+        43.11
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    },
+    {
+     "names": [
+      "St. Clair"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -82.42,
+        43.02
+       ],
+       [
+        -82.65,
+        42.56
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    }
+   ]
+  },
+  "4": {
+   "parts": 430,
+   "parts_by_rank_alone": 411,
+   "rivers_added_to_complete_a_system": [
+    "Grande",
+    "Nelson"
+   ],
+   "lake_parts": 97,
+   "connected_systems": 48,
+   "connected_systems_by_rank_alone": 57,
+   "connected_systems_without_lake_lines": 142,
+   "systems_reaching": {
+    "sea": 46,
+    "lake": 2,
+    "river not chosen": 0,
+    "nothing": 0
+   },
+   "named_rivers": 124,
+   "rivers_with_a_wikidata_item": 115,
+   "of_those_also_in_the_10m_source": 115,
+   "rivers_in_more_than_one_piece": [
+    "Grande: 2",
+    "Irrawaddy: 2",
+    "Negro: 2"
+   ],
+   "mouths": 83,
+   "mouths_over_10_km_from_the_110m_coast": 67,
+   "mouths_over_50_km_from_the_110m_coast": 18,
+   "mouths_that_stop_on_land_over_10_km_short": 54,
+   "mouths_that_end_in_the_sea_over_10_km_out": 13,
+   "name_bytes": 1083,
+   "encodings": {
+    "0": {
+     "lines": 427,
+     "points": 13634,
+     "as_gatl": 56244,
+     "as_gatl_deflated": 52646,
+     "as_deltas": 30142
+    },
+    "0.02": {
+     "lines": 427,
+     "points": 7261,
+     "as_gatl": 30752,
+     "as_gatl_deflated": 29337,
+     "as_deltas": 18159
+    },
+    "0.05": {
+     "lines": 427,
+     "points": 3600,
+     "as_gatl": 16108,
+     "as_gatl_deflated": 15269,
+     "as_deltas": 11773
+    },
+    "0.1": {
+     "lines": 427,
+     "points": 2372,
+     "as_gatl": 11196,
+     "as_gatl_deflated": 10419,
+     "as_deltas": 9372
+    }
+   },
+   "rivers": [
+    "Aldan",
+    "Allegheny",
+    "Amazon",
+    "Amur",
+    "Angara",
+    "Araguaia",
+    "Argun",
+    "Arkansas",
+    "Bafing",
+    "Barwon",
+    "Benue",
+    "Blue Nile",
+    "Borcea",
+    "Brahmaputra",
+    "Bykovskaya Protoka",
+    "Chilia branch",
+    "Columbia",
+    "Congo",
+    "Damietta Branch",
+    "Damqogkanbab",
+    "Danube",
+    "Darling",
+    "Derung-Nmai",
+    "Dnieper",
+    "Euphrates",
+    "Ganges",
+    "Grande",
+    "Grande",
+    "Grande",
+    "Guaporé",
+    "Hongshui",
+    "Huang",
+    "Ider",
+    "Indaiá",
+    "Indus",
+    "Irrawaddy",
+    "Irtysh",
+    "Javaés",
+    "Jinsha",
+    "Kagera",
+    "Kasai",
+    "Kibali",
+    "Kolyma",
+    "La Grande",
+    "Lek",
+    "Lena",
+    "Lesser Abay",
+    "Little Yenisei",
+    "Lualaba",
+    "Mackenzie",
+    "Madeira",
+    "Madison",
+    "Magdalena",
+    "Mamoré",
+    "Mekong",
+    "Mississippi",
+    "Missouri",
+    "Murray",
+    "Nanpan",
+    "Nederrijn",
+    "Negro",
+    "Nelson",
+    "Neuquén",
+    "Niagara",
+    "Niger",
+    "Nile",
+    "North Saskatchewan",
+    "Northern Dvina",
+    "Ob",
+    "Oder",
+    "Ohio",
+    "Olenekskaya Protoka",
+    "Orange",
+    "Orinoco",
+    "Paranaíba",
+    "Paraná",
+    "Paraná River",
+    "Peace",
+    "Pechora",
+    "Qianjiang",
+    "Rhine",
+    "Rosetta Branch",
+    "Saint Lawrence",
+    "Salween",
+    "Saskatchewan",
+    "Seine",
+    "Selenga",
+    "Senegal",
+    "Sfântu Gheorghe branch",
+    "Shatt al-Arab",
+    "Shatt al-Hayy",
+    "Shiquan He",
+    "Shire",
+    "Shishged",
+    "Slave",
+    "Snake",
+    "St. Clair",
+    "Sukhona",
+    "Sulina branch",
+    "São Francisco",
+    "Teslin",
+    "Tigris",
+    "Tocantins",
+    "Tongtian",
+    "Tuotuo He",
+    "Ubangi",
+    "Ucayali",
+    "Uele",
+    "Ural",
+    "Vaal",
+    "Verkhniy Yenisey",
+    "Volga",
+    "Waal",
+    "Weir",
+    "White Nile",
+    "Xi",
+    "Xunjiang",
+    "Yangtze",
+    "Yarlung",
+    "Yellow",
+    "Yenisey",
+    "Yukon",
+    "Za",
+    "Zambezi"
+   ],
+   "systems_not_reaching_the_sea": [
+    {
+     "names": [
+      "Niagara"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -79.06,
+        43.28
+       ],
+       [
+        -79.07,
+        43.11
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    },
+    {
+     "names": [
+      "St. Clair"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -82.42,
+        43.02
+       ],
+       [
+        -82.65,
+        42.56
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    }
+   ]
+  },
+  "5": {
+   "parts": 570,
+   "parts_by_rank_alone": 556,
+   "rivers_added_to_complete_a_system": [
+    "Desaguadero",
+    "Mendoza",
+    "Nelson"
+   ],
+   "lake_parts": 137,
+   "connected_systems": 73,
+   "connected_systems_by_rank_alone": 76,
+   "connected_systems_without_lake_lines": 201,
+   "systems_reaching": {
+    "sea": 68,
+    "lake": 4,
+    "river not chosen": 0,
+    "nothing": 1
+   },
+   "named_rivers": 170,
+   "rivers_with_a_wikidata_item": 159,
+   "of_those_also_in_the_10m_source": 159,
+   "rivers_in_more_than_one_piece": [
+    "Colorado: 2",
+    "Grande: 2",
+    "Irrawaddy: 2",
+    "Negro: 2",
+    "San Juan: 2"
+   ],
+   "mouths": 112,
+   "mouths_over_10_km_from_the_110m_coast": 89,
+   "mouths_over_50_km_from_the_110m_coast": 26,
+   "mouths_that_stop_on_land_over_10_km_short": 71,
+   "mouths_that_end_in_the_sea_over_10_km_out": 18,
+   "name_bytes": 1490,
+   "encodings": {
+    "0": {
+     "lines": 567,
+     "points": 17086,
+     "as_gatl": 70612,
+     "as_gatl_deflated": 66311,
+     "as_deltas": 37968
+    },
+    "0.02": {
+     "lines": 567,
+     "points": 9078,
+     "as_gatl": 38580,
+     "as_gatl_deflated": 36887,
+     "as_deltas": 22917
+    },
+    "0.05": {
+     "lines": 567,
+     "points": 4556,
+     "as_gatl": 20492,
+     "as_gatl_deflated": 19437,
+     "as_deltas": 15023
+    },
+    "0.1": {
+     "lines": 567,
+     "points": 3025,
+     "as_gatl": 14368,
+     "as_gatl_deflated": 13381,
+     "as_deltas": 12045
+    }
+   },
+   "rivers": [
+    "Aldan",
+    "Allegheny",
+    "Amazon",
+    "Amu Darya",
+    "Amur",
+    "Angara",
+    "Araguaia",
+    "Argun",
+    "Arkansas",
+    "Athabasca",
+    "Bafing",
+    "Barwon",
+    "Benue",
+    "Black Volta",
+    "Blue Nile",
+    "Borcea",
+    "Brahmaputra",
+    "Bykovskaya Protoka",
+    "Bío Bío",
+    "Chilia branch",
+    "Chixoy",
+    "Colorado",
+    "Colorado",
+    "Columbia",
+    "Congo",
+    "Culuene",
+    "Damietta Branch",
+    "Damqogkanbab",
+    "Danube",
+    "Darling",
+    "Daugava",
+    "Derung-Nmai",
+    "Desaguadero",
+    "Dnieper",
+    "Ebro",
+    "Elbe",
+    "Euphrates",
+    "Fraser",
+    "Ganges",
+    "Godavari",
+    "Grande",
+    "Grande",
+    "Grande",
+    "Guaporé",
+    "Holston",
+    "Hongshui",
+    "Huang",
+    "Ider",
+    "Indaiá",
+    "Indigirka",
+    "Indus",
+    "Irrawaddy",
+    "Irtysh",
+    "Japurá",
+    "Javaés",
+    "Jinsha",
+    "Juruena",
+    "Kagera",
+    "Kasai",
+    "Kibali",
+    "Klamath",
+    "Kolyma",
+    "La Grande",
+    "Lek",
+    "Lena",
+    "Lesser Abay",
+    "Little Yenisei",
+    "Loire",
+    "Lualaba",
+    "Mackenzie",
+    "Madeira",
+    "Madison",
+    "Magdalena",
+    "Mamoré",
+    "Marañón",
+    "Mekong",
+    "Mendoza",
+    "Mississippi",
+    "Missouri",
+    "Murray",
+    "Nanpan",
+    "Naryn",
+    "Nederrijn",
+    "Negro",
+    "Nelson",
+    "Neuquén",
+    "Neva",
+    "Niagara",
+    "Niger",
+    "Nile",
+    "Nizhnyaya Tunguska",
+    "North Saskatchewan",
+    "Northern Dvina",
+    "Ob",
+    "Oder",
+    "Ohio",
+    "Olenekskaya Protoka",
+    "Orange",
+    "Orinoco",
+    "Pamir",
+    "Panj",
+    "Paranaíba",
+    "Paraná",
+    "Paraná River",
+    "Peace",
+    "Pechora",
+    "Qianjiang",
+    "Rhine",
+    "Rosetta Branch",
+    "Sacramento",
+    "Saint Lawrence",
+    "Salween",
+    "San Juan",
+    "Santa Cruz",
+    "Saskatchewan",
+    "Seine",
+    "Selenga",
+    "Senegal",
+    "Sfântu Gheorghe branch",
+    "Shatt al-Arab",
+    "Shatt al-Hayy",
+    "Shiquan He",
+    "Shire",
+    "Shishged",
+    "Slave",
+    "Snake",
+    "Sprague",
+    "St. Clair",
+    "Stikine",
+    "Sukhona",
+    "Sulina branch",
+    "Svir",
+    "Syr Dar",
+    "São Francisco",
+    "Tagus",
+    "Tapajós",
+    "Tennessee",
+    "Teslin",
+    "Thelon",
+    "Tigris",
+    "Tobol",
+    "Tocantins",
+    "Tongtian",
+    "Trofimovskaya Protoka",
+    "Tumatskaya Protoka",
+    "Tuotuo He",
+    "Ubangi",
+    "Ucayali",
+    "Uele",
+    "Ural",
+    "Usumacinta",
+    "Vaal",
+    "Verkhniy Yenisey",
+    "Vistula",
+    "Volga",
+    "Volta",
+    "Vychegda",
+    "Waal",
+    "Weir",
+    "White Nile",
+    "Xi",
+    "Xingu",
+    "Xunjiang",
+    "Yangtze",
+    "Yarlung",
+    "Yellow",
+    "Yenisey",
+    "Yukon",
+    "Za",
+    "Zambezi"
+   ],
+   "systems_not_reaching_the_sea": [
+    {
+     "names": [
+      "Amu Darya",
+      "Pamir",
+      "Panj"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        58.31,
+        44.43
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": [
+       [
+        73.6,
+        37.45
+       ]
+      ]
+     }
+    },
+    {
+     "names": [
+      "Naryn",
+      "Syr Dar"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        60.91,
+        46.12
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": [
+       [
+        77.74,
+        41.88
+       ]
+      ]
+     }
+    },
+    {
+     "names": [
+      "Niagara"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -79.06,
+        43.28
+       ],
+       [
+        -79.07,
+        43.11
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    },
+    {
+     "names": [
+      "St. Clair"
+     ],
+     "reaches": "lake",
+     "ends": {
+      "sea": [],
+      "lake": [
+       [
+        -82.42,
+        43.02
+       ],
+       [
+        -82.65,
+        42.56
+       ]
+      ],
+      "river not chosen": [],
+      "nothing": []
+     }
+    },
+    {
+     "names": [
+      "Elbe"
+     ],
+     "reaches": "nothing",
+     "ends": {
+      "sea": [],
+      "lake": [],
+      "river not chosen": [],
+      "nothing": [
+       [
+        15.58,
+        50.69
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

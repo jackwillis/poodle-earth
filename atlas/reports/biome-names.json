@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "status": "research; no pack or reader feature is approved",
+ "merging_gives_the_shipped_grid": true,
+ "grid_bytes": {
+  "four_classes_shipped": 3607,
+  "fourteen_biomes": 4517
+ },
+ "name_bytes": 465,
+ "cells_without_a_biome": 49948,
+ "biomes": [
+  {
+   "number": 1,
+   "name": "Tropical & Subtropical Moist Broadleaf Forests",
+   "drawn_as": "forest",
+   "cells": 1626
+  },
+  {
+   "number": 2,
+   "name": "Tropical & Subtropical Dry Broadleaf Forests",
+   "drawn_as": "forest",
+   "cells": 328
+  },
+  {
+   "number": 3,
+   "name": "Tropical & Subtropical Coniferous Forests",
+   "drawn_as": "forest",
+   "cells": 67
+  },
+  {
+   "number": 4,
+   "name": "Temperate Broadleaf & Mixed Forests",
+   "drawn_as": "forest",
+   "cells": 1434
+  },
+  {
+   "number": 5,
+   "name": "Temperate Conifer Forests",
+   "drawn_as": "forest",
+   "cells": 461
+  },
+  {
+   "number": 6,
+   "name": "Boreal Forests/Taiga",
+   "drawn_as": "forest",
+   "cells": 2516
+  },
+  {
+   "number": 7,
+   "name": "Tropical & Subtropical Grasslands, Savannas & Shrublands",
+   "drawn_as": "grass and shrub",
+   "cells": 1805
+  },
+  {
+   "number": 8,
+   "name": "Temperate Grasslands, Savannas & Shrublands",
+   "drawn_as": "grass and shrub",
+   "cells": 1196
+  },
+  {
+   "number": 9,
+   "name": "Flooded Grasslands & Savannas",
+   "drawn_as": "grass and shrub",
+   "cells": 103
+  },
+  {
+   "number": 10,
+   "name": "Montane Grasslands & Shrublands",
+   "drawn_as": "grass and shrub",
+   "cells": 451
+  },
+  {
+   "number": 11,
+   "name": "Tundra",
+   "drawn_as": "tundra",
+   "cells": 2015
+  },
+  {
+   "number": 12,
+   "name": "Mediterranean Forests, Woodlands & Scrub",
+   "drawn_as": "grass and shrub",
+   "cells": 324
+  },
+  {
+   "number": 13,
+   "name": "Deserts & Xeric Shrublands",
+   "drawn_as": "desert",
+   "cells": 2496
+  },
+  {
+   "number": 14,
+   "name": "Mangroves",
+   "drawn_as": "forest",
+   "cells": 30
+  }
+ ]
+}
