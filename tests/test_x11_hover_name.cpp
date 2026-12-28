@@ -10,6 +10,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -204,11 +205,20 @@ int main(int argc, char** argv) {
     const auto named = pixels();
 
     // 0. A city too small for this zoom has no dot (#38), so resting on its place names nothing.
-    for (std::size_t i = 0; i < small.size() && i < 3; ++i) {
-        motion(small[i].x, small[i].y, kDwellWait);
+    //    A dot of a larger city in reach of the pointer would still answer, so take others.
+    int rested = 0;
+    for (const auto& dot : small) {
+        const bool apart = std::none_of(all.begin(), all.end(), [&](const Dot& other) {
+            return other.tier == 0 && std::hypot(other.x - dot.x, other.y - dot.y) <= 8;
+        });
+        if (!apart || rested == 3)
+            continue;
+        ++rested;
+        motion(dot.x, dot.y, kDwellWait);
         CHECK(pixels() == named);
         leave(200000);
     }
+    CHECK(rested == 3);
 
     // 1. A dot without its name on the map gets a tooltip after the dwell, not before, and leaving
     //    puts the window back exactly as it was. City Names is off here, so no dot has its name.
