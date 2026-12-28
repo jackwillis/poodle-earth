@@ -69,6 +69,17 @@ milestones are the state; the Project is a view.
 - Implementation work may add or adjust tests as needed. If changing an existing assertion, golden, mutation control, required workflow, policy check, branch protection or release gate, explain the reason and the contract the change preserves. Do not weaken a check solely to obtain a green result; use an independent oracle or negative control where practical.
 - A green check proves only what that check actually exercises. Handoffs must distinguish automated results, independent review, native acceptance, and unverified behavior.
 
+### Working strategies
+
+Apply each only when its trigger fits. None of these is a new gate.
+
+- When your change shares state or UI with an open PR, check the two together, or say that
+  you did not.
+- When an approach fails or an experiment finds nothing, record that on the owning issue or PR
+  so the next agent can find it.
+- After a surprising failure or success, record what happened before explaining why.
+- Before a costly investigation, say which decision its result could change.
+
 ### Issue maintenance is part of the task
 
 The GitHub issue is the **live record and restart point**, not merely a pointer to a PR or
