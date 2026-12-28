@@ -37,7 +37,7 @@
       "path": "data/cities.gplc",
       "format": "GPLC",
       "packed_bytes": 10234,
-      "sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed",
+      "sha256": "69c874db584ba4d53e38a3fbc2bf12cb1ad0c12becbc68970dbef77f954cb81e",
       "records": 323,
       "decoded_additional_bytes": 0,
       "scene_vector_payload_bytes": 7752,

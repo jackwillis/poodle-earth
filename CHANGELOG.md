@@ -13,6 +13,8 @@ remain under **Unreleased** until the release is published.
   cities, and smaller ones appear closer in. Hidden dots no longer crowd out country names or
   answer a click. Find still lists every city, and the selected city keeps its dot, its pointer
   and first claim on a name at every zoom.
+- Which cities appear first follows Natural Earth's ranking instead of population, so a whole globe
+  shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
 
 ## 0.1.6 — 2026-12-27
 

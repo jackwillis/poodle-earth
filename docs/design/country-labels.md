@@ -136,8 +136,8 @@ pointer can also cover the dot of a city a few pixels above the selected one. Du
 frames between two selections, a country name moving with the globe can pass over the pointer until
 the next selection. The card names the selected city.
 
-Which cities appear depends on zoom. GPLC v2 stores a population tier per city (0 is 10 million or
-more, then 5 million, 2.5 million, and the rest; see [place-format.md](../place-format.md)).
+Which cities appear depends on zoom. GPLC v2 stores a tier per city, 0 to 3, taken from Natural
+Earth's ranking (see [place-format.md](../place-format.md)). The dot and its click target follow the same rule.
 `max_place_tier` takes the radius as a fraction of the shorter window side: under 0.8 only tier 0,
 under 1.4 up to tier 1, under 2.6 up to tier 2, then all four. A whole globe is about 0.4, so it
 names only the largest cities. The thresholds are first guesses for the owner to judge on the G4.

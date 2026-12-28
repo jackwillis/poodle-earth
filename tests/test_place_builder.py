@@ -11,18 +11,38 @@ records=m.source(ROOT/'data/wikidata-cities-20261101.json')
 assert len(records)==19 and all(r[0]!=3139 for r in records)
 assert m.encode([(1,'Front',0,0,0),(2,'Back',150,0,3)],2)==(ROOT/'tests/data/places-v2.gplc').read_bytes()
 assert m.encode(records)==(ROOT/'tests/data/cities-starter19.gplc').read_bytes()
-import hashlib
+import hashlib,json
 # The bundled pack: the capped selection below, plus the reviewed additions (#429).
 pack=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert m.encode(pack,2)==(ROOT/'data/cities.gplc').read_bytes()
-assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[31,47,49,196]
-assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed'
+assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[25,42,70,186]
+assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='69c874db584ba4d53e38a3fbc2bf12cb1ad0c12becbc68970dbef77f954cb81e'
 # The capped selection: population >= 1,000,000, at most 30 per country, from the pinned large
 # snapshot. It is byte for byte the pack that shipped before the additions, so none was displaced.
 large=m.capped_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert 300<=len(large)<=500 and len(large)<=4096, len(large)
 assert hashlib.sha256(m.encode(large,2)).hexdigest()=='beda7b6ad31d5f3c6a851b1f14c472f27e24b6484fb7f9eb81b9dab0d7d2d475'
-assert len(large)==302 and pack[:302]==large
+assert len(large)==302 and [r[:4] for r in pack[:302]]==[r[:4] for r in large]
+# The classes come from Natural Earth's MIN_ZOOM and nothing else (#38). Population is only the floor.
+classes_raw=(ROOT/'data'/m.CLASSES_NAME).read_bytes();classes=m.read_classes(classes_raw)
+assert [m.class_of(z) for z in (1.7,2.7,2.8,3.7,3.8,4.0,4.1,None)]==[0,0,1,1,2,2,3,3]
+shown={r[1]:r[4] for r in pack}
+assert {n:shown[n] for n in ('Cairo','Giza','New Cairo','Shobra Elkhema','Paris','Delhi','Shenzhen')}=={
+    'Cairo':0,'Giza':3,'New Cairo':3,'Shobra Elkhema':3,'Paris':0,'Delhi':2,'Shenzhen':3}
+assert {r[0]:(r[1],r[4]) for r in pack}==classes
+def classes_stop(message,change):
+    d=json.loads(classes_raw);change(d['cities'])
+    try:m.with_classes(pack,m.read_classes(json.dumps(d).encode()))
+    except ValueError as e:assert message in str(e),e
+    else:raise AssertionError('accepted: '+message)
+classes_stop('run rank_cities.py again',lambda c:c.pop())                      # a city without a rank
+classes_stop('run rank_cities.py again',lambda c:c[0].update(name='New York')) # an old name
+classes_stop('run rank_cities.py again',lambda c:c.append(dict(c[0],item='Q999999999')))
+classes_stop('twice',lambda c:c.append(c[0]))
+classes_stop('fields',lambda c:c[0].update(note='x'))
+classes_stop('match',lambda c:c[0].update(min_zoom=None))
+classes_stop('match',lambda c:c[0].update(match='guess'))
+for zoom in ('1',True,-1,21,float('nan')):classes_stop('zoom',lambda c:c[0].update(min_zoom=zoom))
 assert [sum(r[4]==t for r in large) for t in range(4)]==[27,42,44,189]
 assert len({r[0] for r in large})==len(large)
 names={r[1] for r in large}
@@ -89,7 +109,7 @@ def refused(message,bindings,selected=large):
     except ValueError as e:assert message in str(e),e
     else:raise AssertionError('accepted: '+message)
 def changed(**values):return [dict(reviewed[0],**{k:{'value':v} for k,v in values.items()})]+reviewed[1:]
-assert m.add_reviewed(large,reviewed)==pack
+assert [r[:4] for r in m.add_reviewed(large,reviewed)]==[r[:4] for r in pack]
 refused('not added',changed(pop='999999'))                 # under the floor
 refused('not added',changed(item='http://www.wikidata.org/entity/Q3139')) # an excluded item
 refused('already selected',[b for b in lr if q(b)==large[0][0]])

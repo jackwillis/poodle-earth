@@ -41,12 +41,12 @@ found = changes(old, new, land, land, {}, {'Q5': entry})
 assert list(found) == ['Cities added (2)', 'Cities removed (1)', 'Cities renamed (1)', 'Cities moved (1)',
                        'Size class changed (1)', 'Curation entries changed (1)'], list(found)
 added = found['Cities added (2)']
-assert added[0] == '**Echo** (Q5), Eastland, under 2.5 million. Capital. (#1)', added[0]
+assert added[0] == '**Echo** (Q5), Eastland, closest view. Capital. (#1)', added[0]
 assert 'no mapped country' in added[1] and 'No curation entry' in added[1]  # nothing passes unexplained
 assert found['Cities removed (1)'][0].startswith('**Bravo** (Q2), Eastland')
 assert found['Cities renamed (1)'][0].startswith('Alpha is now **Alfa**')
 assert found['Cities moved (1)'] == ['**Charlie** (Q3) by 111.2 km.']
-assert found['Size class changed (1)'] == ['**Delta** (Q4): under 2.5 million to 2.5 to 5 million.']
+assert found['Size class changed (1)'] == ['**Delta** (Q4): closest view to region.']
 
 # Countries: a new name on the same outline, a new outline under the same name, one gone, one new.
 found = changes(old, old, land + [('Southland', square(0, -20)), ('Northland', square(0, 40))],
