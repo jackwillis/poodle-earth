@@ -267,6 +267,7 @@ if(GLOBE_BUILD_TESTS)
       strings
       toolbar
       trackball
+      workspace
       wrap
   )
     add_executable(test_${name} tests/test_${name}.cpp)

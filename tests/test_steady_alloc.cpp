@@ -4,6 +4,7 @@
 // global operator new so the allocations inside a measured region can be counted. Each scenario
 // runs once to warm up (first-use growth is allowed and documented), then again under the counter.
 #include "check.hpp"
+#include "globe/find.hpp"
 #include "globe/overlays.hpp"
 #include "globe/shown_frame.hpp"
 #include "globe/zoom.hpp"
@@ -155,6 +156,45 @@ int main(int argc, char** argv) {
                 CHECK(used == 0);
             }
         }
+    }
+
+    // Find and Information (#114): the messages, the search and the card, as a front end uses them.
+    {
+        const auto place_bytes = read(root + "/data/cities.gplc");
+        const auto places = Places::parse(place_bytes.data(), place_bytes.size());
+        CHECK(places);
+        if (!places)
+            return 1;
+        std::vector<Selection> storage(find_capacity(&*countries, &*places));
+        FindList list(&*countries, &*places, storage);
+        Overlays overlays;
+        overlays.attach(&*countries, &*scene, &*places, nullptr);
+        Model model = initial_model(160, 120);
+        const std::size_t before = g_allocations;
+        const auto send = [&](const Msg& msg) {
+            const auto fx = update(model, msg);
+            if (fx.find)
+                list.follow(model.find);
+            if (fx.information)
+                CHECK(overlays.information_card(model, Frontend::ClassicMac).line_count != 0);
+        };
+        send(SetShown{Shown::Find, true});
+        for (const char* text : {"m", "me", "mex", "mexico", ""})
+            send(SetFindText{FindText(text)});
+        send(SetFindFilter{FindFilter::Cities});
+        for (int i = 0; i < 5; ++i)
+            if (const auto moved = list.by_rows(2))
+                send(*moved);
+        if (const auto chosen = list.choose(1000))
+            send(*chosen);
+        CHECK(model.selection.kind == Selection::Kind::Place);
+        send(SetShown{Shown::Information, false});
+        send(SetShown{Shown::Controls, true});
+        send(SetShown{Shown::Information, true});
+        send(PickResolved{});
+        const std::size_t used = g_allocations - before;
+        std::printf("find and information: %zu allocations\n", used);
+        CHECK(used == 0);
     }
     return TEST_MAIN_RESULT();
 }

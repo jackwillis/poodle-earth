@@ -8,6 +8,7 @@
 // Holds no framebuffer, atlas or geometry: the view layer renders from a read-only Model.
 #pragma once
 
+#include "globe/find_text.hpp"
 #include "globe/prefs.hpp"
 #include <array>
 #include <cstddef>
@@ -70,7 +71,45 @@ struct View {
     bool country_names = true, city_names = true;
     std::optional<LatLon> measure_a, measure_b; // the measured points, first to last
 };
-enum class Shown : std::uint8_t { Night, Measure, CountryNames, CityNames };
+enum class Shown : std::uint8_t {
+    Night,
+    Measure,
+    CountryNames,
+    CityNames,
+    Find,        // the search: a window, a dialog or a field, as the front end likes
+    Information, // the pane with the card
+    Controls     // the list of keys, over the card in Information; asking for it opens the pane
+};
+
+// The search the reader has open, or can come back to. What they asked for, not what was found:
+// the results are derived from the text, the filter and the installed catalogs (FindList), and the
+// field, the list and the keyboard focus are the front end's.
+struct FindSession {
+    bool open = false; // closing keeps the rest, so opening again shows the same search
+    FindFilter filter = FindFilter::All;
+    FindText text;
+    // The result the reader moved to, by identity, not by row. Nothing: the best match, whichever
+    // it is. It is a candidate; the place the atlas is about is Model::selection.
+    Selection highlighted;
+    // Counts the changes of `text` and `filter`, so that it names one set of results.
+    std::uint32_t revision = 0;
+};
+
+// The Information pane. The text of its card is derived (Overlays::information_card).
+enum class InfoSubject : std::uint8_t { Selected, Distance };
+struct Information {
+    // The layout the reader asked for, and the one the front end has carried out. They differ from
+    // SetShown until InformationSettled. The globe's size is a third fact: it changes with Resize.
+    bool open = true;
+    bool shown = true;
+    // The list of keys lies over the card. Putting it away shows the card again, whatever the card
+    // is about. It is never up while the pane is not wanted.
+    bool controls = false;
+    InfoSubject subject = InfoSubject::Selected; // Selected with no selection says so
+    // The measurement a Distance card is about. Its own copy: the card stays when the points are
+    // taken off the globe, or when the next measurement is started.
+    LatLon from{}, to{};
+};
 
 // The city pointed at on the map.
 constexpr std::optional<std::uint32_t> selected_place(const Selection& selection) {
@@ -91,6 +130,8 @@ struct Model {
     Preferences prefs;   // units; changed by SetPreferences, never redraws the globe
     View view;           // set by SetShown, and by clicks while measuring
     Selection selection; // set by PickResolved (no camera move) and FindChosen (which centres)
+    FindSession find;
+    Information information;
     Camera camera;
     Layers layers;
     DragMode drag_mode;
@@ -145,7 +186,8 @@ struct SetPreferences {
     Preferences prefs;
 };
 // Show or stop showing one thing. Says the state, not "toggle", so a replay does not depend on how
-// the recording program started. Leaving Measure forgets its points.
+// the recording program started. Leaving Measure forgets its points; closing Find or Information
+// forgets nothing.
 struct SetShown {
     Shown which;
     bool on;
@@ -189,9 +231,33 @@ struct FindChosen {
     Selection selection;
     LatLon anchor;
 };
-using Msg = std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint,
-                         Tick, RegisterElevation, RefinementFinished, SetPreferences, PickResolved,
-                         FindChosen, SetShown>;
+
+// The front end has tried to show or hide the Information pane, as `wanted` said. `accepted`: it is
+// done, and the pane is as wanted. Otherwise nothing changed on screen, and the request is
+// withdrawn, unless the reader has asked for the opposite since.
+struct InformationSettled {
+    bool wanted;
+    bool accepted;
+};
+// The whole text of the Find field after an edit. The front end's own field does the editing, so
+// the message says the result and not the keystroke. Ignored while Find is closed, as are the next
+// two.
+struct SetFindText {
+    FindText text;
+};
+struct SetFindFilter {
+    FindFilter filter;
+};
+// The reader moved to a result. `revision` is that of the results they were looking at: a highlight
+// made on results that have been replaced since is ignored.
+struct HighlightFound {
+    std::uint32_t revision;
+    Selection selection;
+};
+using Msg =
+    std::variant<PointerDown, PointerMove, PointerUp, Wheel, CommandIssued, Resize, Repaint, Tick,
+                 RegisterElevation, RefinementFinished, SetPreferences, PickResolved, FindChosen,
+                 SetShown, SetFindText, SetFindFilter, HighlightFound, InformationSettled>;
 
 struct Effects {
     // The view or the data changed: a job started before this message is obsolete. Stop it, and any
@@ -212,6 +278,14 @@ struct Effects {
     bool relabel = false;
     // A measurement was finished, or its units changed: show its card.
     bool measured = false;
+    // The Find session changed, or was asked for again: bring its window or field up to date.
+    // Results are searched again only if the text or filter changed (FindList::follow).
+    bool find = false;
+    // Show the card for the model again, and any control that says whether the pane is open. When
+    // Information::open differs from Information::shown, also try to lay the window out as wanted
+    // and answer with InformationSettled. None of this renders the globe. A globe that gets or
+    // loses the pane's space is a Resize, sent only once the front end has the buffers for it.
+    bool information = false;
     bool quit = false;
     // Request a wake (a Tick message) after this delay; 0 means no new request. A new request
     // replaces any earlier one that has not fired: platforms keep a single deadline (an X11 select

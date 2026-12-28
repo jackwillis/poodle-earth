@@ -32,8 +32,9 @@ A semantic action vocabulary is also a possible input for keyboard mapping, test
 `Overlays` receives that selection for highlighting and keeps the measurement state and card
 buffers. The native card widgets keep a copy of the card views, scroll position and native handles.
 The proposal would extend `Model` to stable entity selection and history and derive immutable
-presentation snapshots from it. Persisted UI state would be added only where a concrete need
-exists.
+presentation snapshots from it. On 2026-12-25 Jack chose to move what the reader means into `Model`
+step by step; [application state](application-state.md) records the rule, a prototype and its costs.
+Saving any of it between runs still needs its own decision.
 
 ## Test for the idea
 
