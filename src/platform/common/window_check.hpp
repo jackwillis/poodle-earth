@@ -82,19 +82,32 @@ constexpr bool window_moment_compares(WindowMoment moment) {
            moment == WindowMoment::Found;
 }
 
-// `held`: a drag held the picture at the time. `before` is read only for a moment that compares.
-inline bool log_window_record(TimingLog& log, std::uint64_t t_ms, WindowMoment moment, bool read,
-                              bool held, const WindowRows& now, const WindowRows& before,
+// Why the window was read: which step of the trace asked, and in what state the program was. The
+// judge works out from the trace which readings there must be, and misses none that is absent.
+struct WindowReading {
+    WindowMoment moment = WindowMoment::Settled;
+    std::size_t line = 0; // of the trace; 0 for the wait that ends every replay
+    bool held = false;    // a drag held the picture
+    bool owed = false;    // a render was owed, so the picture on the screen was the old one
+    int width = 0;        // of the globe; the rows are its height
+};
+
+// `before` is read only for a moment that compares.
+inline bool log_window_record(TimingLog& log, std::uint64_t t_ms, const WindowReading& reading,
+                              bool read, const WindowRows& now, const WindowRows& before,
                               std::uint64_t read_us) {
     auto record = log.record("window");
     record.number("t_ms", t_ms)
-        .text("moment", window_moment_name(moment))
+        .text("moment", window_moment_name(reading.moment))
+        .number("line", reading.line)
         .flag("read", read)
-        .flag("held", held)
+        .flag("held", reading.held)
+        .flag("owed", reading.owed)
+        .number("width", static_cast<std::uint64_t>(reading.width))
         .number("rows", static_cast<std::uint64_t>(now.rows()))
         .number("sum", now.sum())
         .number("read_us", read_us);
-    if (window_moment_compares(moment)) {
+    if (window_moment_compares(reading.moment)) {
         const auto changed = now.changed_from(before);
         record.number("changed", static_cast<std::uint64_t>(changed.rows))
             .number("first", static_cast<std::uint64_t>(changed.first))

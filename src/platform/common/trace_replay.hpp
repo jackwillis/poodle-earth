@@ -293,8 +293,9 @@ struct ReplayWait {
     std::uint64_t waited_ms = 0;
     std::uint32_t timeout_ms = 0;
 };
-// At most one is set.
+// At most one of the three is set. `line` is the message's or the wait's own, 0 for the final wait.
 struct ReplayStep {
+    std::size_t line = 0;
     std::optional<Msg> msg;
     std::optional<bool> country_names; // show them or not, by the menu item's own path
     std::optional<ReplayWait> wait;
@@ -336,6 +337,7 @@ class TraceReplay {
                 return step;
             wait_.settled = !late;
             step.wait = wait_;
+            step.line = wait_.line;
             const bool last = wait_.line == 0;
             if (late)
                 finish(ReplayOutcome::Timeout);
@@ -347,6 +349,7 @@ class TraceReplay {
                     fetch(now_ms);
             }
         } else if (now_ms >= due_ms_) {
+            step.line = line_;
             step.msg = next_;
             step.country_names = next_names_;
             if (step.msg)

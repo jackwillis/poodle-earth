@@ -128,17 +128,25 @@ program read its own window back, as one CRC-32 for each row of the globe, and l
 - at every `expose`, once the picture is held still or has settled: it reads the window, paints the
   globe black, reads again, asks Mac OS for an update event as an uncovered window would, and reads
   after the program has answered it;
-- around a Find choice: before it, and after the program's answer if a render is still owed. The
-  picture must not have changed yet: the old view must not get the new outline (#421).
+- around a Find choice: before it, and after the program's answer, while the new view's render is
+  still owed. The picture must not have changed yet: the old view must not get the new outline (#421).
+
+Two builds are judged together: the candidate, and a baseline known to be right with the same check in
+it. Replay the trace in both on the same machine, at the same depth and window size. Then:
 
 ```sh
-tools/classic_window_check.py LOG --revision HASH --trace tests/classic-replay/windows.txt \
-    [--baseline OLD_LOG --baseline-revision HASH]
+tools/classic_window_check.py LOG --revision HASH --baseline OLD_LOG --baseline-revision HASH \
+    --trace tests/classic-replay/windows.txt
 ```
 
-Painting the globe black is the positive control: if that does not change nearly every row, the
-reading does not see the window and the check fails. With `--baseline`, a log of another build on the
-same machine, every picture must also be the same in both builds.
+All of these are required, and both hashes must be whole.
+
+- **Every scenario must be there.** Each reading names the trace line that asked for it. The tool works
+  out from the trace which readings there must be, and gives no verdict if one is missing, doubled,
+  out of order, not held when it should be, or of the wrong size. That holds when both logs lack the
+  same one, too. Only the approved `windows.txt` is judged; the tool holds its SHA-256.
+- **The reading must see the window.** Painting the globe black must change nearly every row.
+- **Every picture must be the same in both builds.** The tool has no option to accept a difference.
 
 | Question | Answered by |
 |---|---|
@@ -148,9 +156,12 @@ same machine, every picture must also be the same in both builds.
 | Is it fast? | the timing records of a run **without** `check window`, on a Mac |
 | Does it look and feel right? | a person |
 
-The check cannot see a mistake that both builds make, a moment it does not read, the menu bar or
-other windows. It does not cover the window by another window; it only does to the program what that
-would do.
+**What an accepted log does not show.** The window is read at 25 moments, not watched. A flicker
+between two readings, a picture that comes late but before the next wait, or a wrong frame during
+ordinary dragging would pass. A mistake that both builds make passes too. The colors are compared
+after conversion to 16 bits, so a smaller difference on a deeper screen is not seen. The menu bar, the
+sidebar and other windows are not read. The globe is never really covered by another window; the
+program is only treated as if it had been.
 
 **Cost.** Only timing builds contain it, and only a trace with `check window` runs it. It keeps about
 10 KB of checksums and, during a reading, borrows a strip of 32 rows (about 50 KB for a globe 792
@@ -161,16 +172,23 @@ are therefore never performance evidence, and the report says so.
 ### Without a Mac
 
 ```sh
-tools/replay-in-emulator.sh SYSTEMLESS SIT_PACK build-os9-floppy/PoodleEarth-Finder.bin \
-    tests/classic-replay/windows.txt LOG
-tools/classic_window_check.py LOG --trace tests/classic-replay/windows.txt --size-box-line
+tools/classic_window_rehearsal.py SYSTEMLESS SIT_PACK --candidate BUILD --revision HASH \
+    --baseline BUILD --baseline-revision HASH
+tests/check_classic_window_faults.py SYSTEMLESS SIT_PACK
 ```
 
-This runs the real application in Systemless, a free re-implementation of the Toolbox, without a
-screen or a person. `tests/check_classic_window_faults.py` puts faults into the front end one by one
-and requires this check to notice each. Systemless is not Mac OS: a pass there shows that our code
-asks for the right things, not that Mac OS draws them, and its times mean nothing. It also draws a
-size box line that the application clips away (#415); `--size-box-line` accepts exactly that row.
+Both run the real application in Systemless, a free re-implementation of the Toolbox, without a
+screen or a person. They need bubblewrap, a Systemless binary (0.146.0 was used; it is not in this
+repository) and `tools/sit-pack`, built with Rust. `BUILD` is a `build-os9-floppy` folder of a timing
+build. The first command refuses a build that was not made from a clean tree of the revision named.
+The second also needs podman for the cross-build. It works on a clone of the last commit, so commit
+first; it puts faults into the front end one at a time and requires the check named for each to notice.
+
+Systemless is not Mac OS. A pass shows that our code asks for the right things, not that Mac OS draws
+them, and its times mean nothing. It also draws a size box line that the application clips away
+(#415). Only the first command accepts that line: in that one row, after an uncover, and the same in
+both builds. It runs the emulator itself, so a log from a Mac cannot get this exception. A row is all it
+can tell; it cannot prove what drew the line.
 
 ## The cost of country names during a drag
 

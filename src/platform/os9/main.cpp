@@ -594,7 +594,7 @@ class Application {
             if (EventAvail(updateMask, &update))
                 return false; // the Toolbox still owes the repaint that is being checked
             uncovering_ = false;
-            check_window(WindowMoment::Uncovered);
+            check_window(WindowMoment::Uncovered, uncovered_line_);
         }
         const ReplayStep step = replay_.poll(now_ms(), replay_.waiting() && shown_frame_settled());
         if (step.msg) {
@@ -606,16 +606,17 @@ class Application {
                 // While refinement is on its way to the screen the picture may rightly change.
                 uncovering_ = window_check_ && (presentation_held(model_) || shown_frame_settled());
                 if (uncovering_) {
-                    check_window(WindowMoment::Covering);
+                    uncovered_line_ = step.line;
+                    check_window(WindowMoment::Covering, step.line);
                     PaintRect(&globe); // really lose the pixels, so a repaint that is short shows
-                    check_window(WindowMoment::Damaged);
+                    check_window(WindowMoment::Damaged, step.line);
                 }
                 InvalRect(&globe);
             } else if (window_check_ && std::holds_alternative<FindChosen>(*step.msg)) {
-                check_window(WindowMoment::Finding);
+                check_window(WindowMoment::Finding, step.line);
                 apply(*step.msg);
-                if (redraw_)
-                    check_window(WindowMoment::Found); // still owed: nothing may show yet (#421)
+                // While the new view's render is owed, nothing may show yet (#421).
+                check_window(WindowMoment::Found, step.line);
             } else if (const auto* size = std::get_if<Resize>(&*step.msg))
                 resize_window(*size);
             else
@@ -626,7 +627,7 @@ class Application {
         if (step.wait) {
             log_wait_record(log_, since_launch(), *step.wait, model_);
             if (window_check_ && step.wait->settled)
-                check_window(WindowMoment::Settled);
+                check_window(WindowMoment::Settled, step.line);
             if (!replaying())
                 log_replay_end_record(log_, since_launch(), replay_);
             log_write(); // between measured refinements: the last one settled, or never will
@@ -634,13 +635,14 @@ class Application {
         return !replaying();
     }
     // Reads the globe back from the window and logs it; a pair is compared as it is logged.
-    void check_window(WindowMoment moment) {
+    void check_window(WindowMoment moment, std::size_t line) {
         const bool compares = window_moment_compares(moment);
         auto& rows = compares ? window_after_ : window_before_;
         const auto start = monotonic_ns();
         const bool read = read_window(window_, fb_->width(), fb_->height(), rows);
-        log_window_record(log_, since_launch(), moment, read, presentation_held(model_), rows,
-                          window_before_, (monotonic_ns() - start) / 1000);
+        log_window_record(log_, since_launch(),
+                          {moment, line, presentation_held(model_), redraw_, fb_->width()}, read,
+                          rows, window_before_, (monotonic_ns() - start) / 1000);
         log_write();
     }
     // As the size box does. Refused for want of memory, the window keeps its size, and the state
@@ -685,6 +687,7 @@ class Application {
     TraceReplay replay_;
     bool replay_refused_ = false;
     bool window_check_ = false, uncovering_ = false; // the trace asks; an uncover is under way
+    std::size_t uncovered_line_ = 0;
     WindowRows window_before_, window_after_;
     // The evidence log (#254). Lines are queued while measuring and written only here: at launch
     // before any refinement, after a settle's numbers are taken, and at quit. If the file cannot be
