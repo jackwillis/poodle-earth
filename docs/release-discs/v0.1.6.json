@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "version": "0.1.6",
+  "revision": "fa5821a8ab7cb9a888b1703ed9e13780022a2084",
+  "source_date_epoch": 1798252948,
+  "files": {
+    "CLASSIC/POODLE.SIT": {
+      "filename": "PoodleEarth-0.1.6-fa5821a.sit",
+      "bytes": 436153,
+      "sha256": "01be0a6a602556c56cc99078314893363b92cec09813f431d06288ec1550112b"
+    },
+    "LINUX/X86_64/POODLE.TGZ": {
+      "filename": "poodle-earth-0.1.6-fa5821a-linux-x86_64.tar.gz",
+      "bytes": 333514,
+      "sha256": "0ae71ad702c13526d807d95504db694213995e218502ae0065880b79cc918c81"
+    },
+    "NETBSD/AMD64/POODLE.TGZ": {
+      "filename": "poodle-earth-0.1.6-NetBSD-11.1-amd64-linux-assembled.tgz",
+      "bytes": 299808,
+      "sha256": "a1cad863a2d95740a893762f88e42de2eb3db55d70dae51b49d9191736c64e5e"
+    },
+    "NETBSD/MACPPC/POODLE.TGZ": {
+      "filename": "poodle-earth-0.1.6-NetBSD-11.1-macppc-linux-assembled.tgz",
+      "bytes": 329847,
+      "sha256": "aa749ba8e03fc7ef0b92110d07f32fc3f322d55ae53028cc0577b3bbfea46ba8"
+    },
+    "SOURCE.TGZ": {
+      "filename": "PoodleEarth-0.1.6-fa5821a-source.tar.gz",
+      "bytes": 5024440,
+      "sha256": "f142a11b7955bf806e6f78af6baae7407457c9a30cebcbb1e7ffa6b6e574d49c"
+    },
+    "SOURCE/UNIXSRC.TGZ": {
+      "filename": "poodle-earth-0.1.6-fa5821a-source.tar.gz",
+      "bytes": 5024700,
+      "sha256": "c849fed7798bdf8669b7dc5117a2af6d5e27df3622bd44ba8de24c755010a46d"
+    }
+  }
+}
