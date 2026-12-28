@@ -13,6 +13,8 @@ remain under **Unreleased** until the release is published.
   shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
 - The 25 first-class cities claim room for their names before countries do, so Paris and Cairo are
   named on a whole globe. A few country names give way; they return closer in.
+- On X11, the globe and its names are drawn off screen and shown together, so
+  the window no longer shows a globe without names between two frames of a drag.
 
 ## 0.1.6 — 2026-12-27
 

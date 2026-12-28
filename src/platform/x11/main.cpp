@@ -103,7 +103,7 @@ struct Timings {
     std::vector<double> pack_ms;
     std::vector<double> present_ms;
     // Held-drag frames only: render, then the whole upload (pack, label placement or reattach,
-    // XPutImage, label drawing and XSync).
+    // XPutImage, label drawing, the copy to the window and XSync).
     std::vector<double> drag_frame_ms;
 };
 
@@ -126,10 +126,11 @@ double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
 }
 
-// The X error code seen during a verification read-back (--verify-pixels only, single thread).
-static int g_readback_error = 0;
-static int trap_readback_error(Display*, XErrorEvent* error) {
-    g_readback_error = error->error_code;
+// The X error code seen while trap_error is installed: around a verification read-back
+// (--verify-pixels) and the off-screen pixmap's allocation. Single thread.
+static int g_trapped_error = 0;
+static int trap_error(Display*, XErrorEvent* error) {
+    g_trapped_error = error->error_code;
     return 0;
 }
 
@@ -172,6 +173,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (image_ != nullptr) {
             XDestroyImage(image_);
         }
+        if (canvas_ != 0)
+            XFreePixmap(dpy_, canvas_);
         if (label_gc_)
             XFreeGC(dpy_, label_gc_);
         if (label_small_gc_)
@@ -207,6 +210,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         wm_delete_ = XInternAtom(dpy_, "WM_DELETE_WINDOW", False);
         XSetWMProtocols(dpy_, win_, &wm_delete_, 1);
         gc_ = XCreateGC(dpy_, win_, 0, nullptr);
+        // Otherwise every copy from the pixmap queues a NoExpose event, which wakes the event loop.
+        XSetGraphicsExposures(dpy_, gc_, False);
         if (XFontStruct* chrome = fonts_.font(FontRole::chrome))
             XSetFont(dpy_, gc_, chrome->fid); // the toolbar's text
         if (!opt_.verify_pixels && (!country_labels_.empty() || !place_labels_.empty()))
@@ -320,7 +325,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             refinement_jobs_, runner_.zoom().valid() ? 1 : 0, zoom_previews_);
         std::printf("  \"max_turn_ms\": %.3f,\n  \"max_refine_turn_ms\": %.3f,\n", max_turn_ms_,
                     max_refine_turn_ms_);
-        std::printf("  \"presentations\": %zu,\n", t_.present_ms.size());
+        std::printf("  \"presentations\": %zu,\n  \"offscreen_picture\": %s,\n",
+                    t_.present_ms.size(), canvas_ != 0 ? "true" : "false");
         std::printf("  \"elevation_pack_count\": %u,\n  \"terrain_cache_bytes\": %zu,\n",
                     packs_.count(), packs_.bytes());
         std::printf("  \"terrain_refusals\": %u,\n", terrain_refusals_);
@@ -367,7 +373,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 opt_.idle_seconds, idle_cpu_ms_, idle_frames_);
         }
         std::printf(
-            "  \"limits\": \"present_ms is XPutImage plus an XSync round trip, which bounds "
+            "  \"limits\": \"present_ms is XPutImage, the names, the copy to the window and an "
+            "XSync round trip, which bounds "
             "submission to the X server but is not scanout or vsync; with Xvfb it times a "
             "software server\"\n}\n");
     }
@@ -420,7 +427,34 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         format_ = format;
         shown_frame_ = nullptr;
         frame_valid_ = false; // the new buffers are blank until the next render
+        make_canvas(w, h);
         return true;
+    }
+
+    // The off-screen pixmap where the globe and its names are put together (#457). It is the X
+    // server's memory, one window's worth. A server that refuses it costs only the off-screen step:
+    // pictures are then drawn on the window as before, names after the globe, so the size is still
+    // accepted. The next size asks again.
+    void make_canvas(int w, int h) {
+        if (canvas_ != 0)
+            XFreePixmap(dpy_, canvas_); // first, so the server never holds two
+        XSync(dpy_, False);             // earlier errors are not this request's
+        g_trapped_error = 0;
+        const auto previous = XSetErrorHandler(trap_error);
+        canvas_ = XCreatePixmap(dpy_, win_, static_cast<unsigned>(w), static_cast<unsigned>(h),
+                                static_cast<unsigned>(depth_));
+        XSync(dpy_, False); // a refusal arrives as an error event, not as a return value
+        XSetErrorHandler(previous);
+        if (g_trapped_error != 0)
+            canvas_ = 0;
+    }
+    // Where the globe and its names are drawn.
+    Drawable picture() const { return canvas_ != 0 ? canvas_ : win_; }
+    // Shows rows [first_row, end_row) of the finished picture, in one request.
+    void show_picture(int first_row, int end_row) {
+        if (canvas_ != 0)
+            XCopyArea(dpy_, canvas_, win_, gc_, 0, first_row, static_cast<unsigned>(image_->width),
+                      static_cast<unsigned>(end_row - first_row), 0, first_row);
     }
 
     bool load_script() {
@@ -739,14 +773,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XImage* actual = nullptr;
         {
             XSync(dpy_, False);
-            g_readback_error = 0;
-            const auto previous = XSetErrorHandler(trap_readback_error);
+            g_trapped_error = 0;
+            const auto previous = XSetErrorHandler(trap_error);
             actual = XGetImage(dpy_, win_, 0, 0, static_cast<unsigned>(fb.width()),
                                static_cast<unsigned>(fb.height()), AllPlanes, ZPixmap);
             XSync(dpy_, False);
             XSetErrorHandler(previous);
         }
-        if (actual == nullptr && g_readback_error == BadMatch) {
+        if (actual == nullptr && g_trapped_error == BadMatch) {
             ++verify_skipped_;
             return true;
         }
@@ -959,7 +993,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     }
 
     // Draws the cached labels whose boxes meet rows [first_row, end_row), or all of them with
-    // `all`, straight on the window: countries, then large cities, then the rest.
+    // `all`, over the globe in picture(): countries, then large cities, then the rest.
     void draw_map_labels(int first_row, int end_row, bool all) {
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t draw_start = dragging ? monotonic_ns() : 0;
@@ -979,12 +1013,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     XSetForeground(dpy_, gc, WhitePixel(dpy_, screen));
                     // XDrawString consumes the explicit length; string_view need not be
                     // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, win_, gc, run.x + 1, run.y + 1, run.text.data(), length);
+                    XDrawString(dpy_, picture(), gc, run.x + 1, run.y + 1, run.text.data(), length);
                     // NOLINTEND(bugprone-suspicious-stringview-data-usage)
                     XSetForeground(dpy_, gc, BlackPixel(dpy_, screen));
                     // XDrawString consumes the explicit length; string_view need not be
                     // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, win_, gc, run.x, run.y, run.text.data(), length);
+                    XDrawString(dpy_, picture(), gc, run.x, run.y, run.text.data(), length);
                     // NOLINTEND(bugprone-suspicious-stringview-data-usage)
                 }
             }
@@ -1007,7 +1041,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             release_to_names_ms_ = ms_since(release_ns_);
         }
     }
-    // Counts the labels on the window that a pixel copy of rows [first_row, end_row) covers.
+    // Counts the labels in the picture that new globe pixels in rows [first_row, end_row) cover.
     void count_label_erasures(int first_row, int end_row) {
         if (!labels_shown_ || !placement_.key)
             return;
@@ -1054,9 +1088,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const Framebuffer& fb = *fb_;
         const std::uint64_t t = monotonic_ns();
         count_label_erasures(0, fb.height());
-        XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
+        XPutImage(dpy_, picture(), gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
                   static_cast<unsigned>(fb.height()));
-        // The whole window was replaced: every cached label goes back on, none is placed again.
+        // The whole picture was replaced: every cached label goes back on, none is placed again.
         // While a drag holds presentation the packed image is the approved one, so the names that
         // went up with it come back as they were, whatever the toggles say now; release
         // publishes the requested set (#346 with #263).
@@ -1067,6 +1101,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         if (labels_shown_)
             draw_map_labels(0, fb.height(), true);
+        show_picture(0, fb.height());
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
@@ -1133,11 +1168,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_frame_ = shown;
         t_.pack_ms.push_back(ms_since(t));
         t = monotonic_ns();
-        XPutImage(dpy_, win_, gc_, image_, 0, first_row, 0, first_row,
+        XPutImage(dpy_, picture(), gc_, image_, 0, first_row, 0, first_row,
                   static_cast<unsigned>(fb.width()), static_cast<unsigned>(end_row - first_row));
         labels_shown_ = show_labels;
         if (show_labels)
             draw_map_labels(first_row, end_row, draw_all);
+        // Names that were not up yet were drawn in every row, not only in these.
+        const bool new_names = show_labels && draw_all;
+        show_picture(new_names ? 0 : first_row, new_names ? fb.height() : end_row);
         XSync(dpy_, False);
         t_.present_ms.push_back(ms_since(t));
         if (opt_.verify_pixels) {
@@ -1147,8 +1185,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     }
 
     // --- Hover names (#220): a stationary pointer on a dot whose name is not drawn. ---
-    // The tooltip is drawn straight on the window like the labels, so showing or clearing it never
-    // renders; clearing puts the packed image back with `resend`.
+    // The tooltip is drawn straight on the window, over the finished picture, so showing or
+    // clearing it never renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
                !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
@@ -1623,6 +1661,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     int depth_ = 0;
     Atom wm_delete_ = 0;
     XImage* image_ = nullptr;
+    Pixmap canvas_ = 0; // the globe with its names, off screen; 0 if the server refused it (#457)
     PixelFormat format_{};
     std::optional<Framebuffer> fb_;
     std::size_t wake_ticks_ = 0;

@@ -429,6 +429,26 @@ if(GLOBE_BUILD_TESTS)
           $<TARGET_FILE:test_x11_resize>)
         set_tests_properties(x11_resize PROPERTIES TIMEOUT 30)
       endif()
+      # The window goes from one complete picture to the next (#457). XCreatePixmap is wrapped to
+      # make the server refuse the off-screen pixmap, and time to hold night shading still.
+      check_linker_flag(CXX "LINKER:--wrap=XCreatePixmap,--wrap=XFreePixmap,--wrap=time" GLOBE_LINKER_WRAP_PIXMAP)
+      if(GLOBE_LINKER_WRAP_PIXMAP)
+        add_executable(test_x11_presentation tests/test_x11_presentation.cpp
+          src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+          src/platform/x11/role_fonts.cpp)
+        add_dependencies(test_x11_presentation x11_build_revision)
+        target_include_directories(test_x11_presentation PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(test_x11_presentation PRIVATE globe_embedded_places
+          globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+          globe_clock_posix ${X11_LIBRARIES})
+        target_link_options(test_x11_presentation PRIVATE "LINKER:--wrap=XCreatePixmap,--wrap=XFreePixmap,--wrap=time")
+        target_compile_options(test_x11_presentation PRIVATE -Wall -Wextra -Wpedantic)
+        foreach(depth 24 16)
+          add_test(NAME x11_presentation_${depth}
+                   COMMAND ${XVFB_COMMAND} --screen 1024x768x${depth} -- $<TARGET_FILE:test_x11_presentation>)
+          set_tests_properties(x11_presentation_${depth} PROPERTIES TIMEOUT 120)
+        endforeach()
+      endif()
       add_executable(test_x11_toolbar tests/test_x11_toolbar.cpp)
       target_include_directories(test_x11_toolbar PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(test_x11_toolbar PRIVATE globe_core ${X11_LIBRARIES})
