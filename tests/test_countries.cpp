@@ -186,6 +186,15 @@ int main(int argc, char** argv) {
         CHECK(world);
         const auto labels = real->label_candidates();
         CHECK(labels.size() == real->count());
+        // Reviewed map names (data/country-map-names.json) replace the pack's on the map only.
+        CHECK(real->name(4) == "United States of America" && labels[4].text == "United States");
+        CHECK(labels[4].shorter.size() == 1 && label_form(labels[4], 1) == "USA" &&
+              label_form(labels[4], 2).empty());
+        CHECK(labels[4].leading && labels[43].text == "France" && labels[43].shorter.empty());
+        CHECK(!labels[128].leading); // Luxembourg
+        for (const auto& label : labels)
+            for (std::size_t form = 1; form <= label.shorter.size(); ++form)
+                CHECK(label_form(label, form).size() < label_form(label, form - 1).size());
         if (world) {
             for (auto name : {"Fiji", "Indonesia", "New Zealand", "Vietnam", "Croatia",
                               "Philippines", "Trinidad and Tobago", "Equatorial Guinea"}) {

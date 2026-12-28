@@ -116,6 +116,14 @@ python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip d
   --facts data/country-facts-review.json src/data/country_facts.inc
 ```
 
+Country names on the map (2026-12-28, #342): `src/data/country_map_names.inc` is generated from the same
+ZIP and `data/country-map-names.json`. Each entry gives a country's ordinary name for the map and the
+shorter names to try when it does not fit, each with the Natural Earth field or the issue it comes from.
+The build stops when an entry does not match its record, when a name differs from its named field, or
+when a name also occurs in another country's names and the entry does not say why it may be used.
+Formal names and search aliases are recorded there for review and are not in the app. Add
+`--map-names data/country-map-names.json src/data/country_map_names.inc` to the command above.
+
 ## City starter snapshot (retrieved 2026-11-01)
 
 Wikidata Query Service: https://query.wikidata.org/sparql ; exact query in

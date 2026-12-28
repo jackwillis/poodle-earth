@@ -28,7 +28,20 @@ struct LabelCandidate {
     // The caller's own index for this candidate (a city's pack record), carried through so a
     // placed label can be traced back after the batch was filtered. Not read by the placer.
     std::uint32_t source = 0;
+    // Other ways to write the name, each shorter than the one before it. Must outlive the
+    // candidate.
+    std::span<const std::string_view> shorter{};
+    // The longest form it may take now: 0 is the full name. See label_form().
+    std::uint8_t longest = 0;
+    // Whether it claims its space ahead of the first-class cities (see map_names.hpp).
+    bool leading = false;
 };
+// The candidate's name in form 0 (`text`), 1 (`shorter[0]`) and so on; empty past the last form.
+inline std::string_view label_form(const LabelCandidate& candidate, std::size_t form) {
+    if (form == 0)
+        return candidate.text;
+    return form <= candidate.shorter.size() ? candidate.shorter[form - 1] : std::string_view{};
+}
 
 // Conservative painted bounds in pixels, relative to the baseline origin.
 // Horizontal bearings may be negative. Ascent and descent are nonnegative.
@@ -64,6 +77,7 @@ struct PlacedLabel {
     std::uint8_t line_count = 0;
     std::int16_t line_pitch = 0;
     std::array<LabelLine, kMaxLabelLines> lines{};
+    std::uint8_t form = 0; // which label_form() of the candidate was measured; draw that one
     bool operator==(const PlacedLabel&) const = default;
 };
 
@@ -106,6 +120,9 @@ std::optional<ScreenPoint> label_point(const Camera& camera, Vec3 anchor);
 // order among themselves; the rest follow in priority order. A held drag passes the country names
 // shown in its previous frame, so a shown name keeps its place, and its slot under the cap, while
 // neighbours and dots shift (#346). Indexes outside the batch are ignored.
+//
+// A label is tried in each of its forms, from `longest` down to the shortest, and takes the first
+// that fits; PlacedLabel::form says which. Only then is the next label considered.
 constexpr int kNeighbourGap = 2;
 constexpr int kMarkerGap = 4;
 constexpr int kDuckMargin = 4;

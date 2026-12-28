@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 namespace globe {
@@ -39,6 +40,9 @@ class Countries {
     static std::optional<Countries> parse(const std::uint8_t* bytes, std::size_t size);
     std::uint32_t count() const { return count_; }
     std::uint32_t point_count() const { return points_; }
+    // One candidate per country, in record order, with its reviewed map names (ordinary, then the
+    // shorter forms) from data/country-map-names.json. Elsewhere a country goes by name(). Empty
+    // when the pack is not the edition the anchors were made for.
     std::vector<LabelCandidate> label_candidates() const;
     // Reviewed facts for `id`, only when this pack is the edition they were reviewed against (same
     // row count and CRC). Any other pack, or a row nobody reviewed, has none.

@@ -338,5 +338,33 @@ int main() {
                                           PlacedLabel{2, 0, 0, {51, 60, 60, 68}}};
         CHECK(reattach_labels(camera, camera, pair, beside) == 1);
     }
+    // Shorter forms (#342): the first that fits, longest first, starting at `longest`.
+    {
+        const auto view = make_camera({{0, 0}, 0, 100, 240, 240});
+        CHECK(view.has_value());
+        const auto width = [](void*, std::string_view text,
+                              LabelRole) -> std::optional<LabelMetrics> {
+            return LabelMetrics{0, static_cast<int>(text.size()) * 10, 8, 2};
+        };
+        const std::string_view shorter[] = {"Longish", "Abc"};
+        LabelCandidate label{{0, 0, 1}, "Long name", LabelRole::area, 0};
+        label.anchor = to_unit_vector({0, 0});
+        label.shorter = shorter;
+        const auto form = [&](int left, int right) {
+            // Two walls beside the anchor, too tall to step over.
+            const PlacedLabel walls[] = {{0, 0, 0, {0, 0, 120 - left, 240}},
+                                         {0, 0, 0, {120 + right, 0, 240, 240}}};
+            PlacedLabel out[1];
+            const std::span<const LabelCandidate> one(&label, 1);
+            return place_labels(*view, one, width, nullptr, out, walls) == 1
+                       ? static_cast<int>(out[0].form)
+                       : -1;
+        };
+        CHECK(form(60, 60) == 0 && form(40, 40) == 1 && form(20, 20) == 2 && form(10, 10) == -1);
+        label.longest = 1;
+        CHECK(form(60, 60) == 1 && form(20, 20) == 2);
+        label.longest = 2;
+        CHECK(form(60, 60) == 2 && label_form(label, 2) == "Abc" && label_form(label, 3).empty());
+    }
     return TEST_MAIN_RESULT();
 }

@@ -56,6 +56,7 @@
 #include "globe/hover_name.hpp"
 #include "globe/label_cache.hpp"
 #include "globe/looks.hpp"
+#include "globe/map_names.hpp"
 #include "globe/overlays.hpp"
 #include "globe/places.hpp"
 #include "globe/refine_runner.hpp"
@@ -146,14 +147,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (places_) {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
-            city_candidates_.reserve(kMaxLabelCandidates);
-            dot_boxes_.reserve(places_->count() + 1); // every dot, and the pointer
-            drawn_cities_.reserve(2 * kMaxPlacedLabels);
+            drawn_cities_.reserve(kMaxMapNames);
         }
+        name_buffers_ = NameBuffers(places_ ? places_->count() : 0);
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
         if (countries_) {
             country_scene_ = CountryScene::create(*countries_);
             country_labels_ = countries_->label_candidates();
+            longest_forms_.resize(country_labels_.size());
         }
         find_.emplace(dpy_, countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         overlays_.attach(countries_ ? &*countries_ : nullptr,
@@ -913,6 +914,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         // name keeps its place instead of flickering as neighbours, dots and the cap shift (#346).
         const std::size_t kept =
             dragging ? previous_country_candidates(placement_, placed_labels_, kept_countries_) : 0;
+        hold_name_forms(dragging, placement_in_drag_, placement_, placed_labels_, longest_forms_);
         placement_.clear();
         drawn_cities_.clear();
         const auto measure = [](void* context, std::string_view text,
@@ -924,41 +926,29 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return LabelMetrics{bounds.lbearing, bounds.rbearing + 1, bounds.ascent,
                                 bounds.descent + 1};
         };
-        // One heap array holds every label placed for this view, so later passes keep clear of
-        // earlier ones and the stack stays small.
-        const std::span<PlacedLabel> taken(placed_labels_);
-        std::size_t taken_count = 0;
-        if (country_labels_enabled()) {
-            // Country names are bold and duck the city dots.
-            XFontStruct* const font = label_bold_font_ ? label_bold_font_ : label_font_;
-            if (place_scene_)
-                place_scene_->dot_boxes(model_.camera, dot_boxes_,
-                                        selected_place(model_.selection));
-            taken_count = place_labels(model_.camera, country_labels_, measure, font,
-                                       taken.subspan(0, kMaxPlacedLabels), dot_boxes_,
-                                       std::span<const std::size_t>(kept_countries_).first(kept));
-            placement_.countries = taken_count;
-        }
-        if (city_labels_enabled() && places_) {
-            // Large cities in the 12-pixel face, the rest in the 10-pixel one where the server has
-            // it; each pass keeps clear of the labels already placed.
-            for (const bool large : {true, false}) {
-                select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
-                                    large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier,
-                                    selected_place(model_.selection));
-                XFontStruct* const font =
-                    !large && label_small_font_ ? label_small_font_ : label_font_;
-                const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
-                const auto city_count = place_labels(model_.camera, city_candidates_, measure, font,
-                                                     out, taken.first(taken_count));
-                note_drawn_cities(city_candidates_, out.first(city_count), drawn_cities_);
-                // city_candidates_ is refilled by the next pass: index the full list instead.
-                rebase_placed_labels(city_candidates_, out.first(city_count));
-                (large ? placement_.large_cities : placement_.small_cities) = city_count;
-                taken_count += city_count;
-            }
-        }
+        const auto use_face = [](void* app, NameFace face) -> void* {
+            const App& self = *static_cast<const App*>(app);
+            if (face == NameFace::country && self.label_bold_font_)
+                return self.label_bold_font_;
+            if (face == NameFace::small_city && self.label_small_font_)
+                return self.label_small_font_;
+            return self.label_font_;
+        };
+        const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
+                                  place_scene_ ? &*place_scene_ : nullptr};
+        placement_ = place_map_names(model_.camera, sources, selected_place(model_.selection),
+                                     {.countries = country_labels_enabled(),
+                                      .cities = city_labels_enabled(),
+                                      .reserve_cities = city_names_ && dragging,
+                                      .longest_forms = longest_forms_},
+                                     {use_face, this, measure},
+                                     std::span<const std::size_t>(kept_countries_).first(kept),
+                                     name_buffers_, placed_labels_);
+        note_drawn_cities(
+            place_labels_,
+            std::span<const PlacedLabel>(placed_labels_)
+                .subspan(placement_.countries, placement_.large_cities + placement_.small_cities),
+            drawn_cities_);
         placement_.key = key;
         label_camera_ = model_.camera;
         placement_in_drag_ = dragging;
@@ -985,7 +975,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     continue;
                 ++drawn;
                 std::array<LabelRun, kMaxLabelLines> runs;
-                const auto n = label_runs(label, source[label.candidate].text, runs);
+                const auto n =
+                    label_runs(label, label_form(source[label.candidate], label.form), runs);
                 for (std::size_t i = 0; i < n; ++i) {
                     const auto& run = runs[i];
                     const auto length = static_cast<int>(run.text.size());
@@ -1580,12 +1571,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
+    std::vector<std::uint8_t> longest_forms_; // see hold_name_forms
     bool country_names_ = true;
     bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
-    std::vector<LabelCandidate> city_candidates_;
-    std::vector<PlacedLabel> dot_boxes_;
-    std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(3 * kMaxPlacedLabels);
+    NameBuffers name_buffers_{0};
+    std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(kMaxMapNames);
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
     ReleasedDragNames released_names_;

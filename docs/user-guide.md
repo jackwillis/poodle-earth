@@ -82,8 +82,9 @@ to center the place at the current zoom, and its information card opens.
 - The arrow keys and Page Up / Page Down move through the list. Tab changes between
   all places, countries and cities. Escape closes Find.
 - A city row shows coordinates, which tell places with similar names apart.
-- Find knows only the names in the atlas, spelled as they are on the map: "United
-  States" works and "USA" does not. Type names without accents.
+- Find knows one name for each place, the one its list shows: "United States" works
+  and "USA" does not. The map writes some countries shorter, such as DR Congo; type
+  "Congo" to find it. Type names without accents.
 - The atlas holds 177 countries and territories and 323 cities. Most cities of
   under one million people are missing, among them Dublin, Amsterdam and Washington.
 - A whole globe marks only the largest cities; zoom in to see and click smaller ones. A city you

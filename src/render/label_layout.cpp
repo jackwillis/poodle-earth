@@ -104,6 +104,96 @@ std::optional<ScreenPoint> label_point(const Camera& camera, Vec3 anchor) {
     return p;
 }
 
+namespace {
+bool meets_any(LabelBox box, int gap, std::span<const PlacedLabel> others) {
+    const LabelBox padded{box.left - gap, box.top - gap, box.right + gap, box.bottom + gap};
+    return std::any_of(others.begin(), others.end(),
+                       [&](const PlacedLabel& other) { return overlaps(padded, other.box); });
+}
+
+// Puts one label, written as `text`, at its anchor or one step aside. `blocked(box, gap, avoiding)`
+// says whether a box meets a label it may not step away from (false) or one it may (true).
+template <class Blocked>
+std::optional<PlacedLabel> fit_label(const Camera& camera, const LabelCandidate& label,
+                                     std::string_view text, std::size_t index, MeasureLabel measure,
+                                     void* context, const Blocked& blocked) {
+    const auto at = label_point(camera, label.anchor);
+    if (!at || text.empty())
+        return std::nullopt;
+    const ScreenPoint point = *at;
+
+    const auto wrapped = wrap(text, label.max_width, label.role, measure, context);
+    if (!wrapped) {
+        return std::nullopt;
+    }
+    // One box for all lines: the widest line wide, every line one pitch high.
+    int width = 0, ascent = 0, descent = 0;
+    for (std::size_t i = 0; i < wrapped->count; ++i) {
+        const auto& m = wrapped->metrics[i];
+        width = std::max(width, m.right - m.left);
+        ascent = std::max(ascent, m.ascent);
+        descent = std::max(descent, m.descent);
+    }
+    const int pitch = ascent + descent;
+    const int height = pitch * static_cast<int>(wrapped->count);
+    const bool beside = label.side == LabelSide::right;
+    const int left =
+        beside ? static_cast<int>(point.x) + kMarkerGap : static_cast<int>(point.x) - width / 2;
+    const int top = static_cast<int>(point.y) - height / 2;
+    // Only a label beside its marker keeps clear of neighbours; centred labels may touch.
+    const int gap = beside ? kNeighbourGap : 0;
+    const auto box_at = [&](int dx, int dy) {
+        return LabelBox{left + dx, top + dy, left + dx + width, top + dy + height};
+    };
+    const auto taken = [&](LabelBox box) { return blocked(box, gap, false); };
+    const auto avoided = [&](LabelBox box) { return blocked(box, gap, true); };
+    LabelBox box = box_at(0, 0);
+    if (!fits(camera, box) || taken(box))
+        return std::nullopt;
+    int dx = 0, dy = 0;
+    if (avoided(box)) {
+        if (beside)
+            return std::nullopt; // a label beside its marker is dropped, never moved
+        // Try up, down, right, then left before dropping the label. Each step starts from the
+        // unmoved box, and none is longer than kMaxLabelShift.
+        const int up = std::min(height / 2 + kDuckMargin, kMaxLabelShift);
+        const int across = std::min(width / 2 + kDuckMargin, kMaxLabelShift);
+        const std::array<std::array<int, 2>, 4> moves{
+            {{0, -up}, {0, up}, {across, 0}, {-across, 0}}};
+        for (const auto& move : moves) {
+            const auto moved = box_at(move[0], move[1]);
+            if (fits(camera, moved) && !taken(moved) && !avoided(moved)) {
+                dx = move[0];
+                dy = move[1];
+                box = moved;
+                break;
+            }
+        }
+        if (dx == 0 && dy == 0)
+            return std::nullopt;
+    }
+    PlacedLabel placed{index, box.left - wrapped->metrics[0].left, box.top + ascent, box};
+    if (wrapped->count > 1) {
+        placed.line_count = static_cast<std::uint8_t>(wrapped->count);
+        placed.line_pitch = static_cast<std::int16_t>(pitch);
+        for (std::size_t i = 0; i < wrapped->count; ++i) {
+            const auto& m = wrapped->metrics[i];
+            // Centred labels centre each line in the box; labels beside a dot align left.
+            const int line_width = m.right - m.left;
+            const int line_left = beside ? box.left : box.left + (width - line_width) / 2;
+            placed.lines[i] = wrapped->lines[i];
+            placed.lines[i].x = static_cast<std::int16_t>(line_left - m.left);
+        }
+        placed.baseline_x = placed.lines[0].x;
+    } else {
+        // A single line keeps the box's own left edge, as an unwrapped label always has.
+        placed.baseline_x = box.left - wrapped->metrics[0].left;
+    }
+    return placed;
+}
+
+} // namespace
+
 std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
                        std::array<LabelRun, kMaxLabelLines>& out) {
     if (placed.line_count == 0) {
@@ -147,88 +237,19 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
     std::size_t count = 0;
     for (auto index = order.begin(); index != end && count < cap; ++index) {
         const auto& label = candidates[*index];
-        const auto at = label_point(camera, label.anchor);
-        if (!at || label.text.empty())
-            continue;
-        const ScreenPoint point = *at;
-
-        const auto wrapped = wrap(label.text, label.max_width, label.role, measure, context);
-        if (!wrapped) {
-            continue;
-        }
-        // One box for all lines: the widest line wide, every line one pitch high.
-        int width = 0, ascent = 0, descent = 0;
-        for (std::size_t i = 0; i < wrapped->count; ++i) {
-            const auto& m = wrapped->metrics[i];
-            width = std::max(width, m.right - m.left);
-            ascent = std::max(ascent, m.ascent);
-            descent = std::max(descent, m.descent);
-        }
-        const int pitch = ascent + descent;
-        const int height = pitch * static_cast<int>(wrapped->count);
-        const bool beside = label.side == LabelSide::right;
-        const int left =
-            beside ? static_cast<int>(point.x) + kMarkerGap : static_cast<int>(point.x) - width / 2;
-        const int top = static_cast<int>(point.y) - height / 2;
-        // Only a label beside its marker keeps clear of neighbours; centred labels may touch.
-        const int gap = beside ? kNeighbourGap : 0;
-        const auto box_at = [&](int dx, int dy) {
-            return LabelBox{left + dx, top + dy, left + dx + width, top + dy + height};
+        const auto blocked = [&](LabelBox box, int gap, bool avoiding) {
+            return meets_any(box, gap,
+                             avoiding ? avoid : std::span<const PlacedLabel>(output.first(count)));
         };
-        const auto hits = [gap](LabelBox box) {
-            const LabelBox padded{box.left - gap, box.top - gap, box.right + gap, box.bottom + gap};
-            return [padded](const PlacedLabel& placed) { return overlaps(padded, placed.box); };
-        };
-        const auto taken = [&](LabelBox box) {
-            return std::any_of(output.begin(), output.begin() + static_cast<std::ptrdiff_t>(count),
-                               hits(box));
-        };
-        const auto avoided = [&](LabelBox box) {
-            return std::any_of(avoid.begin(), avoid.end(), hits(box));
-        };
-        LabelBox box = box_at(0, 0);
-        if (!fits(camera, box) || taken(box))
-            continue;
-        int dx = 0, dy = 0;
-        if (avoided(box)) {
-            if (beside)
-                continue; // a label beside its marker is dropped, never moved
-            // Try up, down, right, then left before dropping the label. Each step starts from the
-            // unmoved box, and none is longer than kMaxLabelShift.
-            const int up = std::min(height / 2 + kDuckMargin, kMaxLabelShift);
-            const int across = std::min(width / 2 + kDuckMargin, kMaxLabelShift);
-            const std::array<std::array<int, 2>, 4> moves{
-                {{0, -up}, {0, up}, {across, 0}, {-across, 0}}};
-            for (const auto& move : moves) {
-                const auto moved = box_at(move[0], move[1]);
-                if (fits(camera, moved) && !taken(moved) && !avoided(moved)) {
-                    dx = move[0];
-                    dy = move[1];
-                    box = moved;
-                    break;
-                }
-            }
-            if (dx == 0 && dy == 0)
+        for (std::size_t form = label.longest; form <= label.shorter.size(); ++form) {
+            auto placed = fit_label(camera, label, label_form(label, form), *index, measure,
+                                    context, blocked);
+            if (!placed)
                 continue;
+            placed->form = static_cast<std::uint8_t>(form);
+            output[count++] = *placed;
+            break;
         }
-        PlacedLabel placed{*index, box.left - wrapped->metrics[0].left, box.top + ascent, box};
-        if (wrapped->count > 1) {
-            placed.line_count = static_cast<std::uint8_t>(wrapped->count);
-            placed.line_pitch = static_cast<std::int16_t>(pitch);
-            for (std::size_t i = 0; i < wrapped->count; ++i) {
-                const auto& m = wrapped->metrics[i];
-                // Centred labels centre each line in the box; labels beside a dot align left.
-                const int line_width = m.right - m.left;
-                const int line_left = beside ? box.left : box.left + (width - line_width) / 2;
-                placed.lines[i] = wrapped->lines[i];
-                placed.lines[i].x = static_cast<std::int16_t>(line_left - m.left);
-            }
-            placed.baseline_x = placed.lines[0].x;
-        } else {
-            // A single line keeps the box's own left edge, as an unwrapped label always has.
-            placed.baseline_x = box.left - wrapped->metrics[0].left;
-        }
-        output[count++] = placed;
     }
     return count;
 }
