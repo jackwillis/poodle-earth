@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 // A name typed before the server has given Find the focus (#393). Those keys are still addressed to
-// the globe, where letters are shortcuts and `q` quits. test_x11_find drains the queue after every
+// the globe, where letters are shortcuts. test_x11_find drains the queue after every
 // key, so it cannot see this. The adapter is compiled in-process as in test_x11_find.
 #define main x11_program_main
 #define private public
@@ -16,11 +16,12 @@
 namespace {
 
 // Queues a key as the server would address it; handles nothing.
-void queue_key(App& app, Window w, KeySym sym) {
+void queue_key(App& app, Window w, KeySym sym, unsigned state = 0) {
     XEvent e{};
     e.xkey.type = KeyPress;
     e.xkey.display = app.dpy_;
     e.xkey.window = w;
+    e.xkey.state = state;
     e.xkey.keycode = XKeysymToKeycode(app.dpy_, sym);
     XSendEvent(app.dpy_, w, False, KeyPressMask, &e);
 }
@@ -87,8 +88,9 @@ int main() {
         queue_text(app, app.win_, "h");
         CHECK(!drain(app));
         CHECK(app.model_.information.controls && query(app) == "qatar");
-        queue_text(app, app.win_, "q");
-        CHECK(drain(app));
+        queue_text(app, app.win_, "q"); // no shortcut
+        CHECK(!drain(app));
+        CHECK(query(app) == "qatar");
     }
     {
         // Return at the end of a waiting name chooses it. The toolbar's keys are the same.
@@ -99,6 +101,19 @@ int main() {
         queue_key(app, app.toolbar_, XK_Return);
         CHECK(!drain(app));
         CHECK(app.info_.card().title == "Qatar");
+    }
+    {
+        // The same keys with Alt or Control choose nothing, erase nothing and leave Find open.
+        App app(dpy, *scene, packs, opt);
+        CHECK(app.init());
+        CHECK(!drain(app));
+        queue_text(app, app.win_, "fqatar");
+        queue_key(app, app.win_, XK_Return, Mod1Mask);
+        queue_key(app, app.win_, XK_BackSpace, ControlMask);
+        queue_key(app, app.win_, XK_Escape, ControlMask);
+        CHECK(!drain(app));
+        CHECK(app.find_->is_open() && query(app) == "qatar");
+        CHECK(app.model_.selection == Selection{});
     }
     {
         // Escape closes Find, and a click returns to the globe: the next key is the globe's.

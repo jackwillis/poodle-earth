@@ -3,6 +3,7 @@
 // Small process-isolated adapter: discovery/readback follows test_x11_country_names.
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/keysym.h>
 #include <cstdio>
 #include <cstring>
 
@@ -80,14 +81,16 @@ int main(int argc, char** argv) {
                 XDestroyImage(image);
             }
         }
-    } else if (std::strcmp(argv[1], "b") == 0 || std::strcmp(argv[1], "q") == 0) {
+    } else if (std::strcmp(argv[1], "b") == 0 || std::strcmp(argv[1], "quit") == 0) {
+        const bool quit = std::strcmp(argv[1], "quit") == 0; // Control-Q
         XEvent e{};
         e.xkey.type = KeyPress;
         e.xkey.display = d;
         e.xkey.window = w;
         e.xkey.root = DefaultRootWindow(d);
         e.xkey.same_screen = True;
-        e.xkey.keycode = XKeysymToKeycode(d, XStringToKeysym(argv[1]));
+        e.xkey.keycode = XKeysymToKeycode(d, quit ? XK_q : XK_b);
+        e.xkey.state = quit ? ControlMask : 0;
         if (!e.xkey.keycode || !XSendEvent(d, w, False, KeyPressMask, &e))
             result = 2;
         XSync(d, False);

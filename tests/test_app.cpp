@@ -642,8 +642,7 @@ void test_key_bindings() {
     CHECK(binding_for_char('S').command == Command::CycleStyle);
     CHECK(binding_for_char('t').command == Command::ToggleDragMode);
     CHECK(binding_for_char('N').command == Command::AlignNorth);
-    CHECK(binding_for_char('q').command == Command::Quit &&
-          binding_for_char(27).command == Command::Quit);
+    CHECK(!binding_for_char('q').command && !binding_for_char(27).command);
     CHECK(!binding_for_char('d').command &&
           binding_for_char('D').overlay == KeyBinding::Overlay::Night);
     CHECK(binding_for_char('m').overlay == KeyBinding::Overlay::Measure);

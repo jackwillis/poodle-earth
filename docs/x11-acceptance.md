@@ -106,3 +106,15 @@ Known limits: one fixed scene, depth, style, border and input binding; labels co
 move into the sampled corridor after future data/layout changes. Such a failure
 requires reviewing captured evidence and the independent predicate. It is not
 permission to replace the oracle with frame inequality or silently repin a screenshot.
+
+## Keys
+
+`x11_keys` (in CTest) checks what key presses do and must not do: nothing quits by accident, Escape
+backs out of one thing at a time, and a key pressed with Ctrl, Alt or Super is not the plain key, on the globe, the toolbar or in Find.
+It sends events to the windows, so it cannot show which window the server or a window manager gives
+the keyboard to, or what a keyboard layout types.
+
+`tests/x11_live_keys.py` covers those with real key presses. Run it by hand after a change to keys
+or focus; its header has the commands. It takes about a minute, needs libXtst, and is not in CTest,
+because a window manager and layouts are not part of the ordinary build setup. Neither check says
+whether the program is comfortable, or usable with assistive technology.

@@ -84,7 +84,7 @@ int main() {
           !measure_replaces_help(Overlay::Help, true));
     CHECK(!measure_replaces_help(Overlay::Nothing, true));
 
-    // What each front end shows is its own: the wheel, F2 and bare Q/Esc are X11; Command-Q is
+    // What each front end shows is its own: the wheel, F2 and Ctrl-Q are X11; Command-Q is
     // Classic. Shared keys are in both.
     const auto mac = help_card(Frontend::ClassicMac), x11 = help_card(Frontend::X11);
     CHECK(mac.title == "Controls" && x11.title == "Controls");
@@ -130,8 +130,12 @@ int main() {
         std::sort(expected_keys.begin(), expected_keys.end());
         CHECK(shown_keys == expected_keys);
     }
-    CHECK(has(x11, "Mouse wheel") && has(x11, "F2") && has(x11, "Q or Esc"));
-    CHECK(!has(mac, "Mouse wheel") && !has(mac, "F2") && !has(mac, "Q or Esc"));
+    CHECK(has(x11, "Mouse wheel") && has(x11, "F2") && has(x11, "Ctrl-Q: quit") &&
+          has(x11, "Esc: close this help or stop measuring"));
+    CHECK(!has(mac, "Mouse wheel") && !has(mac, "F2") && !has(mac, "Ctrl-Q"));
+    // No plain key quits on either front end: quitting needs a modifier, a menu or a button.
+    for (int ch = 0; ch < 128; ++ch)
+        CHECK(binding_for_char(ch).command != Command::Quit);
     CHECK(has(mac, "Command-Q") && !has(x11, "Command-Q"));
     CHECK(has(mac, "Esc: hide this help") && !has(x11, "Esc: hide this help"));
     // Lines are "keys: what", nothing was dropped for want of room, and the text is stable.

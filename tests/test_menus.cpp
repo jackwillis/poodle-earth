@@ -46,7 +46,7 @@ int main() {
     CHECK(binding_for_char('t').command == choice(kViewMenu, kTrackballItem).command);
     CHECK(binding_for_char('n').command == choice(kViewMenu, kAlignNorthItem).command);
     CHECK(binding_for_char('r').command == choice(kViewMenu, kResetItem).command);
-    CHECK(binding_for_char('q').command == choice(kFileMenu, kQuitItem).command);
+    CHECK(!binding_for_char('q').command); // Quit is Command-Q or the menu, never a plain key
     CHECK(binding_for_char('d').overlay == Overlay::Night);
     CHECK(binding_for_char('m').overlay == Overlay::Measure);
     CHECK(binding_for_char('p').overlay == Overlay::Nothing); // the looks list is always showing
