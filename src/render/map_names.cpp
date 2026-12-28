@@ -21,20 +21,34 @@ LabelPlacement place_map_names(const Camera& camera, const NameSources& sources,
         return count;
     };
     const bool cities = sets.cities && sources.places != nullptr;
+    // One pass over the countries whose rank is inside or outside the leading ones. The rest keep
+    // their index with an empty text, which the placer skips.
+    const auto place_countries = [&](bool leading, std::size_t from) {
+        buffers.countries.assign(sources.countries.begin(), sources.countries.end());
+        for (auto& country : buffers.countries)
+            if ((-country.priority < sets.leading_country_ranks) != leading)
+                country.text = {};
+        return place_labels(camera, buffers.countries, measure.measure,
+                            measure.use(measure.front_end, NameFace::country),
+                            out.subspan(from, kMaxPlacedLabels - from), buffers.avoid, kept);
+    };
+    buffers.avoid.clear();
+    if (sets.countries && sources.scene != nullptr)
+        sources.scene->dot_boxes(camera, buffers.avoid, selected);
+    std::size_t used = 0;
+    if (sets.countries && sets.leading_country_ranks > 0)
+        used = place_countries(true, 0);
     std::size_t first_class = 0;
     if (cities || (sets.countries && sets.reserve_cities && sources.places != nullptr))
-        first_class = place_cities(0, 0, NameFace::large_city, buffers.first, {});
+        first_class = place_cities(0, 0, NameFace::large_city, buffers.first, out.first(used));
     const auto first = std::span<const PlacedLabel>(buffers.first).first(first_class);
 
-    std::size_t used = 0;
     if (sets.countries) {
-        buffers.avoid.clear();
-        if (sources.scene != nullptr)
-            sources.scene->dot_boxes(camera, buffers.avoid, selected);
+        buffers.avoid.insert(buffers.avoid.end(), out.begin(),
+                             out.begin() + static_cast<std::ptrdiff_t>(used));
         buffers.avoid.insert(buffers.avoid.end(), first.begin(), first.end());
-        used = result.countries = place_labels(camera, sources.countries, measure.measure,
-                                               measure.use(measure.front_end, NameFace::country),
-                                               out.first(kMaxPlacedLabels), buffers.avoid, kept);
+        used += place_countries(false, used);
+        result.countries = used;
     }
     if (cities) {
         std::copy(first.begin(), first.end(), out.begin() + static_cast<std::ptrdiff_t>(used));

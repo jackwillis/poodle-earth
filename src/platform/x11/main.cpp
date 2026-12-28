@@ -934,10 +934,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         };
         const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
                                   place_scene_ ? &*place_scene_ : nullptr};
+        // Research only (#38): GLOBE_LEADING_RANKS sets how many label ranks go before cities.
+        static const char* const ranks = std::getenv("GLOBE_LEADING_RANKS");
+        static const int leading = ranks ? std::atoi(ranks) : 0;
         placement_ = place_map_names(model_.camera, sources, selected_place(model_.selection),
                                      {.countries = country_labels_enabled(),
                                       .cities = city_labels_enabled(),
-                                      .reserve_cities = city_names_ && dragging},
+                                      .reserve_cities = city_names_ && dragging,
+                                      .leading_country_ranks = leading},
                                      {use_face, this, measure},
                                      std::span<const std::size_t>(kept_countries_).first(kept),
                                      name_buffers_, placed_labels_);

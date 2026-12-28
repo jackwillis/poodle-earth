@@ -29,6 +29,9 @@ struct NameMeasure {
 // first-class cities' space free, so none has to move or vanish when the drag ends.
 struct NameSets {
     bool countries = false, cities = false, reserve_cities = false;
+    // Research (#38), not adopted: countries of the best N Natural Earth label ranks claim their
+    // space before the first-class cities, the other countries after them. 0: every city first.
+    int leading_country_ranks = 0;
 };
 
 // The atlas a frame's names come from. `places` and `scene` may be null.
@@ -43,10 +46,11 @@ struct NameSources {
 struct NameBuffers {
     explicit NameBuffers(std::size_t place_count) {
         candidates.reserve(kMaxLabelCandidates);
+        countries.reserve(kMaxLabelCandidates);
         avoid.reserve(place_count + 1 + kMaxPlacedLabels); // every dot, the pointer, first names
         first.resize(kMaxPlacedLabels);
     }
-    std::vector<LabelCandidate> candidates;
+    std::vector<LabelCandidate> candidates, countries;
     std::vector<PlacedLabel> avoid, first;
 };
 

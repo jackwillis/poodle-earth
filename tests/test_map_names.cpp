@@ -92,6 +92,32 @@ int main() {
                 CHECK(std::equal(held.begin(),
                                  held.begin() + static_cast<std::ptrdiff_t>(drag.countries),
                                  shown.begin()));
+                // Research order: countries of the best ranks go ahead of the first-class cities.
+                // They stand exactly as if no city were named, nothing overlaps, and a drag agrees.
+                const auto leading = [&](const std::vector<PlacedLabel>& names, std::size_t n) {
+                    return std::count_if(names.begin(),
+                                         names.begin() + static_cast<std::ptrdiff_t>(n),
+                                         [&](const PlacedLabel& label) {
+                                             return country_names[label.candidate].priority > -3;
+                                         });
+                };
+                const NameSets mixed{.countries = true, .cities = true, .leading_country_ranks = 3};
+                const auto plain = place(camera, {.countries = true}, none);
+                const auto lead = leading(none, plain.countries);
+                const auto both = place(camera, mixed, held);
+                CHECK(leading(held, both.countries) == lead);
+                CHECK(std::equal(none.begin(), none.begin() + lead, held.begin()));
+                for (std::size_t i = 0; i < both.countries + both.large_cities; ++i)
+                    for (std::size_t j = i + 1; j < both.countries + both.large_cities; ++j)
+                        CHECK(!overlap(held[i].box, held[j].box));
+                const auto mixed_drag = place(
+                    camera, {.countries = true, .reserve_cities = true, .leading_country_ranks = 3},
+                    none);
+                CHECK(mixed_drag.countries == both.countries &&
+                      std::equal(none.begin(),
+                                 none.begin() + static_cast<std::ptrdiff_t>(both.countries),
+                                 held.begin()));
+
                 // The reservation is what does it: without it some view would differ.
                 const auto free = place(camera, {.countries = true}, held);
                 reserved_views +=
