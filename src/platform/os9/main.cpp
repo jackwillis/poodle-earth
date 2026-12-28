@@ -532,7 +532,8 @@ class Application {
             const bool selected = focused_country(model_.selection).has_value();
             if (!hover_valid_ || position.x != hover_at_.x || position.y != hover_at_.y ||
                 selected != hover_.selection || generation_seen_ != model_.generation) {
-                hover_ = {selected, overlays_.clickable_at(model_.camera, position)};
+                hover_ = {selected,
+                          overlays_.clickable_at(model_.camera, position, model_.selection)};
                 hover_at_ = position;
                 generation_seen_ = model_.generation;
                 hover_valid_ = true;
@@ -897,7 +898,8 @@ class Application {
             for (const bool large : {true, false}) {
                 select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
                                     large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier);
+                                    large ? kLastLargeCityTier : kLastPlaceTier,
+                                    selected_place(model_.selection));
                 TextSize(large ? 10 : 9);
                 GetFontInfo(&info);
                 const auto out = taken.subspan(taken_count, kMaxPlacedLabels);

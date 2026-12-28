@@ -5,6 +5,11 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- City dots follow the zoom, as city names already did: a whole globe shows only the largest
+  cities, and smaller ones appear closer in. Hidden dots no longer crowd out country names or
+  answer a click. Find still lists every city, and the selected city keeps its dot, its pointer
+  and first claim on a name at every zoom.
+
 ## 0.1.6 — 2026-12-27
 
 - **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
