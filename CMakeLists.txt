@@ -46,6 +46,7 @@ add_library(globe_core
   src/render/render.cpp
   src/render/terrain.cpp
   src/render/places.cpp
+  src/render/map_names.cpp
   src/render/highlight.cpp
   src/render/daynight.cpp
   src/render/measure.cpp
@@ -232,13 +233,14 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places place_selection shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc find)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places place_selection shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache map_names font_roles hover_name steady_alloc find)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
     set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  target_link_libraries(test_map_names PRIVATE globe_embedded_places globe_embedded_countries)
   # The terrain program's ocean-skip comparisons take most of its time, so CTest runs its groups
   # separately (`ctest -R '^terrain'` runs them all; the program with no group runs them all too).
   add_executable(test_terrain tests/test_terrain.cpp)

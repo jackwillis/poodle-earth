@@ -110,7 +110,7 @@ bounds; use the acceptance and limitations record above for v0.1.2 status.
 ## City names (#219)
 
 **View → City Names** (Classic) and the X11 tools window's second toggle draw city names beside
-their dots on settled frames, after the country names. Country names are bold and city names plain,
+their dots on settled frames. Country names are bold and city names plain,
 both in the same family (X11 uses the bold Helvetica XLFD when the server has it). Country names
 also duck the city dots: a centred label that would cover a dot tries one step up, down, right or
 left, in that order, and is omitted if no step fits clear of dots and other labels. A step is half
@@ -121,6 +121,14 @@ name inside its country. Cities are placed by
 the same placer in a second call that treats the country labels as already taken, so a city never
 covers a country name. A city label sits four pixels right of its dot and keeps two pixels from
 every other label.
+
+**Candidate change (#38, awaiting the owner's look):** the first-class cities, 25 in the present
+pack, claim their space before the countries do; the other cities still follow. A city's name has
+one place, beside its dot, while a country's can step aside. Over 14 whole-globe views at 640 by
+480 this names 123 cities instead of 53, and 359 countries instead of 372. A held drag draws no
+city names but keeps their space free, so no country name moves on release; about as many vanish
+or appear then as before (19 and 20 over the 14 views, against 15 and 15). `place_map_names`
+(`include/globe/map_names.hpp`) decides the order for both front ends.
 
 The pointer at a selected city (#394) counts as one more box that country names duck, so choosing a
 city can move or drop the name that would cover it. City names do not avoid it, which leaves some
