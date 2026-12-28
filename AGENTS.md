@@ -60,10 +60,25 @@ milestones are the state; the Project is a view.
 
 ### Verification gate integrity and stop conditions
 
+- Choose verification methods for the changed contract and its risks. See
+  [testing and code analysis](docs/testing-and-analysis.md#choosing-verification)
+  for existing tools, experiment patterns and evidence limits. Explain relevant
+  omissions; this is not a new set of mandatory gates.
 - Keep each assignment within its authorized issue or written task scope. Treat its acceptance criteria as fixed; do not silently narrow the work or redefine “done” to make a failing result pass.
 - When a deterministic check fails, investigate and fix it if the correction is within scope. Do not build dependent work on an unresolved failure. Stop and report the exact failure when resolving it requires a scope or requirement change, weakening or removing an acceptance check, changing release policy, unavailable owner-controlled hardware, an unsafe action, or an owner decision.
 - Implementation work may add or adjust tests as needed. If changing an existing assertion, golden, mutation control, required workflow, policy check, branch protection or release gate, explain the reason and the contract the change preserves. Do not weaken a check solely to obtain a green result; use an independent oracle or negative control where practical.
 - A green check proves only what that check actually exercises. Handoffs must distinguish automated results, independent review, native acceptance, and unverified behavior.
+
+### Working strategies
+
+Apply each only when its trigger fits. None of these is a new gate.
+
+- When your change shares state or UI with an open PR, check the two together, or say that
+  you did not.
+- When an approach fails or an experiment finds nothing, record that on the owning issue or PR
+  so the next agent can find it.
+- After a surprising failure or success, record what happened before explaining why.
+- Before a costly investigation, say which decision its result could change.
 
 ### Issue maintenance is part of the task
 
@@ -113,7 +128,10 @@ issues/labels/milestones as the source of truth.
   decisions needed.
 - Labels and milestone match reality. Close an issue only with evidence or on the
   owner's direction, with the right reason: completed, or not planned when superseded or declined.
-- Anything that stated a fact you changed (CHANGELOG, README, checklists) is updated.
+- Documentation whose factual claims you changed is updated (CHANGELOG, README, checklists, a
+  design document's status line). Make durable owner decisions and completed research discoverable
+  through the existing authoritative records and indexes. Prefer a link over a second copy of policy
+  text. Routine decisions and comments need no index entry.
 - A fresh agent can continue without this conversation.
 
 ## 5. Safety and invariants (kept from CLAUDE.md and docs/handoff.md)
@@ -122,6 +140,16 @@ issues/labels/milestones as the source of truth.
   change display permissions, overwrite the owner's binaries, erase or mount volumes,
   or end another session's process. Cross-build on the host, use fresh distinctive
   artifact names, record exactly what ran.
+- **Build hosts** ([owner decision, 2026-11-21](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-7074569546),
+  [clarified 2026-12-25](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-8085849688)).
+  Modern Linux (current Ubuntu or Fedora, any suitable CPU architecture) is the reference environment
+  for reproducible compilation, cross-building and official release artifacts. It is not the only one
+  allowed: portable development builds, host tests and toolchain experiments may use other suitable
+  development hosts, with the environment recorded accurately. Cross-compile for the supported
+  non-Linux targets. Compiling on a target is never an automatic fallback: if cross-building is
+  blocked, stop and ask Jack. Release artifacts come from reproducible GitHub Actions builds: pinned
+  inputs, cold-cache reproducibility, artifact provenance, and acceptance of the exact candidate.
+  None of this permits compiling on the G4 or using protected hardware.
 - Follow §2 for task-branch pushes and actions that require explicit approval.
   Never commit binaries, archives, disk images or secrets. Never write
   preferences or caches on a user's machine silently (#49).

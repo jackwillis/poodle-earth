@@ -1,6 +1,6 @@
 # Shared presentation architecture — exploratory proposal
 
-**Status:** Draft research proposal, first written 2026-11-12. The inventory reflects shared code used today. The candidate snapshot remains a design for #114. The decision it feeds is tracked in [#114](https://github.com/jackwillis/poodle-earth/issues/114); geographic identity and the navigation journey are defined in [PR #110](https://github.com/jackwillis/poodle-earth/pull/110) and are not redefined here.
+**Status:** Draft research proposal, first written 2026-11-12. The inventory reflects shared code used today. The candidate snapshot remains a design for #114. The decision it feeds is tracked in [#114](https://github.com/jackwillis/poodle-earth/issues/114); geographic identity and the navigation journey are defined in the [entity and navigation contract](entity-navigation-contract.md) and are not redefined here.
 
 **Question:** Globe has one portable application and two presentation shells (native Classic Mac and X11). Would a small shared description of *semantic* presentation decisions reduce drift between frontends, without recreating system widgets? The honest alternative (H0 in #114) is that today's small explicit per-frontend translations are cheaper.
 

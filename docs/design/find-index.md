@@ -1,7 +1,9 @@
 # Find and Index: first slice (#393)
 
-**Status:** prototype for review, 2026-12-17. The owner chose these defaults on #393. The final
-window placement and the navigation contract stay open.
+**Status:** merged; first written 2026-12-17. The owner chose these defaults on #393. The final
+window placement ([#404](https://github.com/jackwillis/poodle-earth/issues/404)) and the navigation contract stay open. The
+[v0.1.6 hardware session](https://github.com/jackwillis/poodle-earth/issues/428#issuecomment-8134629104)
+records what was tried on a G4.
 
 ## What a reader can do
 
@@ -65,7 +67,7 @@ their own drag. This note, `include/globe/find.hpp` and the `FindChosen` comment
 
 ## Open for review
 
-- **Window placement and the workspace (#148):** X11 opens Find as a utility window beside the
+- **Window placement and the workspace ([#404](https://github.com/jackwillis/poodle-earth/issues/404), which replaced #148):** X11 opens Find as a utility window beside the
   toolbar; Classic opens it at the top left below the menu bar. At 640x480 it may cover the globe.
 - **The navigation contract (ADR 0005):** history, Back, and whether Find should zoom in to a
   default per kind rather than keep the zoom.
@@ -74,5 +76,7 @@ their own drag. This note, `include/globe/find.hpp` and the `FindChosen` comment
 - **Matching:** ASCII case only. The installed names are all ASCII; accented names wait on #84.
   There are no aliases: "Tanzania" is found inside its long official name (#282 is that display
   name), and adding aliases would need reviewed data.
-- **Classic:** compiled with Retro68 only. Native use on Mac OS 9 needs the owner's G4 session,
-  which is on hold.
+- **Native use:** v0.1.6 passed its hardware session on Mac OS 9.2.2 and NetBSD 11.1/macppc
+  ([record](https://github.com/jackwillis/poodle-earth/issues/428#issuecomment-8134629104)).
+  That session tried choosing a place, Find closing on Classic, and typing at once on X11. It did
+  not go through the filters, browsing or the no-match text.
