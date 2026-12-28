@@ -1,4 +1,9 @@
-# Country names on settled globe frames
+# Country and city names on the globe
+
+This page covers where country anchor points come from, how they are packaged, the v0.1.2 native
+acceptance, and which cities appear at each zoom. It was written when names appeared only on
+settled frames. Names now appear from the first Refine frame, and country names also follow a drag.
+The [compositing order](../architecture.md#compositing-order) describes the current behavior.
 
 The pinned Natural Earth 110m country archive used for GPOL already contains
 editorial label points and ranks. The builder keeps a point if it falls in an
@@ -136,6 +141,12 @@ more, then 5 million, 2.5 million, and the rest; see [place-format.md](../place-
 `max_place_tier` takes the radius as a fraction of the shorter window side: under 0.8 only tier 0,
 under 1.4 up to tier 1, under 2.6 up to tier 2, then all four. A whole globe is about 0.4, so it
 names only the largest cities. The thresholds are first guesses for the owner to judge on the G4.
+
+`select_place_labels` passes the placer only cities whose dot is in the window on the near side of the globe. The
+placer takes at most 256. If more qualify, larger cities (lower tiers) stay first, then the cities nearest the
+middle of the view, then the lower Wikidata number; the function returns how many it left out. The 323-city pack
+never reaches the limit. A selected city's dot and pointer do not go through this list. Among cities of one tier
+that compete for the same space, the placer still prefers the earlier pack row.
 
 Font theme (owner direction, 2026-11-19): terrain (physical features such as oceans and lakes) in
 Palatino, human (political features: countries and cities) in Helvetica. Cities and countries share

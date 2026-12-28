@@ -49,6 +49,10 @@ structured data). GELV uses ETOPO 2022 v1 60s ice surface (CC0) plus 50m lakes 5
 GGRD derives from RESOLVE Ecoregions 2017 (CC BY 4.0); retain `LANDCLASS-NOTICE.txt`, license link,
 attribution and adaptation notice. RESOLVE describes ecological regions, not current land cover.
 
+**Updated 2026-12-26:** `baseline.json` was regenerated with the command above, because two packs have
+changed since this table: GPOL is 91,909 bytes (the Tanzania display name) and GPLC is 10,234 bytes with
+323 places. The table and the rest of this page remain the November record.
+
 ## Storage and host memory
 
 All six packs are embedded in the full X11 build. Explicit X11 elevation imports retain the coarse

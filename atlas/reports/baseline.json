@@ -36,27 +36,27 @@
     {
       "path": "data/cities.gplc",
       "format": "GPLC",
-      "packed_bytes": 9641,
-      "sha256": "89b154930fa6017cf31c765f038dbcb8fdfd8e66ffadbfc16356c0dcebc95089",
-      "records": 304,
+      "packed_bytes": 10234,
+      "sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed",
+      "records": 323,
       "decoded_additional_bytes": 0,
-      "scene_vector_payload_bytes": 7296,
+      "scene_vector_payload_bytes": 7752,
       "sources": [
-        "Wikidata retained response 2026-11-02"
+        "Wikidata retained responses 2026-11-02, 2026-12-06 and 2026-12-25"
       ],
       "license": "CC0-1.0 structured data",
       "command": "python3 tools/places-builder/build_places.py --large data/wikidata-cities-large-20261102.json OUT.gplc",
-      "selection": "largest population >=1000000; maximum 30 per country; lower QID tie; direct P31 query limits; Q3139 excluded",
+      "selection": "largest population >=1000000; maximum 30 per country; lower QID tie; direct P31 query limits; reviewed exclusions, additions and display name; 21 reviewed cities outside the country limit",
       "decoder": "strict bounds/CRC/QID order/ASCII; zero-copy; PlaceScene derives unit vectors",
       "source_hash_ledger": "data/SOURCES.md and source hash constants in the cited builder; not reacquired for NOAA/RESOLVE in this audit",
-      "persistent_payload_lower_bound_bytes": 16937,
+      "persistent_payload_lower_bound_bytes": 17986,
       "temporary_load_basis": "Embedded views allocate no input copy; file imports retain a full input buffer. Scene allocations coexist with source bytes; allocator/object overhead excluded."
     },
     {
       "path": "data/countries.gpol",
       "format": "GPOL",
-      "packed_bytes": 91928,
-      "sha256": "80c580fa759fc0325ae0d68129af7b6bca437d8ef8dbf5da38d9a0fdb7627c7d",
+      "packed_bytes": 91909,
+      "sha256": "7d10431c0a820023c11bfecf5812c32f38fbdafdf8108bd60e2b854efc1e4157",
       "records": 177,
       "rings": 289,
       "points": 10360,
@@ -70,7 +70,7 @@
       "selection": "all source country records; multipart rings/holes, microdegree coordinates; ASCII ADMIN names",
       "decoder": "strict bounds/CRC; zero-copy; CountryScene derives unit vectors",
       "source_hash_ledger": "data/SOURCES.md and source hash constants in the cited builder; not reacquired for NOAA/RESOLVE in this audit",
-      "persistent_payload_lower_bound_bytes": 340568,
+      "persistent_payload_lower_bound_bytes": 340549,
       "temporary_load_basis": "Embedded views allocate no input copy; file imports retain a full input buffer. Scene allocations coexist with source bytes; allocator/object overhead excluded."
     },
     {
