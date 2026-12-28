@@ -137,7 +137,8 @@ your architecture with `pkg_add`. Then run `poodle-earth` in an X11 session.
 The X11 edition shares the core but has its own toolbar window. Choose Map or
 Relief in the sidebar, or press `S` to switch. It accepts mouse-wheel zoom, and
 F2 restores the hidden toolbar. `F` or `/` opens Find, and `H` or `?` shows the
-controls list. Escape backs out of one thing at a time: it closes Find when Find has
+controls list. A key pressed with Ctrl, Alt or Super never does what it does alone, in
+Find either. Escape backs out of one thing at a time: it closes Find when Find has
 the keyboard, hides the controls list, or stops measuring. It never quits and never
 clears the selection. To quit, press Ctrl-Q, use the toolbar's Quit button or close the
 globe window. Through v0.1.6, plain Q and Escape quit. Do not use

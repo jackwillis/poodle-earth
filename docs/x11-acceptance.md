@@ -110,7 +110,7 @@ permission to replace the oracle with frame inequality or silently repin a scree
 ## Keys
 
 `x11_keys` (in CTest) checks what key presses do and must not do: nothing quits by accident, Escape
-backs out of one thing at a time, and a key pressed with Ctrl, Alt or Super is not the plain key.
+backs out of one thing at a time, and a key pressed with Ctrl, Alt or Super is not the plain key, on the globe, the toolbar or in Find.
 It sends events to the windows, so it cannot show which window the server or a window manager gives
 the keyboard to, or what a keyboard layout types.
 

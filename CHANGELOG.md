@@ -10,7 +10,8 @@ remain under **Unreleased** until the release is published.
   the toolbar's Quit button and closing the globe window. Classic keeps Command-Q.
 - On X11, `?` shows the controls list instead of opening Find, on any keyboard layout
   that has the character. A letter or arrow pressed with Ctrl, Alt or Super no longer
-  acts as the plain key, and types nothing in Find.
+  acts as the plain key. In Find, no key does with them what it does alone: Alt-Return
+  does not choose a place and Ctrl-Escape does not close Find.
 
 ## 0.1.6 — 2026-12-27
 

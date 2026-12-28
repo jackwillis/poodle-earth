@@ -207,6 +207,10 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
     } else if (e.type == ClientMessage && static_cast<Atom>(e.xclient.data.l[0]) == wm_delete_) {
         close();
     } else if (e.type == KeyPress) {
+        // As on the globe, a key with Control, Alt or Super is not the plain key: it must not
+        // choose a place or close Find. Control-Q is taken before this, for every window.
+        if (has_command_modifier(e.xkey.state))
+            return r;
         XKeyEvent key = e.xkey;
         char buf[8];
         KeySym sym = NoSymbol;
@@ -229,7 +233,7 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
             list_.next_filter();
         } else if (sym == XK_BackSpace || sym == XK_Delete) {
             list_.erase();
-        } else if (n == 1 && !has_command_modifier(key.state)) {
+        } else if (n == 1) {
             list_.type(buf[0]);
         }
         draw();

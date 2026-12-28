@@ -65,6 +65,31 @@ bool press(App& app, Window w, KeySym sym, unsigned state = 0) {
     return quit;
 }
 
+// With Control, Alt or Super no key does its plain work in Find: none types, erases, moves the
+// highlight, changes the filter, chooses the place or closes Find.
+bool modified_keys_do_nothing_in_find(App& app) {
+    const auto& list = app.find_->list();
+    const std::string query{list.query()};
+    const auto highlight = list.highlighted();
+    const auto filter = list.filter();
+    const Selection chosen = app.model_.selection;
+    const Camera view = app.model_.camera;
+    bool nothing = true;
+    for (const unsigned modifier : {ControlMask, Mod1Mask, Mod4Mask, ControlMask | Mod1Mask})
+        for (const KeySym key : {XK_Return, XK_KP_Enter, XK_Escape, XK_Down, XK_Up, XK_Next,
+                                 XK_Prior, XK_Tab, XK_BackSpace, XK_Delete, XK_b}) {
+            const bool same = !press(app, app.find_->window(), key, modifier) &&
+                              app.find_->is_open() && list.query() == query &&
+                              list.highlighted() == highlight && list.filter() == filter &&
+                              app.model_.selection == chosen && same_view(app.model_.camera, view);
+            if (!same)
+                std::printf("in Find, %s with modifiers %#x did something\n", XKeysymToString(key),
+                            modifier);
+            nothing = nothing && same;
+        }
+    return nothing;
+}
+
 } // namespace
 
 int main() {
@@ -118,10 +143,17 @@ int main() {
 
     // In Find, letters are text, Escape closes Find only, and modified letters type nothing.
     CHECK(!press(app, globe, XK_f) && app.find_->is_open());
+    CHECK(!press(app, find, XK_Next) && app.find_->list().highlighted() > 0); // room to move
+    CHECK(modified_keys_do_nothing_in_find(app));
+    CHECK(!press(app, find, XK_Prior) && app.find_->list().highlighted() == 0);
     for (const KeySym letter : {XK_q, XK_a, XK_t, XK_a, XK_r})
         CHECK(!press(app, find, letter));
-    CHECK(!press(app, find, XK_b, Mod1Mask) && !press(app, find, XK_b, ControlMask));
     CHECK(app.find_->list().query() == "qatar");
+    CHECK(modified_keys_do_nothing_in_find(app));
+    // Caps Lock and Num Lock are not such modifiers, and the plain keys still work.
+    CHECK(!press(app, find, XK_BackSpace, LockMask | Mod2Mask));
+    CHECK(app.find_->list().query() == "qata");
+    CHECK(!press(app, find, XK_r) && app.find_->list().query() == "qatar");
     CHECK(!press(app, find, XK_Return) && app.info_.card().title == "Qatar");
     CHECK(!press(app, find, XK_Escape) && !app.find_->is_open());
 

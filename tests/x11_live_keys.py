@@ -135,14 +135,14 @@ class Session:
         X.XSync(self.display, 0)
         time.sleep(0.15)
 
-    def picture(self):
-        window = self.window(GLOBE)
+    def picture(self, window=None):
+        window = window or self.window(GLOBE)
         root, x, y, width, height, border, depth = UL(), I(), I(), U(), U(), U(), U()
         X.XGetGeometry(self.display, window, *map(C.byref, (root, x, y, width, height, border,
                                                             depth)))
         image = X.XGetImage(self.display, window, 0, 0, width, height, ~0 & (2**64 - 1), 2)
         if not image:
-            raise SystemExit("could not capture the globe window")
+            raise SystemExit("could not capture the window")
         return C.string_at(image.contents.data,
                            image.contents.bytes_per_line * image.contents.height)
 
@@ -207,6 +207,14 @@ def run(program, managed, layouts):
                s.until(lambda: s.focus() == s.window(FIND), 3))
         for letter in "qatar":
             s.key(letter)
+        window = s.window(FIND)
+        globe, listed = s.settled(), s.picture(window)
+        # Not Alt-Tab or Alt-Escape: window managers take those. test_x11_keys has all of them.
+        for name, held in (("Return", "Alt_L"), ("Return", "Control_L"), ("Escape", "Control_L"),
+                           ("BackSpace", "Control_L"), ("Tab", "Control_L")):
+            s.key(name, held)
+            report("CHECK", f"{held}-{name} does nothing in Find",
+                   mapped(s, FIND) and s.picture(window) == listed and s.settled() == globe)
         s.key("Return")
         s.key("Escape")
         report("CHECK", "Escape closes Find", s.running() and not mapped(s, FIND))
