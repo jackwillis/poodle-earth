@@ -79,7 +79,7 @@ int main() {
     CHECK(calls == 6);
 
     for (std::size_t i = 0; i < large_output.size(); ++i) {
-        many[i] = at(24 + static_cast<int>(i % 7) * 10, 32 + static_cast<int>(i / 7) * 10, "p", 0,
+        many[i] = at(32 + static_cast<int>(i % 13) * 5, 24 + static_cast<int>(i / 13) * 8, "p", 0,
                      LabelRole::point);
     }
     calls = 0;
@@ -102,8 +102,8 @@ int main() {
         for (std::size_t i = 0; i < expected.size(); ++i)
             CHECK(sticky[i] == expected[i]);
     }
-    // A listed candidate also keeps its slot under the cap: with 33 equal points and room for 32,
-    // listing the 33rd places it and drops the 32nd instead.
+    // A listed candidate also keeps its slot under the cap: with one more equal point than the
+    // cap, listing the last places it and drops the one before it instead.
     {
         const std::array<std::size_t, 1> keep{kMaxPlacedLabels};
         CHECK(place_labels(camera, std::span(many).first(kMaxPlacedLabels + 1), measure, &calls,
