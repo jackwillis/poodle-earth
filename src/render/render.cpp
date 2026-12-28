@@ -208,6 +208,38 @@ void draw_atlas_layer(Framebuffer& fb, const Camera& cam, const Atlas& atlas, At
     }
 }
 
+// Fills the unit vector of every point and the cap of every line. Returns the end of the vectors.
+Vec3* build_lines(const Atlas& atlas, Vec3* out, PolylineCap* caps) {
+    AtlasCursor cursor;
+    AtlasPolyline line{AtlasLayer::Coastline, 0, nullptr};
+    while (atlas.next(cursor, line)) {
+        const Vec3* first = out;
+        Vec3 sum{};
+        for (std::uint16_t i = 0; i < line.point_count; ++i) {
+            *out = to_unit_vector(line.point(i));
+            sum = sum + *out++;
+        }
+        PolylineCap cap{{0.0, 0.0, 0.0}, 1.0};
+        const double sum2 = dot(sum, sum);
+        if (sum2 > 1e-24) {
+            cap.axis = sum * (1.0 / std::sqrt(sum2));
+            double min_cos = 1.0;
+            for (std::uint16_t i = 0; i < line.point_count; ++i) {
+                min_cos = std::min(min_cos, dot(cap.axis, first[i]));
+            }
+            if (min_cos > 0.0) {
+                cap.sin_radius = std::sqrt(std::max(0.0, 1.0 - min_cos * min_cos));
+            }
+        }
+        caps[cursor.index - 1] = cap;
+    }
+    return out;
+}
+
+bool rivers_visible(const Camera& camera, const Scene& scene, const Layers& layers) {
+    return layers.rivers && scene.rivers() != nullptr && camera.radius_px >= kRiverMinRadiusPx;
+}
+
 } // namespace
 
 std::optional<Scene> Scene::create(const Atlas& atlas, MemoryLedger* ledger) {
@@ -231,30 +263,7 @@ std::optional<Scene> Scene::create(const Atlas& atlas, MemoryLedger* ledger) {
         caps_charge =
             MemoryCharge(*ledger, MemoryCategory::Scene,
                          static_cast<std::size_t>(atlas.polyline_count()) * sizeof(PolylineCap));
-    Vec3* out = storage.get();
-    AtlasCursor cursor;
-    AtlasPolyline line{AtlasLayer::Coastline, 0, nullptr};
-    while (atlas.next(cursor, line)) {
-        Vec3* first = out;
-        Vec3 sum{};
-        for (std::uint16_t i = 0; i < line.point_count; ++i) {
-            *out = to_unit_vector(line.point(i));
-            sum = sum + *out++;
-        }
-        PolylineCap cap{{0.0, 0.0, 0.0}, 1.0};
-        const double sum2 = dot(sum, sum);
-        if (sum2 > 1e-24) {
-            cap.axis = sum * (1.0 / std::sqrt(sum2));
-            double min_cos = 1.0;
-            for (std::uint16_t i = 0; i < line.point_count; ++i) {
-                min_cos = std::min(min_cos, dot(cap.axis, first[i]));
-            }
-            if (min_cos > 0.0) {
-                cap.sin_radius = std::sqrt(std::max(0.0, 1.0 - min_cos * min_cos));
-            }
-        }
-        caps[cursor.index - 1] = cap;
-    }
+    Vec3* out = build_lines(atlas, storage.get(), caps.get());
     for (int p = 0; p < kParallels; ++p) {
         for (int s = 0; s < kParallelSamples; ++s) {
             *out++ = parallel_point(p, s);
@@ -269,23 +278,57 @@ std::optional<Scene> Scene::create(const Atlas& atlas, MemoryLedger* ledger) {
                  std::move(caps_charge));
 }
 
+bool Scene::add_rivers(const Atlas& rivers, MemoryLedger* ledger) {
+    if (rivers_)
+        return false;
+    const std::size_t points = rivers.point_count();
+    const std::size_t lines = rivers.polyline_count();
+    std::unique_ptr<Vec3[]> vertices(new (std::nothrow) Vec3[points]);
+    std::unique_ptr<PolylineCap[]> caps;
+    if (vertices)
+        caps.reset(new (std::nothrow) PolylineCap[lines]);
+    if (!vertices || !caps) {
+        if (ledger != nullptr)
+            ledger->allocation_failed(MemoryCategory::Scene);
+        return false;
+    }
+    MemoryCharge vertices_charge, caps_charge;
+    if (ledger != nullptr) {
+        vertices_charge = MemoryCharge(*ledger, MemoryCategory::Scene, points * sizeof(Vec3));
+        caps_charge = MemoryCharge(*ledger, MemoryCategory::Scene, lines * sizeof(PolylineCap));
+    }
+    build_lines(rivers, vertices.get(), caps.get());
+    rivers_.emplace(Rivers{rivers, std::move(vertices_charge), std::move(caps_charge),
+                           std::move(vertices), std::move(caps)});
+    return true;
+}
+
 Scene& Scene::operator=(Scene&& other) noexcept {
     if (this != &other) {
         // Free replaced storage before releasing its charges, including cross-ledger moves.
         storage_.reset();
         caps_.reset();
+        rivers_.reset();
         storage_charge_ = std::move(other.storage_charge_);
         caps_charge_ = std::move(other.caps_charge_);
         atlas_ = other.atlas_;
         storage_ = std::move(other.storage_);
         caps_ = std::move(other.caps_);
+        if (other.rivers_) {
+            rivers_.emplace(std::move(*other.rivers_));
+            other.rivers_.reset();
+        }
     }
     return *this;
 }
 
 std::size_t Scene::bytes() const {
     return (static_cast<std::size_t>(atlas_.point_count()) + kGraticulePoints) * sizeof(Vec3) +
-           static_cast<std::size_t>(atlas_.polyline_count()) * sizeof(PolylineCap);
+           static_cast<std::size_t>(atlas_.polyline_count()) * sizeof(PolylineCap) +
+           (rivers_ ? static_cast<std::size_t>(rivers_->atlas.point_count()) * sizeof(Vec3) +
+                          static_cast<std::size_t>(rivers_->atlas.polyline_count()) *
+                              sizeof(PolylineCap)
+                    : 0);
 }
 
 Palette palette_for_style(Palette palette, TerrainStyle style) {
@@ -294,6 +337,7 @@ Palette palette_for_style(Palette palette, TerrainStyle style) {
         palette.coastline = rgb565(80, 118, 104);
         palette.border = rgb565(158, 148, 132);
         palette.graticule = rgb565(120, 168, 206);
+        palette.river = rgb565(58, 118, 182); // darker than the ocean, so that it shows on land
     }
     return palette;
 }
@@ -331,6 +375,14 @@ RenderStats render_globe(Framebuffer& fb, const Camera& camera, const Scene& sce
     const auto vertex = [vertices](const AtlasPolyline&, std::uint32_t first, std::uint16_t i) {
         return vertices[first + i];
     };
+    if (rivers_visible(camera, scene, layers)) {
+        const Vec3* points = scene.river_vertices();
+        const auto river_vertex = [points](const AtlasPolyline&, std::uint32_t first,
+                                           std::uint16_t i) { return points[first + i]; };
+        for (const auto layer : {AtlasLayer::River, AtlasLayer::LakeLine})
+            draw_atlas_layer(fb, camera, *scene.rivers(), layer, palette.river, stats, river_vertex,
+                             cull_polylines ? scene.river_caps() : nullptr, chord_px);
+    }
     if (layers.coastlines) {
         draw_atlas_layer(fb, camera, scene.atlas(), AtlasLayer::Coastline, palette.coastline, stats,
                          vertex, cull_polylines ? scene.caps() : nullptr, chord_px);
@@ -374,6 +426,7 @@ RefinementJob::RefinementJob(const Camera& camera, const Scene& scene, const Pal
     : camera_(camera), scene_(&scene), palette_(palette), layers_(layers), quality_(quality),
       generation_(generation) {
     palette_ = palette_for_style(palette_, quality_.terrain_style);
+    draw_rivers_ = rivers_visible(camera_, scene, layers_);
     if (quality_.terrain && terrain != nullptr) {
         terrain_ = terrain;
         terrain_token_ = terrain_->claim();
@@ -384,11 +437,14 @@ RefinementJob::RefinementJob(const Camera& camera, const Scene& scene, const Pal
     if (terrain_ != nullptr && quality_.lines_first) {
         line_layer_ = Framebuffer::create(camera_.width, camera_.height);
         if (line_layer_.has_value()) {
+            // Rivers can add enough pixels to overflow a list of a sixteenth of the frame, and the
+            // scan that replaces it costs half as much again as a whole settle.
+            const std::size_t share = draw_rivers_ ? 8 : 16;
             line_list_capacity_ =
                 quality_.line_list_limit != 0
                     ? quality_.line_list_limit
                     : std::max<std::size_t>(256, static_cast<std::size_t>(camera_.width) *
-                                                     camera_.height / 16);
+                                                     camera_.height / share);
             line_list_.reset(new (std::nothrow) std::uint32_t[line_list_capacity_]);
             if (line_list_ == nullptr)
                 line_list_capacity_ = 0; // the composite scans the whole layer instead
@@ -428,6 +484,7 @@ double RefinementJob::progress() const {
     case Phase::ClearLineLayer:
     case Phase::Parallels:
     case Phase::Meridians:
+    case Phase::Rivers:
     case Phase::Coastlines:
     case Phase::Borders:
         return lines_first ? 0.03 : 0.08; // clearing and the line layer: short
@@ -677,6 +734,8 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
             const int lines = parallels ? kParallels : kMeridians;
             if (!layers_.graticule || grid_segment_ == lines * (samples - 1)) {
                 phase_ = next(phase_);
+                if (phase_ == Phase::Rivers && !draw_rivers_)
+                    phase_ = Phase::Coastlines;
                 grid_segment_ = 0;
                 continue;
             }
@@ -694,9 +753,12 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                          stats_, quality_.max_chord_px);
             }
             ++grid_segment_;
-        } else if (phase_ == Phase::Coastlines || phase_ == Phase::Borders) {
+        } else if (phase_ == Phase::Rivers || phase_ == Phase::Coastlines ||
+                   phase_ == Phase::Borders) {
+            const bool river = phase_ == Phase::Rivers;
             const bool coast = phase_ == Phase::Coastlines;
-            if ((coast && !layers_.coastlines) || (!coast && !layers_.borders)) {
+            const Atlas& lines = river ? *scene_->rivers() : scene_->atlas();
+            if (!river && ((coast && !layers_.coastlines) || (!coast && !layers_.borders))) {
                 phase_ = next(phase_);
                 cursor_ = {};
                 segment_ = 0;
@@ -705,14 +767,14 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
             if (segment_ == 0) {
                 const auto index = cursor_.index;
                 line_first_ = cursor_.first_point;
-                if (!scene_->atlas().next(cursor_, line_)) {
+                if (!lines.next(cursor_, line_)) {
                     phase_ = next(phase_);
                     cursor_ = {};
                     continue;
                 }
-                if (line_.layer != (coast ? AtlasLayer::Coastline : AtlasLayer::Border))
+                if (!river && line_.layer != (coast ? AtlasLayer::Coastline : AtlasLayer::Border))
                     continue;
-                const auto& cap = scene_->caps()[index];
+                const auto& cap = (river ? scene_->river_caps() : scene_->caps())[index];
                 if (dot(cap.axis, camera_.forward) < -cap.sin_radius - 1e-12) {
                     ++stats_.polylines_culled;
                     continue;
@@ -723,14 +785,19 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                 }
                 segment_ = 1;
             } else {
-                const Vec3* points = scene_->vertices() + line_first_;
+                const Vec3* points =
+                    (river ? scene_->river_vertices() : scene_->vertices()) + line_first_;
                 const Vec3 a = to_camera_space(camera_, points[segment_ - 1]);
                 const Vec3 b = to_camera_space(camera_, points[segment_]);
                 if (arc_misses_band(camera_, a, b, result.first_row, result.end_row)) {
                     ++stats_.segments_skipped;
                 } else {
-                    draw_arc(lines_drawing_ ? *line_layer_ : fb, camera_, a, b,
-                             coast ? palette_.coastline : palette_.border, stats_,
+                    Rgb565 color = palette_.border;
+                    if (river)
+                        color = palette_.river;
+                    else if (coast)
+                        color = palette_.coastline;
+                    draw_arc(lines_drawing_ ? *line_layer_ : fb, camera_, a, b, color, stats_,
                              quality_.max_chord_px);
                 }
                 if (++segment_ == line_.point_count)

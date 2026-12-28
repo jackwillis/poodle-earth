@@ -41,7 +41,8 @@ struct RenderQuality {
     // frame after every terrain pass, so they are visible from the first presented frame. The
     // settled pixels are identical. Replaces the paced line reveal.
     bool lines_first = false;
-    // Entries in the line-pixel list the composites use (0: a sixteenth of the frame). A view with
+    // Entries in the line-pixel list the composites use (0: a sixteenth of the frame, or an
+    // eighth when rivers are drawn). A view with
     // more line pixels falls back to scanning the layer; tests set it small to exercise that.
     std::size_t line_list_limit = 0;
     // render_globe only: draw the layers over what the frame already holds (no clear, no ocean),
@@ -55,12 +56,14 @@ struct Palette {
     Rgb565 graticule;
     Rgb565 coastline;
     Rgb565 border;
+    Rgb565 river = rgb565(110, 168, 222); // drawn only when a Scene has river lines
 };
 
 struct Layers {
     bool graticule = true;
     bool coastlines = true;
     bool borders = true;
+    bool rivers = true; // no effect unless the Scene has river lines
 };
 
 // What a frame cost, in countable terms (not time; timing belongs to the platform layer).
@@ -97,7 +100,8 @@ struct PolylineCap {
 // MHz G4 spends over 100 ns per sin/cos). Costs 24 bytes per atlas vertex, about 32 KB for
 // the graticule, and sizeof(PolylineCap) per atlas polyline.
 //
-// Holds the Atlas view, so the atlas bytes must outlive the Scene.
+// Holds the Atlas view, so the atlas bytes must outlive the Scene. The same goes for the bytes of
+// river lines, if any.
 class Scene {
   public:
     // Up-front geometry and caps; nullopt on failure.
@@ -109,6 +113,14 @@ class Scene {
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
     ~Scene() = default;
+
+    // EXPERIMENT (#31, #53): adds the lines of a file read by Atlas::parse_rivers(). Allocates 24
+    // bytes a point and a cap a line, charged to the scene's ledger. False, with the scene and
+    // what it draws unchanged, if the memory cannot be had or the scene already has rivers.
+    [[nodiscard]] bool add_rivers(const Atlas& rivers, MemoryLedger* ledger = nullptr);
+    const Atlas* rivers() const { return rivers_ ? &rivers_->atlas : nullptr; }
+    const Vec3* river_vertices() const { return rivers_ ? rivers_->vertices.get() : nullptr; }
+    const PolylineCap* river_caps() const { return rivers_ ? rivers_->caps.get() : nullptr; }
 
     const Atlas& atlas() const { return atlas_; }
     const Vec3* vertices() const { return storage_.get(); } // atlas point order
@@ -128,7 +140,18 @@ class Scene {
     MemoryCharge storage_charge_, caps_charge_;
     std::unique_ptr<Vec3[]> storage_; // atlas vertices, then graticule samples
     std::unique_ptr<PolylineCap[]> caps_;
+    struct Rivers {
+        Atlas atlas;
+        MemoryCharge vertices_charge, caps_charge;
+        std::unique_ptr<Vec3[]> vertices;
+        std::unique_ptr<PolylineCap[]> caps;
+    };
+    std::optional<Rivers> rivers_;
 };
+
+// Rivers are drawn from this globe radius on, so that the whole globe keeps its plain outlines.
+// Provisional: chosen from host pictures and host timing only.
+constexpr double kRiverMinRadiusPx = 300.0;
 
 // Clears the framebuffer and draws using cached vectors. Disable culling for reference checks.
 RenderStats render_globe(Framebuffer& fb, const Camera& camera, const Scene& scene,
@@ -204,11 +227,12 @@ class RefinementJob {
         ProjectCorners = -2, // terrain: project every cell corner, a few per step
         BoundCells = -1,     // terrain: bound each cell's 16-row slices and give it a ring
         Clear = 0,           // background and ocean, a row at a time
-        Parallels = 1,       // graticule, then coastlines, then borders (the lines pass)
+        Parallels = 1,       // graticule, rivers, coastlines, then borders (the lines pass)
         Meridians = 2,
-        Coastlines = 3,
-        Borders = 4,
-        Done = 5,
+        Rivers = 3, // skipped, with no work unit of its own, when no rivers are drawn
+        Coastlines = 4,
+        Borders = 5,
+        Done = 6,
         RingPass = 7,         // the 16 ring passes and the limb pass
         RestoreUncovered = 9, // after a preserved bitmap: coarse leftovers back to the ocean
         Composite = 10,       // the line layer over the frame, from the pixel list
@@ -218,6 +242,7 @@ class RefinementJob {
     };
     static Phase next(Phase phase) { return static_cast<Phase>(static_cast<int>(phase) + 1); }
     Phase phase_ = Phase::Clear;
+    bool draw_rivers_ = false;
     int grid_segment_ = 0;
     std::optional<Framebuffer> line_layer_; // lines_first: key-colored except where a line is
     // Where the line layer has a line: (row << 16 | column), so each composite touches only those
@@ -230,7 +255,7 @@ class RefinementJob {
     std::size_t stamp_pos_ = 0; // entries (or rows, in the fallback) already composited this stamp
     Framebuffer* snapshot_ = nullptr;
     bool snapshot_taken_ = false;
-    bool lines_drawing_ = false;          // phases 1-4 currently draw into line_layer_
+    bool lines_drawing_ = false;          // phases 1-5 currently draw into line_layer_
     Phase after_stamp_ = Phase::RingPass; // where Composite goes next
     AtlasCursor cursor_{};
     AtlasPolyline line_{AtlasLayer::Coastline, 0, nullptr};

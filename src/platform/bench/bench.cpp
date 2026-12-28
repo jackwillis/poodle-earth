@@ -3,8 +3,8 @@
 // Headless benchmark: replays a recorded message trace through update() and render_globe(),
 // timing each frame, and prints one JSON object. No display, window system or network.
 //
-//   globe-bench [--atlas FILE] [--elevation FILE] [--size WxH] [--repeat N] [--convert] [--layers
-//   gcb] [--reference] TRACE
+//   globe-bench [--atlas FILE] [--elevation FILE] [--rivers FILE] [--size WxH] [--repeat N]
+//   [--convert] [--layers gcb] [--reference] TRACE
 //
 // The embedded atlas is used unless --atlas is given. With --convert each frame is also packed
 // into a 32-bit X-style pixel layout, to include that cost. With --layers, only the listed layers
@@ -78,6 +78,7 @@ PixelFormat host_x_format() {
 int main(int argc, char** argv) {
     const std::uint64_t t_start = monotonic_ns();
     const char* atlas_path = nullptr;
+    const char* rivers_path = nullptr;
     std::array<const char*, 3> elevation_paths{};
     unsigned elevation_count = 0;
     const char* dump_path = nullptr;
@@ -94,6 +95,8 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--atlas") == 0 && i + 1 < argc) {
             atlas_path = argv[++i];
+        } else if (std::strcmp(argv[i], "--rivers") == 0 && i + 1 < argc) {
+            rivers_path = argv[++i];
         } else if (std::strcmp(argv[i], "--elevation") == 0 && i + 1 < argc) {
             if (elevation_count == elevation_paths.size())
                 return 2;
@@ -190,11 +193,20 @@ int main(int argc, char** argv) {
 
     MemoryLedger memory; // outlives the instrumented scene and primary framebuffer
     const std::uint64_t t_scene0 = monotonic_ns();
-    const auto scene = Scene::create(*atlas, &memory);
+    auto scene = Scene::create(*atlas, &memory);
     const std::uint64_t t_scene1 = monotonic_ns();
     if (!scene) {
         std::fprintf(stderr, "scene allocation failed\n");
         return 2;
+    }
+    std::vector<std::uint8_t> rivers_file;
+    if (rivers_path != nullptr) {
+        const bool found = read_file(rivers_path, rivers_file);
+        const auto rivers = Atlas::parse_rivers(rivers_file.data(), rivers_file.size(), &err);
+        if (!found || !rivers || !scene->add_rivers(*rivers, &memory)) {
+            std::fprintf(stderr, "cannot use rivers %s: %s\n", rivers_path, atlas_error_name(err));
+            return 2;
+        }
     }
     ElevationPacks packs;
     if (!packs.initialize(kEmbeddedElevationData, kEmbeddedElevationSize))

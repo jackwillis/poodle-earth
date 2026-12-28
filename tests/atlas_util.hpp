@@ -43,7 +43,8 @@ inline void refresh_crc(Bytes& b) {
     }
 }
 
-inline Bytes make_atlas(const std::vector<Poly>& polys, const std::string& text) {
+inline Bytes make_atlas(const std::vector<Poly>& polys, const std::string& text,
+                        std::uint16_t version = 1) {
     Bytes body;
     std::uint32_t n = 0;
     for (const Poly& p : polys) {
@@ -60,7 +61,7 @@ inline Bytes make_atlas(const std::vector<Poly>& polys, const std::string& text)
     }
     body.insert(body.end(), text.begin(), text.end());
     Bytes out = {'G', 'A', 'T', 'L'};
-    put16(out, 1);
+    put16(out, version);
     put16(out, 0);
     put32(out, static_cast<std::uint32_t>(polys.size()));
     put32(out, n);
