@@ -20,8 +20,8 @@ class Places {
     std::uint32_t qid(std::uint32_t id) const;
     LatLon point(std::uint32_t id) const;
     std::string_view name(std::uint32_t id) const;
-    // Population tier: 0 is the largest cities, kLastPlaceTier the smallest. GPLC v1 packs carry
-    // no tiers, so every place reports the last one.
+    // Size class for the zoom: 0 shows first, kLastPlaceTier last (place-format.md). GPLC v1 packs
+    // carry no tiers, so every place reports the last one.
     std::uint8_t tier(std::uint32_t id) const;
     bool has_tiers() const { return has_tiers_; }
     // One candidate per place, in pack order, for the label placer: beside its dot, priority by

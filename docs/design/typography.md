@@ -58,7 +58,7 @@ names on maps* is the reference to read next, and I have not read it directly):
 | Looks palette, readouts, status, diagnostics | A, B | Helvetica, or the system font where native | system | Coordinates and measurements |
 | Countries | C | Helvetica Bold | 10 | Duck city dots. Built in #185 and #219 |
 | National capitals | C | Helvetica Bold plus a square marker | 10 | Weight alone is subtle at 9 px, so pair it with a symbol. Not built |
-| Large cities (population tiers 0 and 1) | C | Helvetica | 10 | Beside the dot. Built in #219 |
+| Large cities (tiers 0 and 1) | C | Helvetica | 10 | Beside the dot. Built in #219 |
 | Smaller cities (tiers 2 and 3) | C | Helvetica | 9 | Appear as the view zooms in. Built in #219 |
 | Oceans | C | Palatino Italic | 12 | Letterspaced where the platform allows. Not built |
 | Seas, gulfs, bays | C | Palatino Italic | 10 | Not built (#92) |
