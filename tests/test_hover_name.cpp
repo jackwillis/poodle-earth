@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
     const auto turned = *turned_result;
     CHECK(!hover_city(overlays, turned, alpha, {}));
     // Measuring owns the pointer: no names.
-    CHECK(!hover_city(overlays, camera, bravo, drawn, true));
+    CHECK(!hover_city(overlays, camera, bravo, drawn, {}, true));
     CHECK(hover_city(overlays, camera, bravo, drawn) == 1);
 
     // Selection transitions through click(): one place dot inside the test country (id 2).
