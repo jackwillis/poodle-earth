@@ -86,7 +86,7 @@ int main() {
         // Keys sent to the globe after that are its shortcuts again.
         queue_text(app, app.win_, "h");
         CHECK(!drain(app));
-        CHECK(app.help_shown_ && query(app) == "qatar");
+        CHECK(app.model_.information.controls && query(app) == "qatar");
         queue_text(app, app.win_, "q");
         CHECK(drain(app));
     }
@@ -109,12 +109,12 @@ int main() {
         queue_key(app, app.win_, XK_Escape);
         queue_text(app, app.win_, "h");
         CHECK(!drain(app));
-        CHECK(!app.find_->is_open() && app.help_shown_);
+        CHECK(!app.find_->is_open() && app.model_.information.controls);
         queue_text(app, app.win_, "f");
         queue_click(app, app.win_);
         queue_text(app, app.win_, "h");
         CHECK(!drain(app));
-        CHECK(app.find_->is_open() && query(app).empty() && !app.help_shown_);
+        CHECK(app.find_->is_open() && query(app).empty() && !app.model_.information.controls);
     }
     {
         // A window manager that takes its time: the window cannot be seen, so Find cannot ask for

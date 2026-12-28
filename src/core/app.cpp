@@ -351,6 +351,7 @@ void set_shown(Model& model, SetShown message, Effects& fx) {
     };
     View& view = model.view;
     Information& info = model.information;
+    const bool was_open = info.open;
     switch (message.which) {
     case Shown::Night:
         fx.recompose = set(view.night);
@@ -385,14 +386,16 @@ void set_shown(Model& model, SetShown message, Effects& fx) {
         info.open = info.open || info.controls; // the reader asked for something in the pane
         break;
     }
+    info.request += info.open != was_open ? 1U : 0U;
 }
-// The layout the front end has now. A refusal withdraws the request, so that what the reader asked
-// for and what they see agree again.
+// The layout the front end has now. A refusal withdraws the request it answers, so that what the
+// reader asked for and what they see agree again. A later request, also for the same layout,
+// stands.
 void settle_information(Information& info, InformationSettled message, Effects& fx) {
     if (message.accepted) {
         info.shown = message.wanted;
         fx.information = info.open != info.shown; // asked for the opposite since: lay out again
-    } else if (message.wanted == info.open && info.open != info.shown) {
+    } else if (message.request == info.request && info.open != info.shown) {
         info.open = info.shown;
         info.controls = info.controls && info.open;
         fx.information = true;
