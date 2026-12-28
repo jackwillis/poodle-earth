@@ -76,11 +76,16 @@ def read_reviewed(path):
     the last value and drop the other without a word."""
     return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique_keys)
 
+def packed_name(name):
+    """A name as the pack holds it: ASCII, with accents dropped."""
+    return unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode()
+
 def display_names(records, document):
-    """The name shown for each DBF record. Every reviewed entry must match exactly one record."""
+    """The name shown for each DBF record, as the pack holds it. Every reviewed entry must match exactly
+    one record and change its name, and no two records may end with the same name."""
     if document.get('format') != 'Poodle Earth country names, version 1':
         raise ValueError('country names: format')
-    shown = [record['ADMIN'] for record in records]
+    shown = [packed_name(record['ADMIN']) for record in records]
     named = set()
     for entry in document['names']:
         if set(entry) != {'admin', 'ne_id', 'wikidata', 'name', 'reason', 'review'} or \
@@ -91,10 +96,16 @@ def display_names(records, document):
                     (entry['admin'], str(entry['ne_id']), entry['wikidata'])]
         if len(found) != 1 or found[0] in named:
             raise ValueError(f'country names: {entry["admin"]!r} does not match one record')
-        if entry['name'] in shown:
-            raise ValueError(f'country names: {entry["name"]!r} is already a name')
+        name = packed_name(entry['name'])
+        if not name.strip() or name == packed_name(entry['admin']):
+            raise ValueError(f'country names: {entry["name"]!r} leaves no name or changes nothing in the pack')
         named.add(found[0])
-        shown[found[0]] = entry['name']
+        shown[found[0]] = name
+    owners = {}
+    for record, name in zip(records, shown):
+        if name in owners:
+            raise ValueError(f'country names: {owners[name]!r} and {record["ADMIN"]!r} would both be {name!r}')
+        owners[name] = record['ADMIN']
     return shown
 
 def read_source(path, attributes=None):
@@ -124,8 +135,7 @@ def read_source(path, attributes=None):
         row = dbf[len(result)]
         if attributes is not None:
             attributes.append(row)
-        name=unicodedata.normalize('NFKD',names[len(result)]).encode('ascii','ignore').decode()
-        result.append((name,rings))
+        result.append((names[len(result)],rings))
     if len(result)!=len(dbf): raise ValueError('record count')
     return result
 
@@ -240,7 +250,7 @@ def facts_source(attributes, pack, review):
             if any(not 32 <= ord(c) <= 126 or c in '"\\' for c in value):
                 raise ValueError(f'review row {row}: {name} is not plain ASCII')
             values.append(f'"{value}"')
-        title = unicodedata.normalize('NFKD', record['ADMIN']).encode('ascii', 'ignore').decode()
+        title = packed_name(record['ADMIN'])
         lines.append(f'    {{{row}, {", ".join(values)}}}, // {title}')
     return '\n'.join(lines + ['};', ''])
 

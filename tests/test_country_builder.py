@@ -73,6 +73,20 @@ for field,value in [('ADMIN','Tanzania, United Republic of'),('NE_ID','2'),('WIK
 refuses(lambda n:n['names'].append(dict(n['names'][0],name='TZ')))  # two names for one record
 refuses(lambda n:n['names'][0].update(name='Kenya'))             # another country's name
 refuses(lambda n:n['names'][0].update(name='United Republic of Tanzania'))  # changes nothing
+# The pack drops accents, so names are compared as the pack holds them.
+refuses(lambda n:n['names'][0].update(name='K\u00e9nya'))
+refuses(lambda n:n['names'][0].update(name='Ke\u0301nya'))
+refuses(lambda n:n['names'][0].update(name='Kenya'),[{**records[0],'ADMIN':'K\u00e9nya'},records[1]])
+refuses(lambda n:n['names'][0].update(name='Unit\u00e9d Republic of Tanzania'))  # changes nothing in the pack
+refuses(lambda n:n['names'][0].update(name='\u0416'))              # nothing is left of it
+# Two entries cannot give one name either, and the order of the entries does not matter.
+other=dict(names['names'][0],admin='Kenya',ne_id=1,wikidata='Q114',name='T\u00e1nzania')
+for at in (0,1):refuses(lambda n:n['names'].insert(at,other))
+# A name that another entry has freed can be used, in either order.
+for at in (0,1):
+    both=copy.deepcopy(names);both['names'][0]['name']='Kenya';both['names'].insert(at,dict(other,name='Uganda'))
+    assert m.display_names(records,both)==['Uganda','Kenya']
+assert m.packed_name("C\u00f4te d'Ivoire")=="Cote d'Ivoire"
 refuses(lambda n:n['names'][0].update(reason=' '))
 refuses(lambda n:n['names'][0].pop('review'))
 refuses(lambda n:n['names'][0].update(note='x'))
