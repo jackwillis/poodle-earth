@@ -39,13 +39,14 @@ int main() {
     // A moment that is not half of a pair has nothing to say about a difference.
     TimingLog log;
     log.start(0, 0);
-    CHECK(log_window_record(log, 5, WindowMoment::Settled, true, false, globe, WindowRows{}, 90));
-    CHECK(log.pending().find("\"moment\":\"settled\",\"read\":true,\"held\":false,\"rows\":5") !=
-          std::string_view::npos);
+    CHECK(log_window_record(log, 5, {WindowMoment::Settled, 12, false, false, 3}, true, globe,
+                            WindowRows{}, 90));
+    CHECK(log.pending().find("\"moment\":\"settled\",\"line\":12,\"read\":true,\"held\":false,"
+                             "\"owed\":false,\"width\":3,\"rows\":5") != std::string_view::npos);
     CHECK(log.pending().find("changed") == std::string_view::npos);
     log.clear_pending();
-    CHECK(log_window_record(log, 6, WindowMoment::Uncovered, true, true, picture({1, 9, 3, 8, 5}),
-                            globe, 90));
+    CHECK(log_window_record(log, 6, {WindowMoment::Uncovered, 13, true, true, 3}, true,
+                            picture({1, 9, 3, 8, 5}), globe, 90));
     CHECK(log.pending().ends_with("\"read_us\":90,\"changed\":2,\"first\":1,\"last\":3}\n"));
     return TEST_MAIN_RESULT();
 }

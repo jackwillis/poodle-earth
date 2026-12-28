@@ -375,6 +375,7 @@ void test_timing() {
                 if (const auto* time = message_time(*step.msg))
                     CHECK(*time == now);
                 at.push_back(now);
+                CHECK(step.line == at.size()); // the window check names its scenario by it
                 now += slow;
             }
         }
