@@ -33,6 +33,8 @@ class RefineRunner {
     void set_scene(const Scene& scene) { scene_ = &scene; }
     // City markers drawn after each finished band; null (the default) draws none.
     void set_places(const PlaceScene* places) { places_ = places; }
+    // #346 experiment: also draw the markers on each frame of a held drag. Off by default.
+    void set_drag_places(bool on) { drag_places_ = on; }
     void enable_preview(bool on) { preview_enabled_ = on; }
 
     // The model asked for a refinement (Effects::refine): build its job. `fb` is the frame it will
@@ -66,6 +68,7 @@ class RefineRunner {
   private:
     const Scene* scene_ = nullptr;
     const PlaceScene* places_ = nullptr;
+    bool drag_places_ = false;
     std::optional<RefinementJob> job_;
     unsigned job_level_ = 0;     // the model's refine_level when the job started
     bool outcome_taken_ = false; // take_outcome() already reported the job's end

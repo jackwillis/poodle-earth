@@ -90,6 +90,10 @@ bool RefineRunner::render_moving(Framebuffer& fb, const Model& model, TerrainSce
     preview_shown_ = false;
     render_globe(fb, model.camera, *scene_, kDefaultPalette, effective_layers(model), true,
                  quality_for(model), terrain);
+    // Not on a zoom preview: refinement draws over that frame without clearing it first, so a
+    // marker at the rim could stay behind.
+    if (drag_places_ && places_ != nullptr && presentation_held(model))
+        places_->draw(fb, model.camera);
     return false;
 }
 } // namespace globe

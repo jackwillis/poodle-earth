@@ -218,5 +218,99 @@ int main() {
         camera, sources, std::nullopt, {.countries = true, .cities = true}, measuring, {}, buffers,
         std::span<PlacedLabel>(shown).first(kMaxMapNames - 1));
     CHECK(cramped.countries == 0 && cramped.large_cities == 0);
+
+    // Names that follow a held drag between choices (#346 experiment), from a whole globe to a
+    // regional view: every one stays with its place, none covers another, and a name is dropped
+    // only for leaving the view or for one that goes ahead of it.
+    std::size_t moved_cities = 0, dropped_for_country = 0;
+    for (const double radius : {202.0, 408.0, 900.0, 2000.0})
+        for (int lon = -180; lon < 180; lon += 30) {
+            const auto from = view_at(20, lon, radius);
+            const double step = 6 * 57.3 / radius; // about 6 pixels a frame
+            const auto frame = place(from, {.countries = true, .cities = true}, shown);
+            const auto total = frame.countries + frame.large_cities + frame.small_cities;
+            const auto before = shown;
+            for (int n = 1; n <= 3; ++n) {
+                const auto to = view_at(20, lon + n * step, radius);
+                held = before;
+                const auto now = reattach_map_names(from, to, sources, frame, held);
+                const auto left = now.countries + now.large_cities + now.small_cities;
+                CHECK(!now.key && left <= total);
+                moved_cities += left - now.countries;
+                const auto anchor = [&](const Camera& camera, std::size_t i, std::size_t split,
+                                        const std::vector<PlacedLabel>& names) {
+                    const auto& list = i < split ? country_names : city_names;
+                    return label_point(camera, list[names[i].candidate].anchor);
+                };
+                for (std::size_t i = 0; i < left; ++i) {
+                    if (i >= now.countries)
+                        CHECK((tier(held[i]) <= kLastLargeCityTier) ==
+                              (i < now.countries + now.large_cities));
+                    for (std::size_t j = i + 1; j < left; ++j)
+                        CHECK(!overlap(held[i].box, held[j].box));
+                }
+                // Walk both lists together: they keep one order.
+                std::size_t at = 0;
+                for (std::size_t i = 0; i < total; ++i) {
+                    const bool country = i < frame.countries;
+                    if (at < left && country == (at < now.countries) &&
+                        held[at].candidate == before[i].candidate) {
+                        const auto p = anchor(from, i, frame.countries, before);
+                        const auto q = anchor(to, at, now.countries, held);
+                        CHECK(p && q);
+                        if (p && q) {
+                            const int dx = static_cast<int>(q->x) - static_cast<int>(p->x);
+                            const int dy = static_cast<int>(q->y) - static_cast<int>(p->y);
+                            CHECK(held[at].box.left == before[i].box.left + dx &&
+                                  held[at].box.top == before[i].box.top + dy);
+                            CHECK(held[at].box.right == before[i].box.right + dx &&
+                                  held[at].form == before[i].form);
+                        }
+                        ++at;
+                        continue;
+                    }
+                    if (country)
+                        continue;
+                    // A dropped city: would its box have met a country's?
+                    const auto p = anchor(from, i, frame.countries, before);
+                    const auto q = anchor(to, i, frame.countries, before);
+                    if (!p || !q)
+                        continue;
+                    auto box = before[i].box;
+                    const int dx = static_cast<int>(q->x) - static_cast<int>(p->x);
+                    const int dy = static_cast<int>(q->y) - static_cast<int>(p->y);
+                    box = {box.left + dx, box.top + dy, box.right + dx, box.bottom + dy};
+                    for (std::size_t j = 0; j < now.countries; ++j)
+                        dropped_for_country += overlap(box, held[j].box) ? 1 : 0;
+                }
+                CHECK(at == left);
+                // Countries move as they would with no city named.
+                none = before;
+                LabelPlacement countries_only;
+                countries_only.countries = frame.countries;
+                CHECK(reattach_map_names(from, to, sources, countries_only, none).countries ==
+                      now.countries);
+            }
+        }
+    CHECK(moved_cities > 0 && dropped_for_country > 0);
+    // Storage shorter than the placement says is refused, not read past.
+    LabelPlacement three;
+    three.countries = 3;
+    CHECK(reattach_map_names(view_at(0, 0, 202), view_at(0, 1, 202), sources, three,
+                             std::span(held).first(2))
+              .countries == 0);
+
+    // A released drag's names stay only while the reader wants each kind that is up.
+    LabelPlacement up;
+    up.countries = 2;
+    CHECK(!released_names_wanted(up, true, true)); // never placed
+    up.key = LabelPlacementKey{};
+    CHECK(released_names_wanted(up, true, false) && !released_names_wanted(up, false, true));
+    up.small_cities = 1;
+    CHECK(released_names_wanted(up, true, true) && !released_names_wanted(up, true, false));
+    up.countries = 0;
+    CHECK(released_names_wanted(up, false, true));
+    up.small_cities = 0;
+    CHECK(!released_names_wanted(up, true, true));
     return TEST_MAIN_RESULT();
 }

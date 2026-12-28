@@ -70,4 +70,26 @@ LabelPlacement place_map_names(const Camera& camera, const NameSources& sources,
     }
     return result;
 }
+LabelPlacement reattach_map_names(const Camera& from, const Camera& to, const NameSources& sources,
+                                  const LabelPlacement& placement, std::span<PlacedLabel> names) {
+    LabelPlacement result;
+    if (names.size() < placement.countries + placement.large_cities + placement.small_cities)
+        return result;
+    // Moves the `count` names at `at`, then closes them up behind the `used` names already moved.
+    std::size_t at = 0, used = 0;
+    const auto move = [&](std::span<const LabelCandidate> list, std::size_t count) {
+        const auto group = names.subspan(at, count);
+        const auto kept = reattach_labels(from, to, list, group, names.first(used));
+        if (at != used)
+            std::copy(group.begin(), group.begin() + static_cast<std::ptrdiff_t>(kept),
+                      names.begin() + static_cast<std::ptrdiff_t>(used));
+        at += count;
+        used += kept;
+        return kept;
+    };
+    result.countries = move(sources.countries, placement.countries);
+    result.large_cities = move(sources.cities, placement.large_cities);
+    result.small_cities = move(sources.cities, placement.small_cities);
+    return result;
+}
 } // namespace globe
