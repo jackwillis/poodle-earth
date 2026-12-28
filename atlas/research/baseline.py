@@ -67,7 +67,7 @@ def inventory(root=ROOT):
                      'decoder': 'strict bounds/CRC; zero-copy; CountryScene derives unit vectors'},
             'GPLC': {'sources': ['Wikidata retained responses 2026-11-02, 2026-12-06 and 2026-12-25'], 'license': 'CC0-1.0 structured data',
                      'command': 'python3 tools/places-builder/build_places.py --large data/wikidata-cities-large-20261102.json OUT.gplc',
-                     'selection': 'largest population >=1000000; maximum 30 per country; lower QID tie; direct P31 query limits; exclusions and additions listed in the builder; 21 reviewed cities outside the country limit',
+                     'selection': 'largest population >=1000000; maximum 30 per country; lower QID tie; direct P31 query limits; reviewed exclusions, additions and display name; 21 reviewed cities outside the country limit',
                      'decoder': 'strict bounds/CRC/QID order/ASCII; zero-copy; PlaceScene derives unit vectors'},
             'GELV': {'sources': ['NOAA ETOPO 2022 v1 60s ice surface', 'Natural Earth 50m lakes 5.0.0'],
                      'license': 'CC0-1.0 NOAA and public domain Natural Earth',
