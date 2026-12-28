@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jack Willis
 #include "find_window.hpp"
 #include "globe/strings.hpp"
+#include "keys.hpp"
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
@@ -60,7 +61,7 @@ void FindPlacesWindow::open() {
 
 // Typing goes to Find as soon as it opens. Without this, a window manager that leaves the focus
 // where it was (or gives it to the window under the pointer) sends the name to the globe, where
-// its letters are shortcuts and `q` quits. X refuses the focus for a window that is not viewable
+// its letters are shortcuts. X refuses the focus for a window that is not viewable
 // yet, so an opening window asks again at its first Expose.
 void FindPlacesWindow::take_focus() {
     XWindowAttributes attributes{};
@@ -228,7 +229,7 @@ FindPlacesWindow::Result FindPlacesWindow::handle(const XEvent& e) {
             list_.next_filter();
         } else if (sym == XK_BackSpace || sym == XK_Delete) {
             list_.erase();
-        } else if (n == 1) {
+        } else if (n == 1 && !has_command_modifier(key.state)) {
             list_.type(buf[0]);
         }
         draw();

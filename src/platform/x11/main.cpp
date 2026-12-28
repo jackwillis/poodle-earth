@@ -11,7 +11,7 @@
 // Mouse: drag the left button to rotate, wheel to zoom. Keys: arrows rotate, + / - zoom, R reset,
 // G / B toggle graticule / borders, N aligns north up, T switches between
 // turntable and trackball dragging, S switches the terrain style, P opens the looks palette, D
-// shades the night side, Esc or Q quits.
+// shades the night side, Esc hides Help or stops measuring, Ctrl-Q quits.
 //
 // --script feeds a recorded trace (see globe/trace.hpp) after the first exposure, rendering once
 // per redraw the way interactive use would. --idle-seconds waits that long afterwards and reports
@@ -66,6 +66,7 @@
 #include "globe/version.hpp"
 #include "globe/zoom.hpp"
 #include "info_window.hpp"
+#include "keys.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
 #include "retained_frame.hpp"
@@ -1308,6 +1309,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 return apply(CommandIssued{now, *pick});
             return false;
         }
+        // The one key that quits, in every window of the program.
+        if (ev.type == KeyPress && is_control_key(XLookupKeysym(&ev.xkey, 0), ev.xkey.state, XK_q))
+            return apply(CommandIssued{now, Command::Quit});
         // Before the globe window's cases: closing Find closes Find, not the program.
         if (find_) {
             if (const auto r = find_->handle(ev); r.handled)
@@ -1319,7 +1323,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (ev.type == ClientMessage && static_cast<Atom>(ev.xclient.data.l[0]) == wm_delete_)
                 XUnmapWindow(dpy_, toolbar_);
             if (ev.type == KeyPress)
-                return on_key(XLookupKeysym(&ev.xkey, 0), now);
+                return on_key(ev.xkey, now);
             if (ev.type == ButtonPress && ev.xbutton.button == Button1) {
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
@@ -1439,7 +1443,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 copy_card();
                 return false;
             }
-            return on_key(sym, now);
+            return on_key(ev.xkey, now);
         }
         case ClientMessage:
             return static_cast<Atom>(ev.xclient.data.l[0]) == wm_delete_;
@@ -1483,9 +1487,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XSendEvent(dpy_, request.requestor, False, NoEventMask, reinterpret_cast<XEvent*>(&reply));
     }
 
-    bool on_key(KeySym sym, std::uint64_t now) {
+    // A plain key on the globe or the toolbar.
+    bool on_key(XKeyEvent& key, std::uint64_t now) {
+        if (has_command_modifier(key.state))
+            return false;
         // Arrow, Page and function keys are decoded here; typed characters go through the shared
         // table so both front ends bind the same shortcuts.
+        const KeySym sym = XLookupKeysym(&key, 0);
+        char text[8];
+        KeySym typed = NoSymbol;
+        XLookupString(&key, text, sizeof text, &typed, nullptr);
         std::optional<Command> command;
         int ch = 0;
         switch (sym) {
@@ -1510,29 +1521,26 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         case XK_Next:
             command = Command::ZoomOut;
             break;
-        case XK_KP_Add:
-            ch = '+';
-            break;
-        case XK_KP_Subtract:
-            ch = '-';
-            break;
-        case XK_Escape:
-            ch = 27;
-            break;
         default:
-            ch = sym < 0x80 ? static_cast<int>(sym) : 0;
+            ch = shortcut_char(typed, sym, key.state);
             break;
         }
-        if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
+        if (!command && (ch == 'f' || ch == 'F' || ch == '/')) { // Find (#393)
             open_find();
             return false;
         }
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
-        // Escape hides Help before it can quit.
-        if (help_shown_ && ch == 27) {
-            toggle_help(false);
+        // Escape backs out of one thing at a time: Help, then measuring. With neither it does
+        // nothing; it never quits and never clears the selection.
+        if (ch == 27) {
+            if (help_shown_) {
+                toggle_help(false);
+            } else if (overlays_.measuring()) {
+                overlays_.toggle_measure();
+                reshow();
+            }
             return false;
         }
         if (command)

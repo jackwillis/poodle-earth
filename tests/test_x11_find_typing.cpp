@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 // A name typed before the server has given Find the focus (#393). Those keys are still addressed to
-// the globe, where letters are shortcuts and `q` quits. test_x11_find drains the queue after every
+// the globe, where letters are shortcuts. test_x11_find drains the queue after every
 // key, so it cannot see this. The adapter is compiled in-process as in test_x11_find.
 #define main x11_program_main
 #define private public
@@ -87,8 +87,9 @@ int main() {
         queue_text(app, app.win_, "h");
         CHECK(!drain(app));
         CHECK(app.help_shown_ && query(app) == "qatar");
-        queue_text(app, app.win_, "q");
-        CHECK(drain(app));
+        queue_text(app, app.win_, "q"); // no shortcut
+        CHECK(!drain(app));
+        CHECK(query(app) == "qatar");
     }
     {
         // Return at the end of a waiting name chooses it. The toolbar's keys are the same.

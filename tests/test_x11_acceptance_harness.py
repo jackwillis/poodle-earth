@@ -73,7 +73,7 @@ from pathlib import Path
 import sys
 if sys.argv[1] == 'capture':
     Path(os.environ['TEST_CAPTURING']).touch()
-sys.exit(3)  # no mapped window; q also cannot be delivered
+sys.exit(3)  # no mapped window; the quit key also cannot be delivered
 """)
         self.application.chmod(0o755)
         self.adapter.chmod(0o755)

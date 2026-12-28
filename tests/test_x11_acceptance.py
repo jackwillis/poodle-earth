@@ -62,7 +62,7 @@ class X11Driver:
         try:
             if self.process.poll() is None:
                 try:
-                    self.key("q")
+                    self.key("quit")
                     self.process.wait(timeout=3)
                 except (SetupError, OSError, subprocess.TimeoutExpired):
                     self.process.terminate()
