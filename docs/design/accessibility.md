@@ -29,7 +29,7 @@ How to read the labels:
   not mean the same widgets or the same keys.
 
 [Pull request #480](https://github.com/jackwillis/poodle-earth/pull/480) carries out the first three on
-X11. Classic already never quits on a plain key. The rest belongs to the
+X11, in Find as well as on the globe. Classic already never quits on a plain key. The rest belongs to the
 [workspace design](https://github.com/jackwillis/poodle-earth/issues/404).
 
 ## 1. Principles
@@ -116,7 +116,7 @@ distinct from the focus indicator" [6].
 - One press of Escape undoes one step: close a menu or list, hide help, cancel a preview, leave the
   tool. Then nothing. [Decision] for the principle; the order is [Project].
 - An empty or unavailable result says why and what to do next. Find already does this well.
-- Hiding Information keeps the selection named elsewhere.
+- Hiding Information, once that exists, keeps the selection named elsewhere.
 - Name an unavailable feature and its reason. Do not simply leave it out.
 
 ### Motion
@@ -243,7 +243,7 @@ check of this kind can show depends on which of these it is:
 | Kind | Examples | Where it belongs |
 | --- | --- | --- |
 | Deterministic behavior | what a key does; what Escape cancels; that Find's text is not read as shortcuts | CTest. `x11_keys` ([#480](https://github.com/jackwillis/poodle-earth/pull/480)) and `x11_find_typing` are examples |
-| Behavior that needs a real server, window manager or layout | which window has the keyboard; `?` on a German layout | a script run by hand after a change to keys or focus: `tests/x11_live_keys.py` (#480) |
+| Behavior that needs a real server, window manager or layout | which window has the keyboard; `?` on a German layout | a script run by hand after a change to keys or focus: `tests/x11_live_keys.py` (#480). The [testing catalog](../testing-and-analysis.md) says what it needs |
 | Picture measurements | contrast of label pixels; color-vision simulation; what is covered at 640x480 | by hand when a look, a font or a window size changes. The numbers inform a choice; no limit has been agreed |
 | Judgement | is the tool obvious; is the wording clear | design review, written down as opinion |
 | Native facilities | Classic menus and focus; VoiceOver; the X accessibility bus | on that platform only. A pass on Linux says nothing about Classic |

@@ -1,9 +1,10 @@
 # Accessibility audit, 2026-12-28
 
-Status: a dated record. It describes `main` at `5a0312bf60e4b5460e4b6676b90cdf0303a985c3` and may be
-superseded by code and issues. It makes no claim that Poodle Earth conforms to any standard, and it is
-not a list of assigned work. Guidance drawn from it is in the
-[accessibility reference](design/accessibility.md).
+Status: a dated record. Every finding describes `main` at `5a0312bf60e4b5460e4b6676b90cdf0303a985c3`, and
+stays as written when a later change corrects it. The Status column says what was open on that date; the
+issues and pull requests say what has happened since. It makes no claim that Poodle Earth conforms to any
+standard, and it is not a list of assigned work. Guidance drawn from it is in the [accessibility
+reference](design/accessibility.md).
 
 **Seen** means observed on X11 on Linux x86-64, on a private display, with real key and pointer events.
 **Source** means read in the code and not run. The rows marked * gave the same result on the published

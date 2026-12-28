@@ -82,12 +82,12 @@ Apply each only when its trigger fits. None of these is a new gate.
 
 ### Accessibility and humane interaction
 
-These are design and engineering principles, not a merge gate. When a change touches what a reader sees,
-presses or reads:
+These are design and engineering principles, not a merge gate. They apply to the interaction a change adds
+or alters. A gap that was already there is not part of the change: name it in the handoff.
 
-- **Give it a keyboard route** and predictable focus. Make it discoverable from a menu, a visible control
-  or the controls list. Hover alone does not count.
-- **Show state.** The reader can tell the selection, the active tool and the keyboard focus apart.
+- **Give that interaction a keyboard route** and predictable focus. Make it discoverable from a menu, a
+  visible control or the controls list. Hover alone does not count.
+- **Show its state.** The reader can tell the selection, the active tool and the keyboard focus apart.
 - **Let the reader back out.** Escape cancels or dismisses the nearest thing. It never quits, and an idle
   Escape does not clear the selection. Quitting takes the platform's own deliberate command.
 - **Never rely on color alone**, and check text against the ground it is actually drawn on.
