@@ -8,6 +8,7 @@
 // sampled globe), all, picture-lines, picture-gray, picture-cells, picture-sample.
 // Prints the median time and a checksum of the last frame. FRAMES views turn around the globe, so a
 // count from an instruction profiler divides by FRAMES. Host figures only; nothing is presented.
+#include "cli.hpp"
 #include "clock.hpp"
 #include "globe/embedded_atlas.hpp"
 #include "globe/embedded_elevation.hpp"
@@ -102,16 +103,17 @@ extern "C" __attribute__((noinline)) void bench_part(void (*run)(void*), void* c
     run(context);
 }
 int main(int argc, char** argv) {
-    int width = 0, height = 0;
-    if (argc < 8 || std::sscanf(argv[4], "%dx%d", &width, &height) != 2) {
+    int width = 0, height = 0, radius = 0, texture = 0, step = 0, frames = 0;
+    if (argc < 8 || !parse_int_arg(argv[3], 1, 100000, radius) ||
+        !parse_size_arg(argv[4], kMaxViewportDimension, width, height) ||
+        !parse_int_arg(argv[5], 0, 360, texture) || !parse_int_arg(argv[6], 0, 16, step) ||
+        !parse_int_arg(argv[7], 1, 1000000, frames)) {
         std::fprintf(stderr, "usage: PART map|relief RADIUS WxH TEXTURE STEP FRAMES [OUT.ppm]\n");
         return 2;
     }
     const std::string part = argv[1];
     const auto style = std::strcmp(argv[2], "map") == 0 ? TerrainStyle::Map : TerrainStyle::Relief;
-    const double radius = std::atof(argv[3]);
-    const auto texture = static_cast<std::uint32_t>(std::atoi(argv[5]));
-    const int step = std::atoi(argv[6]), frames = std::max(1, std::atoi(argv[7]));
+    const auto columns = static_cast<std::uint32_t>(texture);
     const auto elevation = Elevation::parse(kEmbeddedElevationData, kEmbeddedElevationSize);
     const auto classes = LandClasses::decode(kEmbeddedLandclassesData, kEmbeddedLandclassesSize);
     const auto atlas = Atlas::parse(kEmbeddedAtlasData, kEmbeddedAtlasSize);
@@ -121,7 +123,7 @@ int main(int argc, char** argv) {
     const auto scene = Scene::create(*atlas);
     auto terrain = TerrainScene::create(*elevation, &*classes);
     auto fb = Framebuffer::create(width, height);
-    auto moving = MovingGlobe::create(*elevation, &*classes, texture, texture / 2);
+    auto moving = MovingGlobe::create(*elevation, &*classes, columns, columns / 2);
     if (!scene || !terrain || !fb || !moving)
         return 1;
     Cells cells(*moving);
@@ -136,7 +138,8 @@ int main(int argc, char** argv) {
     std::vector<double> times;
     for (int i = 0; i < frames; ++i) {
         const double lat = frames == 1 ? 30 : 50 * std::sin(i * 0.9), lon = 10 + 360.0 * i / frames;
-        const auto camera = make_camera({{lat, lon}, 0, radius, width, height});
+        const auto camera =
+            make_camera({{lat, lon}, 0, static_cast<double>(radius), width, height});
         if (!camera)
             return 1;
         auto layers = Layers{};
@@ -199,7 +202,7 @@ int main(int argc, char** argv) {
             else if (part == "pack16")
                 convert_pixels(*fb, thousands, packed.data(), static_cast<std::size_t>(width) * 2);
             else if (part == "build")
-                moving = MovingGlobe::create(*elevation, &*classes, texture, texture / 2);
+                moving = MovingGlobe::create(*elevation, &*classes, columns, columns / 2);
             else if (part == "refine" || part == "refine-over")
                 settle(part == "refine-over");
             else {
@@ -232,7 +235,7 @@ int main(int argc, char** argv) {
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
             hash = (hash ^ fb->pixel(x, y)) * 1099511628211ULL;
-    std::printf("%s %s r%.0f %s texture %u step %d: median %.4f ms, max %.4f ms, frame %016llx, "
+    std::printf("%s %s r%d %s texture %d step %d: median %.4f ms, max %.4f ms, frame %016llx, "
                 "texture bytes %zu\n",
                 part.c_str(), argv[2], radius, argv[4], texture, step, times[times.size() / 2],
                 times.back(), static_cast<unsigned long long>(hash), moving->bytes());

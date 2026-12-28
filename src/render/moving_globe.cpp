@@ -63,9 +63,9 @@ std::optional<MovingGlobe> MovingGlobe::create(const Elevation& grid, const Land
             }
     auto& t = *out.tables_;
     for (std::size_t i = 0; i < t.depth.size(); ++i)
-        t.depth[i] = static_cast<std::uint16_t>(
+        t.depth[i] = static_cast<std::uint16_t>(std::floor(
             16384 * std::sqrt(std::min(1.0, (static_cast<double>(i) + 0.5) / (1U << kDepthBits))) +
-            0.5);
+            0.5));
     for (std::size_t i = 0; i < t.row.size(); ++i) {
         const double y = (static_cast<double>(i) + 0.5) * 2 / (1U << kLatitudeBits) - 1;
         const auto row =
