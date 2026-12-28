@@ -5,6 +5,9 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- On X11, the globe and its names are drawn off screen and shown together, so
+  the window no longer shows a globe without names between two frames of a drag.
+
 ## 0.1.6 — 2026-12-27
 
 - **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
