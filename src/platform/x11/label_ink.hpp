@@ -50,7 +50,7 @@ constexpr int leading_edge(LabelStyle style) {
 class LabelInk {
   public:
     static constexpr std::size_t kMaxMasks = 128;
-    static constexpr std::size_t kMaxMaskBytes = 64U * 1024U;
+    static constexpr std::size_t kMaxMaskBytes = std::size_t{64} * 1024;
 
     explicit LabelInk(Display* display) : display_(display) {}
     ~LabelInk() {
