@@ -86,6 +86,8 @@ to center the place at the current zoom, and its information card opens.
   States" works and "USA" does not. Type names without accents.
 - The atlas holds 177 countries and territories and 323 cities. Most cities of
   under one million people are missing, among them Dublin, Amsterdam and Washington.
+- A whole globe marks only the largest cities; zoom in to see and click smaller ones. A city you
+  choose is marked at any zoom.
 - A chosen country is outlined. A chosen city has a small orange pointer beside its
   dot. Click the sea to clear either one.
 - On the Classic Mac, Find closes when you choose a place, so the place is in view.

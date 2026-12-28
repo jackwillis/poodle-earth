@@ -966,7 +966,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             for (const bool large : {true, false}) {
                 select_place_labels(*places_, place_labels_, model_.camera, city_candidates_,
                                     large ? 0 : kLastLargeCityTier + 1,
-                                    large ? kLastLargeCityTier : kLastPlaceTier);
+                                    large ? kLastLargeCityTier : kLastPlaceTier,
+                                    selected_place(model_.selection));
                 XFontStruct* const font =
                     !large && label_small_font_ ? label_small_font_ : label_font_;
                 const auto out = taken.subspan(taken_count, kMaxPlacedLabels);
@@ -1201,7 +1202,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             hide_tip();
         } else if (hover_.rest(pointer_, now)) {
             hide_tip();
-            if (!overlays_.place_at(model_.camera, pointer_))
+            if (!overlays_.place_at(model_.camera, pointer_, model_.selection))
                 hover_.reset(); // nothing to name here: no wake, no work until the pointer moves
         }
         if (hover_.ready(now)) {
@@ -1209,10 +1210,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             const auto city =
                 hover_city(overlays_, model_.camera, hover_.at(),
                            labels_shown_ ? std::span<const std::uint32_t>(drawn_cities_)
-                                         : std::span<const std::uint32_t>());
+                                         : std::span<const std::uint32_t>(),
+                           model_.selection);
             if (city)
                 show_tip(*city);
-            else if (overlays_.place_at(model_.camera, hover_.at()))
+            else if (overlays_.place_at(model_.camera, hover_.at(), model_.selection))
                 ++tooltips_suppressed_; // its name is already on the map
         }
         if (tip_clear_) {
@@ -1274,7 +1276,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     CursorTarget cursor_target() const {
         return {focused_country(model_.selection).has_value(),
-                overlays_.clickable_at(model_.camera, pointer_)};
+                overlays_.clickable_at(model_.camera, pointer_, model_.selection)};
     }
     void update_cursor() {
         const auto intent = cursor_for(model_, pointer_, cursor_target());

@@ -87,8 +87,8 @@ int main(int argc, char** argv) {
     dwell.reset(); // leaving and returning may offer the same position again
     CHECK(dwell.rest({34, 10}, 40000));
 
-    // Cities on a whole globe: two large ones whose names cannot both fit, one small one the zoom
-    // never names, one on the far side.
+    // Cities on a whole globe: two large ones whose names cannot both fit, one small one without a
+    // dot at this zoom (#38), one on the far side.
     const auto bytes = pack(
         {{"Alpha", 0, 0, 0}, {"Bravo", 0, 14, 0}, {"Charlie", 25, -10, 3}, {"Delta", 0, 180, 0}});
     const auto places = Places::parse(bytes.data(), bytes.size());
@@ -133,14 +133,26 @@ int main(int argc, char** argv) {
 
     const auto alpha = at(camera, *places, 0), bravo = at(camera, *places, 1),
                charlie = at(camera, *places, 2);
-    // A drawn name is not repeated; a dot whose name lost its place, or never had one, is named.
+    // A drawn name is not repeated; a dot whose name lost its place is named. A city without a dot
+    // answers neither the pointer nor a click, until it is the selected one.
     CHECK(!hover_city(overlays, camera, alpha, drawn));
     CHECK(hover_city(overlays, camera, bravo, drawn) == 1);
-    CHECK(hover_city(overlays, camera, charlie, drawn) == 2);
+    CHECK(!hover_city(overlays, camera, charlie, drawn));
+    CHECK(!overlays.clickable_at(camera, charlie));
+    const auto missed = overlays.click(camera, charlie, Selection{}).picked;
+    CHECK(missed && missed->kind != Selection::Kind::Place);
+    const Selection charlie_chosen{Selection::Kind::Place, 2};
+    CHECK(hover_city(overlays, camera, charlie, drawn, charlie_chosen) == 2);
+    CHECK(overlays.clickable_at(camera, charlie, charlie_chosen));
+    CHECK(overlays.click(camera, charlie, charlie_chosen).picked == charlie_chosen);
+    // Closer in it has a dot like any other.
+    const auto close_result = make_camera({{25, -10}, 0, 400, 160, 120});
+    CHECK(close_result &&
+          hover_city(overlays, *close_result, at(*close_result, *places, 2), {}) == 2);
     // With no names drawn at all (City Names off, or not settled) every selectable dot qualifies.
     CHECK(hover_city(overlays, camera, alpha, {}) == 0);
     // Hover names what a click opens, for adjacent dots and in between.
-    for (const auto point : {alpha, bravo, charlie, ScreenPoint{86, 60}, ScreenPoint{83, 62},
+    for (const auto point : {alpha, bravo, ScreenPoint{86, 60}, ScreenPoint{83, 62},
                              ScreenPoint{bravo.x + 4, bravo.y - 3}}) {
         const auto hovered = hover_city(overlays, camera, point, {});
         CHECK(hovered.has_value());

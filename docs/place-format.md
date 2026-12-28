@@ -32,6 +32,8 @@ longer matches, if the item is missing, or if the entry has no effect on the pac
 deterministically by tuple order. See data/SOURCES.md for license, retrieval and hashes.
 
 Unit vectors are cached once. Settled X11 bands draw a small white square with a black outline.
+A city is drawn only when its tier suits the zoom, by the rule its name follows (`max_place_tier`), and the
+selected city always is; a pack without tiers shows every place. Hidden cities do not answer clicks.
 Click within six pixels to identify the nearest visible city; ties choose the lower Q number.
 Country selection is the fallback. Both use the same scrolling information window. Moving views
 stay outlines only; the benchmark's terrain pins exclude this optional decoration.

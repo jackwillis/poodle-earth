@@ -9,6 +9,10 @@ remain under **Unreleased** until the release is published.
   the window no longer shows a globe without names between two frames of a drag.
 - Country and city names and city dots stay on the globe when the grid, the borders or the look
   changes. They used to vanish until the terrain began to refine again.
+- City dots follow the zoom, as city names already did: a whole globe shows only the largest
+  cities, and smaller ones appear closer in. Hidden dots no longer crowd out country names or
+  answer a click. Find still lists every city, and the selected city keeps its dot, its pointer
+  and first claim on a name at every zoom.
 
 ## 0.1.6 — 2026-12-27
 
