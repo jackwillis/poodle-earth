@@ -4,7 +4,7 @@
 
 Turn the Earth, explore countries and cities, and switch between a biome-colored map and shaded relief. Poodle Earth draws its globe in software and keeps its compact atlas on your computer. No account, network connection or GPU is required to explore it.
 
-[**Download the multi-system CD image**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso) · [Standalone downloads](#download-and-run) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
+[**Download the multi-system CD image**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a-OneDisc.iso) · [Standalone downloads](#download-and-run) · [Website](https://jackwillis.github.io/poodle-earth/) · [User guide](docs/user-guide.md) · [Changelog](CHANGELOG.md)
 
 ![Poodle Earth showing the Map look and information sidebar on a Classic Mac desktop](site/images/os9-hero-map.png)
 
@@ -22,19 +22,19 @@ Built for older computers first, Poodle Earth has a portable C++20 core and nati
 
 ## Download and run
 
-The links in this section are for **v0.1.5 — One Disc, Many Systems**, released on December 15, 2026. The rest of this page describes the source it comes with, which may be newer. See the [changelog](CHANGELOG.md) and [all releases](https://github.com/jackwillis/poodle-earth/releases).
+**v0.1.6 — Find and Explore** was released on December 27, 2026.
 
-[**Download the multi-system CD image (.iso)**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-OneDisc-rebuilt.iso). Mount it or burn it as a CD image. The HFS view contains the Classic Mac application and ReadMe. Linux and NetBSD can install their packages from the ISO 9660 view. [Release notes](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.5) · [SHA-256 checksums](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/SHA256SUMS).
+[**Download the multi-system CD image (.iso)**](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a-OneDisc.iso). Mount it or burn it as a CD image. The HFS view contains the Classic Mac application and ReadMe. Linux and NetBSD can install their packages from the ISO 9660 view. [Release notes](https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.6) · [SHA-256 checksums](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/SHA256SUMS).
 
 | Platform | Standalone download | Installation |
 | --- | --- | --- |
-| **Classic Mac OS, PowerPC** | [StuffIt archive (.sit)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35.sit) | Expand with StuffIt Expander. From the disc, copy the application and accompanying files to a writable folder with Finder. |
-| **Linux x86-64, X11** | [Linux archive (.tar.gz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-adc7b35-linux-x86_64.tar.gz) | Requires glibc 2.34 or newer. Follow the included `INSTALL.txt`. |
-| **NetBSD 11.1, X11** | [amd64 (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-NetBSD-11.1-amd64-linux-assembled.tgz) · [macppc (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-NetBSD-11.1-macppc-linux-assembled.tgz) | Install the package for your architecture with `pkg_add`. |
+| **Classic Mac OS, PowerPC** | [StuffIt archive (.sit)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a.sit) | Expand with StuffIt Expander. From the disc, copy the application and accompanying files to a writable folder with Finder. |
+| **Linux x86-64, X11** | [Linux archive (.tar.gz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-fa5821a-linux-x86_64.tar.gz) | Requires glibc 2.34 or newer. Follow the included `INSTALL.txt`. |
+| **NetBSD 11.1, X11** | [amd64 (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-amd64-linux-assembled.tgz) · [macppc (.tgz)](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-macppc-linux-assembled.tgz) | Install the package for your architecture with `pkg_add`. |
 
 Classic Mac copies need to preserve resource forks and Finder information. The application has a **24 MB preferred / 12 MB minimum** memory setting and is PowerPC-only. Use the HFS root application and ReadMe for the Classic install. Finder also shows files for other systems, and some disc-wide files open incorrectly in Classic Mac editors. [User guide](docs/user-guide.md) · [Classic disc view limitation](https://github.com/jackwillis/poodle-earth/issues/384).
 
-Matching source is available for [Classic Mac](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/PoodleEarth-0.1.5-adc7b35-source.tar.gz) and for [Linux and NetBSD](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.5/poodle-earth-0.1.5-adc7b35-source.tar.gz).
+Matching source is available for [Classic Mac](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a-source.tar.gz) and for [Linux and NetBSD](https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-fa5821a-source.tar.gz).
 
 ## Build and contribute
 

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "purpose": "Production inputs that are not in sources.lock.json. No hash is repeated here: \"pin\" names the builder constant that holds the SHA-256 and enforces it. sources.lock.json is not extended, because the November reports are bound to its exact bytes.",
+  "sources": [
+    {
+      "id": "noaa_etopo_2022_60s_surface",
+      "file": "ETOPO_2022_v1_60s_N90W180_surface.nc",
+      "dataset": "NOAA NCEI ETOPO 2022, 60 arc-second, ice surface",
+      "version": "v1",
+      "url": "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_netcdf/ETOPO_2022_v1_60s_N90W180_surface.nc",
+      "retrieved": "2026-11-01",
+      "bytes": 478290125,
+      "license": "CC0-1.0",
+      "pin": "elevation-builder/build_elevation.py:SOURCE_SHA256"
+    },
+    {
+      "id": "resolve_ecoregions_2017",
+      "file": "Ecoregions2017.zip",
+      "dataset": "RESOLVE Ecoregions 2017",
+      "version": "2017",
+      "url": "https://storage.googleapis.com/teow2016/Ecoregions2017.zip",
+      "retrieved": "2026-11-02",
+      "bytes": 149248653,
+      "license": "CC-BY-4.0",
+      "pin": "landclass-builder/build_landclasses.py:SOURCE_SHA256"
+    }
+  ]
+}

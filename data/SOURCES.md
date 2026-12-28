@@ -96,7 +96,9 @@ ZIP inspected: ESRI Polygon shapefile, UTF-8 DBF, VERSION.txt 5.1.1. Source is o
 Builder preserves multipart exteriors and holes, normalizes spherical orientation, quantizes to
 microdegrees and transliterates English ADMIN labels to ASCII for classic font portability.
 Two Russian source longitudes 180.00000000000006 are clamped within a 1e-9-degree source tolerance.
-The builder uses Tanzania as the display name for the source record United Republic of Tanzania.
+The builder reads reviewed display names from `country-names.json`: Tanzania is shown for the source record
+United Republic of Tanzania. An entry that does not match its record stops the build. So does a repeated key,
+here or in `country-facts-review.json`.
 Generated `countries.gpol`: 91,909 bytes, SHA-256
 `7d10431c0a820023c11bfecf5812c32f38fbdafdf8108bd60e2b854efc1e4157`.
 The source's generalized de facto boundaries and labels are cartographic conventions; small islands
@@ -268,6 +270,25 @@ are not comparable with each other:
 The pack and the cards name no country for a city, so the additions make no administrative claim. Left
 out: Hyderabad in India (Q1361) would repeat the shipped name of Hyderabad in Pakistan. Dublin,
 Amsterdam, Athens, Lisbon, Washington and San Francisco are under the floor.
+
+## Reviewed decisions about single cities (2026-12-26)
+
+`data/city-curation.json` lists every exclusion, display name and addition described in the sections above,
+27 entries, each with its reason, where it was decided, and the label and country that the retained response
+gives. They were constants in the builder before; the pack is unchanged, byte for byte. The population
+floor, the limit per country and the tier floors are rules, not decisions about one city, and stay in the
+builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and
+populations, except for the shown name of a renamed city.
+
+A change to this file or to a pack should show its geographic effect in words, not only as a binary
+difference. `python3 tools/geographic_delta.py OLD` compares the working tree with a Git revision and lists
+the cities added, removed, renamed, moved or given another size class, the countries renamed or redrawn, and
+the entries that changed, each with its reason. A city that changed without an entry is marked. For work that
+should not touch the map, `--expect-none` fails if anything on it differs. The country it gives for a city is
+the mapped outline that contains the point, by the same rule as a click in the atlas. It is not a statement of
+who governs the city.
+
+An exclusion must take out a city that the rules would otherwise select, with every other entry in force.
 
 ## GL-34 land classes — source check, 2026-11-02
 

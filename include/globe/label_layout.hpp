@@ -80,6 +80,10 @@ std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
 constexpr std::size_t kMaxLabelCandidates = 256;
 constexpr std::size_t kMaxPlacedLabels = 32;
 
+// Where a label's anchor falls in the window, or nothing when it is behind the globe or outside the
+// window: place_labels never places such a label, so a caller may leave it out of the batch.
+std::optional<ScreenPoint> label_point(const Camera& camera, Vec3 anchor);
+
 // Uses the shown frame camera. Caller preselects at most kMaxLabelCandidates; oversized
 // batches return zero. Output capacity is the requested cap, clamped to kMaxPlacedLabels.
 // A provider returns nullopt for an unavailable run. No text is retained; output indexes

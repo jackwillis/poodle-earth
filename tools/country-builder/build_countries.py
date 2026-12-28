@@ -6,12 +6,14 @@ import argparse
 import hashlib
 import json
 import math
+from pathlib import Path
 import struct
 import unicodedata
 import zipfile
 import zlib
 
-DISPLAY_NAME_OVERRIDES = {'United Republic of Tanzania': 'Tanzania'}
+# Reviewed names shown in place of the source's ADMIN.
+NAMES_FILE = Path(__file__).resolve().parents[2] / 'data/country-names.json'
 
 SOURCE_SHA = '0f243aeac8ac6cf26f0417285b0bd33ac47f1b5bdb719fd3e0df37d03ea37110'
 
@@ -64,12 +66,56 @@ def read_dbf(data):
         result.append({name:record[pos:pos+length].decode('utf-8').strip(' \0') for name,pos,length in fields})
     return result
 
+def unique_keys(pairs):
+    if len({key for key, _ in pairs}) != len(pairs):
+        raise ValueError('repeated key in a reviewed file')
+    return dict(pairs)
+
+def read_reviewed(path):
+    """A reviewed JSON file. An object that gives a key twice is refused, at any depth: Python would keep
+    the last value and drop the other without a word."""
+    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique_keys)
+
+def packed_name(name):
+    """A name as the pack holds it: ASCII, with accents dropped."""
+    return unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode()
+
+def display_names(records, document):
+    """The name shown for each DBF record, as the pack holds it. Every reviewed entry must match exactly
+    one record and change its name, and no two records may end with the same name."""
+    if document.get('format') != 'Poodle Earth country names, version 1':
+        raise ValueError('country names: format')
+    shown = [packed_name(record['ADMIN']) for record in records]
+    named = set()
+    for entry in document['names']:
+        if set(entry) != {'admin', 'ne_id', 'wikidata', 'name', 'reason', 'review'} or \
+                not all(str(value).strip() for value in entry.values()):
+            raise ValueError(f'country names: fields of {entry.get("admin")!r}')
+        found = [i for i, record in enumerate(records)
+                 if (record['ADMIN'], record['NE_ID'], record['WIKIDATAID']) ==
+                    (entry['admin'], str(entry['ne_id']), entry['wikidata'])]
+        if len(found) != 1 or found[0] in named:
+            raise ValueError(f'country names: {entry["admin"]!r} does not match one record')
+        name = packed_name(entry['name'])
+        if not name.strip() or name == packed_name(entry['admin']):
+            raise ValueError(f'country names: {entry["name"]!r} leaves no name or changes nothing in the pack')
+        named.add(found[0])
+        shown[found[0]] = name
+    owners = {}
+    for record, name in zip(records, shown):
+        if name in owners:
+            raise ValueError(f'country names: {owners[name]!r} and {record["ADMIN"]!r} would both be {name!r}')
+        owners[name] = record['ADMIN']
+    return shown
+
 def read_source(path, attributes=None):
+    reviewed=read_reviewed(NAMES_FILE)
     raw=open(path,'rb').read()
     if hashlib.sha256(raw).hexdigest()!=SOURCE_SHA: raise ValueError('source hash mismatch')
     with zipfile.ZipFile(path) as z:
         base='ne_110m_admin_0_countries';dbf=read_dbf(z.read(base+'.dbf'));shp=z.read(base+'.shp')
     if struct.unpack_from('<II',shp,28)!=(1000,5): raise ValueError('expected Polygon shapefile')
+    names=display_names(dbf,reviewed)
     result=[];offset=100
     while offset<len(shp):
         _,words=struct.unpack_from('>II',shp,offset);offset+=8;record=shp[offset:offset+words*2];offset+=words*2
@@ -89,9 +135,7 @@ def read_source(path, attributes=None):
         row = dbf[len(result)]
         if attributes is not None:
             attributes.append(row)
-        name = DISPLAY_NAME_OVERRIDES.get(row['ADMIN'], row['ADMIN'])
-        name=unicodedata.normalize('NFKD',name).encode('ascii','ignore').decode()
-        result.append((name,rings))
+        result.append((names[len(result)],rings))
     if len(result)!=len(dbf): raise ValueError('record count')
     return result
 
@@ -206,7 +250,7 @@ def facts_source(attributes, pack, review):
             if any(not 32 <= ord(c) <= 126 or c in '"\\' for c in value):
                 raise ValueError(f'review row {row}: {name} is not plain ASCII')
             values.append(f'"{value}"')
-        title = unicodedata.normalize('NFKD', record['ADMIN']).encode('ascii', 'ignore').decode()
+        title = packed_name(record['ADMIN'])
         lines.append(f'    {{{row}, {", ".join(values)}}}, // {title}')
     return '\n'.join(lines + ['};', ''])
 
@@ -218,6 +262,7 @@ if __name__ == '__main__':
     parser.add_argument('--labels')
     parser.add_argument('--facts', nargs=2, metavar=('REVIEW', 'OUTPUT'))
     args = parser.parse_args()
+    review = read_reviewed(args.facts[0]) if args.facts else None
     attributes = []
     countries = read_source(args.source, attributes)
     data = encode(countries)
@@ -225,8 +270,7 @@ if __name__ == '__main__':
         with open(args.labels, 'w', encoding='ascii') as output:
             output.write(label_source(countries, attributes, data))
     if args.facts:
-        with open(args.facts[0], encoding='utf-8') as review:
-            table = facts_source(attributes, data, json.load(review))
+        table = facts_source(attributes, data, review)
         with open(args.facts[1], 'w', encoding='ascii') as output:
             output.write(table)
     with open(args.output, 'wb') as output:

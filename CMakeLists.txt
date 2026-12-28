@@ -207,17 +207,25 @@ if(GLOBE_BUILD_TESTS)
   add_subdirectory(atlas/research/ledger)
   if(Python3_FOUND)
     add_test(NAME g4_bench_runner COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_g4_bench.py)
+    add_test(NAME slow_volume_model COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/atlas/research/test_slow_volume_model.py)
     add_test(NAME compression_bench COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_compression_bench.py)
     add_test(NAME split_license COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_split_license.py)
     add_test(NAME macbinary_rename COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_macbinary_rename.py)
     add_test(NAME floppy_report COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_floppy_report.py)
     add_test(NAME place_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_place_builder.py)
+    add_test(NAME geographic_delta COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_geographic_delta.py)
     add_test(NAME country_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_country_builder.py)
     add_test(NAME landclass_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_landclass_builder.py)
     add_test(NAME lakes_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_lakes_builder.py)
     add_test(NAME elevation_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_elevation_builder.py)
     add_test(NAME atlas_builder
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_atlas_builder.py)
+    # Atlas production checks that need only the standard library and committed files.
+    foreach(name audit catalog concordance country_selection inventory reproduce_packs reviews
+                 role_selection selection)
+      add_test(NAME atlas_research_${name}
+               COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/atlas/research/test_${name}.py)
+    endforeach()
   endif()
   if(Python3_Interpreter_FOUND)
     add_test(NAME strings_generated COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/gen_strings.py --check)
@@ -225,7 +233,7 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc find)
+  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places place_selection shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc find click_contract)
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -391,6 +399,17 @@ if(GLOBE_BUILD_TESTS)
       target_compile_options(test_x11_find PRIVATE -Wall -Wextra -Wpedantic)
       add_test(NAME x11_find COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_find>)
       set_tests_properties(x11_find PROPERTIES TIMEOUT 60)
+      # Events queued behind a busy turn mean the same as events handled one at a time.
+      add_executable(test_x11_event_order tests/test_x11_event_order.cpp
+        src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
+      add_dependencies(test_x11_event_order x11_build_revision)
+      target_include_directories(test_x11_event_order PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+      target_link_libraries(test_x11_event_order PRIVATE globe_embedded_places
+        globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+        globe_clock_posix ${X11_LIBRARIES})
+      target_compile_options(test_x11_event_order PRIVATE -Wall -Wextra -Wpedantic)
+      add_test(NAME x11_event_order COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_event_order>)
+      set_tests_properties(x11_event_order PROPERTIES TIMEOUT 60)
       # The adapter over generated input: nothing stale is shown, whatever arrives in between (#256).
       add_executable(test_x11_lifecycle tests/test_x11_lifecycle.cpp
         src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp src/platform/x11/role_fonts.cpp)
