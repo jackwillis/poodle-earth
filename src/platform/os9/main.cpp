@@ -40,6 +40,7 @@
 #include "timing_log_file.hpp"
 #include "timing_title.hpp"
 #include "trace_replay_file.hpp"
+#include "window_reader.hpp"
 #include <Gestalt.h>
 #endif
 #include <Dialogs.h>
@@ -562,6 +563,7 @@ class Application {
         ReplayCheck check{file.status, 0, 0, 0};
         if (file.status == ReplayStatus::Ready)
             check = replay_.load(file.text);
+        window_check_ = check.window;
         replay_refused_ = check.status != ReplayStatus::NoTrace && !replay_.active();
         log_replay_record(
             log_, since_launch(), check, file.text.size(),
@@ -583,6 +585,13 @@ class Application {
             return true;
         if (!replaying() || redraw_)
             return false;
+        if (uncovering_) {
+            EventRecord update{};
+            if (EventAvail(updateMask, &update))
+                return false; // the Toolbox still owes the repaint that is being checked
+            uncovering_ = false;
+            check_window(WindowMoment::Uncovered);
+        }
         const ReplayStep step = replay_.poll(now_ms(), replay_.waiting() && shown_frame_settled());
         if (step.msg) {
             if (std::holds_alternative<Repaint>(*step.msg)) {
@@ -590,8 +599,22 @@ class Application {
                 Rect globe{0, 0, static_cast<short>(fb_->height()),
                            static_cast<short>(fb_->width())};
                 SetPortWindowPort(window_);
+                // While refinement is on its way to the screen the picture may rightly change.
+                uncovering_ = window_check_ && (presentation_held(model_) || shown_frame_settled());
+                if (uncovering_) {
+                    check_window(WindowMoment::Covering);
+                    PaintRect(&globe); // really lose the pixels, so a repaint that is short shows
+                    check_window(WindowMoment::Damaged);
+                }
                 InvalRect(&globe);
-            } else
+            } else if (window_check_ && std::holds_alternative<FindChosen>(*step.msg)) {
+                check_window(WindowMoment::Finding);
+                apply(*step.msg);
+                if (redraw_)
+                    check_window(WindowMoment::Found); // still owed: nothing may show yet (#421)
+            } else if (const auto* size = std::get_if<Resize>(&*step.msg))
+                resize_window(*size);
+            else
                 apply(*step.msg);
         }
         if (step.country_names && country_names_available() &&
@@ -599,11 +622,35 @@ class Application {
             toggle_country_names();
         if (step.wait) {
             log_wait_record(log_, since_launch(), *step.wait, model_);
+            if (window_check_ && step.wait->settled)
+                check_window(WindowMoment::Settled);
             if (!replaying())
                 log_replay_end_record(log_, since_launch(), replay_);
             log_write(); // between measured refinements: the last one settled, or never will
         }
         return !replaying();
+    }
+    // Reads the globe back from the window and logs it; a pair is compared as it is logged.
+    void check_window(WindowMoment moment) {
+        const bool compares = window_moment_compares(moment);
+        auto& rows = compares ? window_after_ : window_before_;
+        const auto start = monotonic_ns();
+        const bool read = read_window(window_, fb_->width(), fb_->height(), rows);
+        log_window_record(log_, since_launch(), moment, read, presentation_held(model_), rows,
+                          window_before_, (monotonic_ns() - start) / 1000);
+        log_write();
+    }
+    // As the size box does. Refused for want of memory, the window keeps its size, and the state
+    // at the next wait says so.
+    void resize_window(const Resize& size) {
+        if (!buffers(size.width, size.height))
+            return;
+        const auto width = static_cast<short>(size.width + Sidebar::kWidth);
+        const auto height = static_cast<short>(size.height);
+        SizeWindow(window_, width, height, true);
+        sidebar_.layout(width, height);
+        apply(size);
+        InvalRect(&window_->portRect); // the sidebar moved: redraw it
     }
     // Real input during a replay would mix with the trace. A press, a key or a switch to another
     // program ends the replay (true); a button coming up or a key repeating is only swallowed.
@@ -634,6 +681,8 @@ class Application {
     }
     TraceReplay replay_;
     bool replay_refused_ = false;
+    bool window_check_ = false, uncovering_ = false; // the trace asks; an uncover is under way
+    WindowRows window_before_, window_after_;
     // The evidence log (#254). Lines are queued while measuring and written only here: at launch
     // before any refinement, after a settle's numbers are taken, and at quit. If the file cannot be
     // written the program goes on and the title says "log off".

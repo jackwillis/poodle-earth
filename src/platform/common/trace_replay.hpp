@@ -4,16 +4,18 @@
 // allocation-free: the front end reads the file, supplies the clock and the settled facts, applies
 // the messages and writes the records. Release builds do not include this header.
 //
-// The file is an ordinary trace (globe/trace.hpp) plus two lines that only this runner reads:
+// The file is an ordinary trace (globe/trace.hpp) plus three lines that only this runner reads:
 //
 //   wait settled TIMEOUT_MS      1..600000; go on once the shown frame has settled
 //   names country on|off         the View menu's Country Names, for a comparison run (#346)
+//   check window                 before every step: read the window back (window_check.hpp)
 //
 // They are not Msgs and parse_message still rejects them, so no existing trace changes meaning, and
 // X11 --strict-script refuses a file that has one instead of replaying it without. Every replay
 // ends with an implicit final wait, so a trace needs no wait line to be replayed here. A names line
 // stands directly between two waits: the setting changes on a settled frame, and nothing is
-// replayed until its own change is on the screen.
+// replayed until its own change is on the screen. Only a trace that checks the window may have a
+// `resize` line, which resizes the real window. Its times are not performance evidence.
 //
 // The whole file is checked before anything is replayed. Each message goes out in an event-loop
 // turn of its own, no sooner after the step before it than the trace recorded, and is stamped with
@@ -64,16 +66,26 @@ template <std::size_t Index = 0> std::uint64_t* message_time(Msg& msg) {
     return nullptr;
 }
 
-enum class ReplayLineKind : std::uint8_t { Ignored, Message, Wait, Names, Unsupported, Invalid };
+enum class ReplayLineKind : std::uint8_t {
+    Ignored,
+    Message,
+    Wait,
+    Names,
+    CheckWindow,
+    Resize,
+    Unsupported,
+    Invalid
+};
 struct ReplayLine {
     ReplayLineKind kind = ReplayLineKind::Invalid;
-    std::optional<Msg> msg;       // set exactly when kind is Message
+    std::optional<Msg> msg;       // set exactly when kind is Message or Resize
     std::uint32_t timeout_ms = 0; // of a Wait
     bool names_on = false;        // of a Names
 };
 // Unsupported lines are valid trace messages that would make the replay lie: `refined` and
-// `elevation` report work and data the application reports itself, `resize` needs new native
-// buffers and a window change, and `key quit` would end the run before its last wait.
+// `elevation` report work and data the application reports itself, `resize` past the limits of the
+// window's size box could not happen, and `key quit` would end the run before its last wait.
+inline constexpr int kReplayMinGlobe = 160, kReplayMaxGlobe = 1200;
 inline ReplayLine classify_replay_line(std::string_view line) {
     std::string_view words[4];
     std::size_t count = 0;
@@ -102,6 +114,11 @@ inline ReplayLine classify_replay_line(std::string_view line) {
             return {};
         return {ReplayLineKind::Names, std::nullopt, 0, words[2] == "on"};
     }
+    if (count > 0 && words[0] == "check") {
+        if (count != 2 || words[1] != "window")
+            return {};
+        return {ReplayLineKind::CheckWindow, std::nullopt, 0};
+    }
     const TraceLine trace = classify_trace_line(line);
     if (trace.kind == TraceLineKind::ignored)
         return {ReplayLineKind::Ignored, std::nullopt, 0};
@@ -110,9 +127,17 @@ inline ReplayLine classify_replay_line(std::string_view line) {
     const Msg& msg = *trace.msg;
     const auto* command = std::get_if<CommandIssued>(&msg);
     if (std::holds_alternative<RefinementFinished>(msg) ||
-        std::holds_alternative<RegisterElevation>(msg) || std::holds_alternative<Resize>(msg) ||
+        std::holds_alternative<RegisterElevation>(msg) ||
         (command != nullptr && command->command == Command::Quit))
         return {ReplayLineKind::Unsupported, std::nullopt, 0};
+    if (const auto* size = std::get_if<Resize>(&msg)) {
+        const auto fits = [](int side) {
+            return side >= kReplayMinGlobe && side <= kReplayMaxGlobe;
+        };
+        if (!fits(size->width) || !fits(size->height))
+            return {ReplayLineKind::Unsupported, std::nullopt, 0};
+        return {ReplayLineKind::Resize, msg, 0};
+    }
     return {ReplayLineKind::Message, msg, 0};
 }
 
@@ -127,7 +152,7 @@ enum class ReplayStatus : std::uint8_t {
     Invalid,     // a line that is neither a trace line nor a wait
     Unsupported, // see classify_replay_line
     BadTime,     // time runs backwards, or jumps more than kReplayMaxGapMs
-    Misplaced,   // a names line that does not stand directly between two waits
+    Misplaced,   // a names line not directly between two waits, or a check line after a step
 };
 inline const char* replay_status_name(ReplayStatus status) {
     switch (status) {
@@ -159,13 +184,14 @@ struct ReplayCheck {
     std::size_t line = 0; // 1-based line at fault, or 0
     // Names lines count as messages: both are steps to send. Waits include the final one.
     std::uint32_t messages = 0, waits = 0;
+    bool window = false; // the trace asks for the window check
 };
 
 // Checks a whole file (LF line ends). Nothing may be replayed unless the result is Ready.
 inline ReplayCheck check_replay(std::string_view text) {
     ReplayCheck check;
     const auto fail = [&](ReplayStatus status, std::size_t line) {
-        return ReplayCheck{status, line, 0, 0};
+        return ReplayCheck{status, line, 0, 0, false};
     };
     if (text.size() > kReplayMaxBytes)
         return fail(ReplayStatus::TooLarge, 0);
@@ -179,8 +205,11 @@ inline ReplayCheck check_replay(std::string_view text) {
             return fail(ReplayStatus::CutOff, number);
         ReplayLine line = classify_replay_line(text.substr(at, end - at));
         at = end + 1;
+        const bool message =
+            line.kind == ReplayLineKind::Message || line.kind == ReplayLineKind::Resize;
         if ((line.kind == ReplayLineKind::Names && before != ReplayLineKind::Wait) ||
-            (line.kind == ReplayLineKind::Message && before == ReplayLineKind::Names))
+            (message && before == ReplayLineKind::Names) ||
+            (line.kind == ReplayLineKind::CheckWindow && before != ReplayLineKind::Ignored))
             return fail(ReplayStatus::Misplaced, number);
         if (line.kind != ReplayLineKind::Ignored)
             before = line.kind;
@@ -197,6 +226,13 @@ inline ReplayCheck check_replay(std::string_view text) {
         case ReplayLineKind::Names:
             ++check.messages;
             break;
+        case ReplayLineKind::CheckWindow:
+            check.window = true;
+            break;
+        case ReplayLineKind::Resize:
+            if (!check.window)
+                return fail(ReplayStatus::Unsupported, number);
+            [[fallthrough]];
         case ReplayLineKind::Message:
             ++check.messages;
             if (const auto* time = message_time(*line.msg)) {
@@ -359,7 +395,7 @@ class TraceReplay {
                 next_names_ = line.names_on;
                 return;
             }
-            if (line.kind == ReplayLineKind::Message) {
+            if (line.kind == ReplayLineKind::Message || line.kind == ReplayLineKind::Resize) {
                 next_ = line.msg;
                 if (const auto* time = message_time(*next_)) {
                     if (trace_ms_)
@@ -397,6 +433,8 @@ inline bool log_replay_record(TimingLog& log, std::uint64_t t_ms, const ReplayCh
             .number("crc32", crc)
             .number("messages", check.messages)
             .number("waits", check.waits);
+    if (check.window)
+        record.flag("window_check", true);
     return log.commit(record);
 }
 inline bool log_wait_record(TimingLog& log, std::uint64_t t_ms, const ReplayWait& wait,

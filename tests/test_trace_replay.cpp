@@ -291,8 +291,14 @@ void test_lines() {
     CHECK(kind("") == K::Ignored && kind("# wait settled 5") == K::Ignored);
     CHECK(kind("down 0 1 2") == K::Message && kind("expose") == K::Message);
     CHECK(kind("down 0 1") == K::Invalid && kind("hello") == K::Invalid);
-    for (const char* fact : {"refined 3 0", "elevation 0 360 180", "resize 200 100", "key 5 quit"})
+    for (const char* fact : {"refined 3 0", "elevation 0 360 180", "key 5 quit"})
         CHECK(kind(fact) == K::Unsupported);
+    for (const char* size : {"resize 159 400", "resize 400 119", "resize 1201 400"})
+        CHECK(kind(size) == K::Unsupported); // past the size box
+    CHECK(kind("resize 400 300") == K::Resize && kind("check window") == K::CheckWindow);
+    for (const char* bad : {"check", "check windows", "check window now", "Check window"})
+        CHECK(kind(bad) == K::Invalid);
+    CHECK(!parse_message("check window"));
     // The wait stays out of the trace grammar: both existing loaders treat it as they always did.
     CHECK(!parse_message("wait settled 30000"));
     std::vector<Msg> out;
@@ -320,6 +326,15 @@ void test_check() {
     // wait does.
     CHECK(is("wait settled 5\n# c\nnames country off\n\nwait settled 5\ntick 1\n", S::Ready, 0));
     CHECK(is("wait settled 5\nnames country off\n", S::Ready, 0));
+    // Only a trace that checks the window may resize it, and it says so before its first step.
+    CHECK(is("resize 400 300\n", S::Unsupported, 1));
+    CHECK(is("# c\ncheck window\nresize 400 300\n", S::Ready, 0));
+    CHECK(is("tick 1\ncheck window\n", S::Misplaced, 2));
+    CHECK(is("wait settled 5\nresize 400 300\ncheck window\n", S::Unsupported, 2));
+    CHECK(is("check window\n", S::Empty, 0));
+    CHECK(check_replay("check window\ntick 1\nresize 400 300\n").window);
+    CHECK(check_replay("check window\ntick 1\nresize 400 300\n").messages == 2);
+    CHECK(!check_replay("tick 1\n").window);
     CHECK(check_replay("wait settled 5\nnames country off\n").messages == 1);
     CHECK(is("names country off\nwait settled 5\n", S::Misplaced, 1));
     CHECK(is("tick 1\nnames country off\nwait settled 5\n", S::Misplaced, 2));
