@@ -204,12 +204,21 @@ int main(int argc, char** argv) {
         std::vector<LabelCandidate> picked;
         select_place_labels(*tiered, labels, *whole, picked);
         CHECK(picked.size() == 1 && picked[0].text == "Front");
+        // Only cities on the near side can take a place in the batch: "Back" is behind this view.
         select_place_labels(*tiered, labels, *near, picked);
-        CHECK(picked.size() == 2);
+        CHECK(picked.size() == 1 && picked[0].text == "Front");
         select_place_labels(*tiered, labels, *near, picked, 0, kLastLargeCityTier);
         CHECK(picked.size() == 1 && picked[0].text == "Front");
         select_place_labels(*tiered, labels, *near, picked, kLastLargeCityTier + 1);
-        CHECK(picked.size() == 1 && picked[0].text == "Back");
+        CHECK(picked.empty());
+        const auto behind = make_camera({{0, 150}, 0, 600, 160, 120});
+        CHECK(behind);
+        if (behind) {
+            select_place_labels(*tiered, labels, *behind, picked, kLastLargeCityTier + 1);
+            CHECK(picked.size() == 1 && picked[0].text == "Back");
+            select_place_labels(*tiered, labels, *behind, picked, 0, kLastLargeCityTier);
+            CHECK(picked.empty());
+        }
     }
     const auto step = [](double radius) {
         return max_place_tier(*make_camera({{0, 0}, 0, radius, 100, 100}));

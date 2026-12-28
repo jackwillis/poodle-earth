@@ -91,14 +91,42 @@ std::uint8_t max_place_tier(const Camera& camera) {
         return 2;
     return kLastPlaceTier;
 }
-void select_place_labels(const Places& places, std::span<const LabelCandidate> all,
-                         const Camera& camera, std::vector<LabelCandidate>& out,
-                         std::uint8_t first_tier, std::uint8_t last_tier) {
+std::size_t select_place_labels(const Places& places, std::span<const LabelCandidate> all,
+                                const Camera& camera, std::vector<LabelCandidate>& out,
+                                std::uint8_t first_tier, std::uint8_t last_tier) {
     out.clear();
     const auto limit = std::min(max_place_tier(camera), last_tier);
-    for (std::uint32_t i = 0; i < all.size() && i < places.count(); ++i)
-        if (places.tier(i) >= first_tier && places.tier(i) <= limit &&
-            out.size() < kMaxLabelCandidates)
+    // True when `a` is kept in preference to `b`. A larger depth is nearer the middle of the view.
+    const auto before = [&](const LabelCandidate& a, const LabelCandidate& b) {
+        if (a.priority != b.priority)
+            return a.priority > b.priority;
+        const double za = to_camera_space(camera, a.anchor).z;
+        const double zb = to_camera_space(camera, b.anchor).z;
+        return za != zb ? za > zb : places.qid(a.source) < places.qid(b.source);
+    };
+    std::size_t dropped = 0;
+    for (std::uint32_t i = 0; i < all.size() && i < places.count(); ++i) {
+        if (places.tier(i) < first_tier || places.tier(i) > limit ||
+            !label_point(camera, all[i].anchor))
+            continue;
+        if (out.size() < kMaxLabelCandidates) {
             out.push_back(all[i]);
+            continue;
+        }
+        // Full: `out` becomes a heap with its least preferred entry in front, replaced when this
+        // city goes before it.
+        if (dropped++ == 0)
+            std::make_heap(out.begin(), out.end(), before);
+        if (before(all[i], out.front())) {
+            std::pop_heap(out.begin(), out.end(), before);
+            out.back() = all[i];
+            std::push_heap(out.begin(), out.end(), before);
+        }
+    }
+    if (dropped != 0) // back to pack order, which is what the placer sees when nothing is dropped
+        std::sort(out.begin(), out.end(), [](const LabelCandidate& a, const LabelCandidate& b) {
+            return a.source < b.source;
+        });
+    return dropped;
 }
 } // namespace globe

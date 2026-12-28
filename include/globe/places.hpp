@@ -55,11 +55,16 @@ class PlaceScene {
 // The smallest tier worth naming at this zoom: only the largest cities on a whole globe, more as
 // the view closes in.
 std::uint8_t max_place_tier(const Camera& camera);
-// Candidates for one frame: the entries of `all` (from Places::label_candidates) whose tier suits
-// the zoom and lie in first_tier..last_tier, capped at the placer's candidate limit.
-void select_place_labels(const Places& places, std::span<const LabelCandidate> all,
-                         const Camera& camera, std::vector<LabelCandidate>& out,
-                         std::uint8_t first_tier = 0, std::uint8_t last_tier = kLastPlaceTier);
+// Candidates for one frame, in pack order: the entries of `all` (from Places::label_candidates)
+// whose tier suits the zoom, lies in first_tier..last_tier, and whose dot is in the window on the
+// near side of the globe. When more than kMaxLabelCandidates qualify, the lower tiers (larger
+// cities) stay, and within a tier the cities nearest the middle of the view; exact ties go to the
+// lower Wikidata number. Returns how many qualified and were left out. Never allocates once `out`
+// has room for kMaxLabelCandidates.
+std::size_t select_place_labels(const Places& places, std::span<const LabelCandidate> all,
+                                const Camera& camera, std::vector<LabelCandidate>& out,
+                                std::uint8_t first_tier = 0,
+                                std::uint8_t last_tier = kLastPlaceTier);
 // The selected city's card: its coordinates from the pack, then the source note. Composed lines
 // are written into `storage`.
 InfoCard place_card(const Places& places, std::uint32_t id, CardLines& storage);

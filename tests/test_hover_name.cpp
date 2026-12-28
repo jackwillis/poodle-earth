@@ -121,13 +121,14 @@ int main(int argc, char** argv) {
     CHECK(labels.size() == 4 && labels[2].source == 2 && labels[3].source == 3);
     std::vector<LabelCandidate> candidates;
     select_place_labels(*places, labels, camera, candidates);
-    CHECK(candidates.size() == 3); // Charlie's tier is too small for this zoom
+    // Charlie's tier is too small for this zoom; Delta is behind the globe.
+    CHECK(candidates.size() == 2);
     std::vector<PlacedLabel> placed(kMaxPlacedLabels);
     const auto count = place_labels(camera, candidates, measure, nullptr, placed);
     std::vector<std::uint32_t> drawn;
     note_drawn_cities(candidates, std::span(placed).first(count), drawn);
-    // Alpha wins the crowded spot; Bravo's name is dropped by decluttering; Delta is behind the
-    // globe so the placer drops it too. The records stay the pack's, though the batch was filtered.
+    // Alpha wins the crowded spot; Bravo's name is dropped by decluttering. The records stay the
+    // pack's, though the batch was filtered.
     CHECK(drawn.size() == 1 && drawn[0] == 0);
 
     const auto alpha = at(camera, *places, 0), bravo = at(camera, *places, 1),
