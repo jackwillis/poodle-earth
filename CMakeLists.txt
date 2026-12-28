@@ -304,6 +304,7 @@ if(GLOBE_BUILD_TESTS)
       cli
       elevation_packs
       frame_stats
+      lifecycle
       pascal_title
       pixel_format
       retained_frame

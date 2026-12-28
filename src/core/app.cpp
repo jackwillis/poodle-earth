@@ -554,6 +554,8 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
 Effects update(Model& model, const Msg& msg) {
     Effects fx;
     const auto initial_generation = model.generation;
+    const auto initial_stage = model.stage;
+    const Selection initial_selection = model.selection;
     bool input = false;
     std::uint64_t input_ms = 0;
     detail::dispatch_message(
@@ -566,8 +568,12 @@ Effects update(Model& model, const Msg& msg) {
         model.stage_needs_time = false;
         fx.wake_after_ms = kSettleDelayMs;
     }
-    if (model.generation != initial_generation)
+    if (model.generation != initial_generation) {
         model.refine_active = false;
+        fx.cancel_refinement = true;
+        fx.redraw = fx.redraw || initial_stage == QualityStage::Refine;
+    }
+    fx.recompose = model.selection != initial_selection;
     return fx;
 }
 
