@@ -4,10 +4,9 @@
 #include <algorithm>
 #include <cstdint>
 namespace globe {
-enum class ClassicRepaint { LeaveBackground, Replay, Convert };
-enum class ClassicReshow { Defer, Convert, AwaitRedraw };
 // The adapter owns the GWorld pixels. Once captured, they stay immutable until all rows
 // have been submitted. Requests arriving during submission coalesce into a later capture.
+// When to repaint, reshow or publish on release is in retained_frame.hpp.
 class ClassicPresentation {
   public:
     void request(std::uint64_t generation) {
@@ -24,23 +23,6 @@ class ClassicPresentation {
     void invalidate_image() { image_valid_ = false; }
     void captured_image() { image_valid_ = true; }
     bool has_image() const { return image_valid_; }
-    ClassicRepaint repaint(bool held, bool foreground, std::uint64_t generation) const {
-        if (!held && foreground && !pending(generation))
-            return ClassicRepaint::Convert;
-        return has_image() ? ClassicRepaint::Replay : ClassicRepaint::LeaveBackground;
-    }
-
-    static ClassicReshow reshow(bool held, bool redraw) {
-        if (held)
-            return ClassicReshow::Defer;
-        return redraw ? ClassicReshow::AwaitRedraw : ClassicReshow::Convert;
-    }
-
-    // Refinement and overlay changes can both leave the working frame ahead of the capture.
-    void release(std::uint64_t generation, bool dirty, bool redraw, bool can_present) {
-        if (dirty && !redraw && can_present)
-            request(generation);
-    }
     bool needs_capture(std::uint64_t generation) const {
         return generation == generation_ && dirty_ && !active_;
     }
