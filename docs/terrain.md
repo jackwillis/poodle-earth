@@ -98,6 +98,9 @@ plain vectors again. The mask code (`TerrainScene::draw_base`) and its tests sta
 later style. The reference (atlas) render path never draws the base. The "71e66eac3bde93c7" moving
 benchmark checksum above describes the mask-on build; the default moving frames are outline-only.
 
+An experiment with a colored globe while moving, also off by default, is described in
+[research/moving-globe.md](research/moving-globe.md).
+
 ## Refinement order (GL-19 / GL-26, concluded 2026-11-02)
 
 The settled terrain refines circle-outward from the view center; every other order was tried and removed.

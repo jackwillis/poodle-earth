@@ -8,6 +8,7 @@
 #pragma once
 #include "globe/app.hpp"
 #include "globe/framebuffer.hpp"
+#include "globe/moving_globe.hpp"
 #include "globe/places.hpp"
 #include "globe/render.hpp"
 #include "globe/zoom.hpp"
@@ -34,6 +35,13 @@ class RefineRunner {
     // City markers drawn after each finished band; null (the default) draws none.
     void set_places(const PlaceScene* places) { places_ = places; }
     void enable_preview(bool on) { preview_enabled_ = on; }
+    // Experiment (#25): a colored globe under the moving lines, one sample per step x step pixels.
+    // Null (the default) keeps plain vectors, the owner's choice of 2026-11-02. A zoom preview
+    // still comes first. The refinement that follows starts over the colored frame.
+    void set_moving_globe(const MovingGlobe* globe, int step) {
+        moving_globe_ = globe;
+        moving_step_ = step;
+    }
 
     // The model asked for a refinement (Effects::refine): build its job. `fb` is the frame it will
     // paint into; `terrain` the elevation pack the model registered for the job's level, or null if
@@ -68,15 +76,17 @@ class RefineRunner {
     bool render_unmarked(Framebuffer& fb, const Model& model, TerrainScene* terrain);
     const Scene* scene_ = nullptr;
     const PlaceScene* places_ = nullptr;
+    const MovingGlobe* moving_globe_ = nullptr;
+    int moving_step_ = 1;
     std::optional<RefinementJob> job_;
     unsigned job_level_ = 0;     // the model's refine_level when the job started
     bool outcome_taken_ = false; // take_outcome() already reported the job's end
     bool grid_mismatch_ = false; // start() refused the job's terrain (its dimensions)
     ZoomPreview zoom_;
     bool preview_enabled_ = true;
-    bool preview_shown_ = false; // fb holds a zoom preview, not a cleared frame
     // The view the city markers were last drawn for. A moving frame of the same view (the graticule
     // or the look changed) shows them too, so they do not blink; one of another view does not.
     std::optional<Camera> marked_;
+    bool preview_shown_ = false; // fb holds a zoom preview or a colored globe, not a cleared one
 };
 } // namespace globe

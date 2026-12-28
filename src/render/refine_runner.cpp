@@ -96,6 +96,17 @@ bool RefineRunner::render_unmarked(Framebuffer& fb, const Model& model, TerrainS
             return true;
         }
     }
+    if (moving_globe_ != nullptr && model.stage == QualityStage::Moving) {
+        const auto palette = palette_for_style(kDefaultPalette, model.terrain_style);
+        fb.clear(palette.background);
+        moving_globe_->draw(fb, model.camera, model.terrain_style, moving_step_);
+        auto quality = quality_for(model);
+        quality.lines_only = true;
+        render_globe(fb, model.camera, *scene_, kDefaultPalette, effective_layers(model), true,
+                     quality, terrain);
+        preview_shown_ = true;
+        return false;
+    }
     preview_shown_ = false;
     render_globe(fb, model.camera, *scene_, kDefaultPalette, effective_layers(model), true,
                  quality_for(model), terrain);
