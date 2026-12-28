@@ -53,6 +53,7 @@ add_library(globe_core
   src/render/label_layout.cpp
   src/render/hover_name.cpp
   src/render/zoom.cpp
+  src/render/moving_globe.cpp
   src/render/shown_frame.cpp
   src/render/scale_overlay.cpp
   src/render/compass_overlay.cpp
@@ -142,6 +143,12 @@ if(Python3_FOUND)
   target_include_directories(globe-moving-base-bench PRIVATE src/platform/common)
   target_link_libraries(globe-moving-base-bench PRIVATE globe_embedded_elevation globe_clock_posix)
   target_compile_options(globe-moving-base-bench PRIVATE -Wall -Wextra -Wpedantic)
+
+  add_executable(globe-moving-globe-bench src/platform/bench/moving_globe_bench.cpp)
+  target_include_directories(globe-moving-globe-bench PRIVATE src/platform/common)
+  target_link_libraries(globe-moving-globe-bench PRIVATE globe_embedded_atlas globe_embedded_elevation
+    globe_embedded_landclasses globe_embedded_places globe_platform_common globe_clock_posix)
+  target_compile_options(globe-moving-globe-bench PRIVATE -Wall -Wextra -Wpedantic)
 
   add_executable(globe-shade-bench src/platform/bench/shade_bench.cpp)
   target_link_libraries(globe-shade-bench PRIVATE globe_embedded_elevation globe_platform_common globe_clock_posix)
@@ -248,6 +255,11 @@ if(GLOBE_BUILD_TESTS)
     list(APPEND terrain_tests terrain_ocean_real_${block})
   endforeach()
   set_tests_properties(${terrain_tests} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_executable(test_moving_globe tests/test_moving_globe.cpp)
+  target_link_libraries(test_moving_globe PRIVATE globe_embedded_atlas globe_embedded_elevation
+    globe_embedded_landclasses)
+  target_compile_options(test_moving_globe PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME moving_globe COMMAND test_moving_globe)
   add_executable(test_version tests/test_version.cpp)
   target_include_directories(test_version PRIVATE include)
   target_compile_options(test_version PRIVATE -Wall -Wextra -Wpedantic)

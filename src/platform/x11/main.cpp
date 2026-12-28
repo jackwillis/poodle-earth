@@ -51,11 +51,13 @@
 #include "globe/embedded_atlas.hpp"
 #include "globe/embedded_countries.hpp"
 #include "globe/embedded_elevation.hpp"
+#include "globe/embedded_landclasses.hpp"
 #include "globe/embedded_places.hpp"
 #include "globe/font_roles.hpp"
 #include "globe/hover_name.hpp"
 #include "globe/label_cache.hpp"
 #include "globe/looks.hpp"
+#include "globe/moving_globe.hpp"
 #include "globe/overlays.hpp"
 #include "globe/places.hpp"
 #include "globe/refine_runner.hpp"
@@ -95,6 +97,9 @@ struct Options {
         false; // script: run each refinement to its end before the next message
     // #346 experiment: select drag-frame country names every N frames; reattach between.
     int drag_label_cadence = 4;
+    // #25 experiment: colored globe while moving; texture width in texels (0: plain lines), and
+    // the screen pixels that share one sample.
+    int moving_width = 0, moving_step = 2;
 };
 
 struct Timings {
@@ -161,6 +166,17 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                          place_scene_ ? &*place_scene_ : nullptr);
         runner_.set_places(place_scene_ ? &*place_scene_ : nullptr);
         runner_.enable_preview(!opt.no_zoom_preview);
+        if (opt.moving_width != 0) {
+            const auto grid = Elevation::parse(kEmbeddedElevationData, kEmbeddedElevationSize);
+            const auto classes =
+                LandClasses::decode(kEmbeddedLandclassesData, kEmbeddedLandclassesSize);
+            const auto width = static_cast<std::uint32_t>(opt.moving_width);
+            if (grid)
+                moving_globe_ =
+                    MovingGlobe::create(*grid, classes ? &*classes : nullptr, width, width / 2);
+            // Without it the drag shows plain lines, as it does by default.
+            runner_.set_moving_globe(moving_globe_ ? &*moving_globe_ : nullptr, opt.moving_step);
+        }
     }
 
     ~App() {
@@ -1639,6 +1655,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::optional<Framebuffer> fb_;
     std::size_t wake_ticks_ = 0;
     std::uint64_t wake_at_ms_ = 0;
+    std::optional<MovingGlobe> moving_globe_; // --moving-globe
     RefineRunner runner_{scene_}; // the refinement job, the zoom preview and the markers
     ShownFrame shown_; // overlays and the bar, built on a copy of the frame for each upload
     const Framebuffer* shown_frame_ = nullptr; // what the window last got (fb_ or an overlay copy)
@@ -1693,6 +1710,8 @@ Diagnostics:
   --no-zoom-preview    Disable the quick zoom preview.
   --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
                        1 = every frame); between, the chosen names follow the globe.
+  --moving-globe W:S   Experiment: color the globe while it moves, from a texture W texels
+                       wide (36, 90, 180 or 360), sampled every S pixels (1..8).
   --finish-refinement  Finish each refinement before the next trace message.)");
         return 0;
     }
@@ -1746,6 +1765,18 @@ Diagnostics:
         } else if (a == "--drag-label-cadence" && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, 60, opt.drag_label_cadence)) {
                 std::fprintf(stderr, "bad --drag-label-cadence (1..60)\n");
+                return 2;
+            }
+        } else if (a == "--moving-globe" && i + 1 < argc) {
+            const std::string value = argv[++i];
+            const auto colon = value.find(':');
+            if (colon == std::string::npos ||
+                !parse_int_arg(value.substr(0, colon).c_str(), 36, 360, opt.moving_width) ||
+                !parse_int_arg(value.substr(colon + 1).c_str(), 1, kMaxMovingStep,
+                               opt.moving_step) ||
+                (opt.moving_width != 36 && opt.moving_width != 90 && opt.moving_width != 180 &&
+                 opt.moving_width != 360)) {
+                std::fprintf(stderr, "bad --moving-globe (36, 90, 180 or 360, then :1 to :8)\n");
                 return 2;
             }
         } else {
