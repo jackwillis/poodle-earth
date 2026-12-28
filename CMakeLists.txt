@@ -233,7 +233,42 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places place_selection shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc find click_contract)
+  # One name a line, in alphabetical order, so that two branches can each add a test.
+  foreach(name
+      app
+      atlas
+      bytes
+      card_text
+      click_contract
+      compass_overlay
+      controls
+      countries
+      daynight
+      elevation
+      find
+      font_roles
+      framebuffer
+      highlight
+      hover_name
+      label_cache
+      label_layout
+      looks
+      measure
+      menus
+      overlays
+      place_selection
+      places
+      projection
+      render
+      scale_overlay
+      scene_ledger
+      shaded
+      steady_alloc
+      strings
+      toolbar
+      trackball
+      wrap
+  )
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -262,7 +297,23 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script timing_log timing_title trace_replay window_check)
+  foreach(name
+      classic_present
+      classic_wait
+      classic_window_fit
+      cli
+      elevation_packs
+      frame_stats
+      pascal_title
+      pixel_format
+      retained_frame
+      timing_log
+      timing_title
+      trace_replay
+      trace_script
+      wall_clock
+      window_check
+  )
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
