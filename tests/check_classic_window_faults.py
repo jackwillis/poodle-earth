@@ -17,24 +17,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONT_END = 'src/platform/os9/main.cpp'
-REPAINT = 'presentation_.repaint(presentation_held(model_),'
-COPY = 'copy(0, fb_->height(), repaint == ClassicRepaint::Convert);'
+REPAINT = 'retained_repaint(presentation_held(model_),'
+COPY = 'copy(0, fb_->height(), repaint == RetainedRepaint::Convert);'
 NOTE = '        redraw_ |= fx.redraw;\n'
+RESHOW = '''            reshow(); // after a job started and the redraw is noted: see Effects::recompose
+'''
 NAMED = 'bar_progress(model_, runner_.job()), '
 # (what is wrong, [(text, its replacement)], the check that must notice)
 FAULTS = [
     ('an uncover during a hold shows the unfinished globe',
-     [(REPAINT, 'presentation_.repaint(false,')], 'covered during a held drag'),
+     [(REPAINT, 'retained_repaint(false,')], 'covered during a held drag'),
     ('an uncover during a hold is ignored',
      [(COPY, f'if (!presentation_held(model_)) {COPY}')], 'covered during a held drag'),
     ('an uncover repaints the top half', [(COPY, COPY.replace('height(),', 'height() / 2,'))],
      'covered while still'),
     ('a Find choice is outlined on the old view (#421)',
-     [(NOTE, ''), ('            reshow();\n#ifdef GLOBE_TIMING_TITLE\n        if (pointer_up',
-                   f'            reshow();\n{NOTE}#ifdef GLOBE_TIMING_TITLE\n        if (pointer_up')],
+     [(NOTE, ''), (RESHOW, RESHOW + NOTE)],
      'Find showed nothing early'),
     ('the selected country is not outlined',
-     [(f'{NAMED}model_.selection);\n{after}', f'{NAMED}Selection{{}});\n{after}')
+     [(f'{NAMED}model_.selection, model_.view);\n{after}',
+       f'{NAMED}Selection{{}}, model_.view);\n{after}')
       for after in ('        shown_quick_', '            shown_quick_')], 'same as build'),
 ]
 
