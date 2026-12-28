@@ -5,7 +5,7 @@
 //
 //   poodle-earth --help | --version
 //   poodle-earth [--atlas FILE] [--elevation FILE] [--size WxH] [--script TRACE [--exit-when-done]]
-//             [--idle-seconds N] [--verify-pixels] [--stats] [--no-zoom-preview]
+//             [--rivers FILE] [--idle-seconds N] [--verify-pixels] [--stats] [--no-zoom-preview]
 //             [--finish-refinement]
 //
 // Mouse: drag the left button to rotate, wheel to zoom. Keys: arrows rotate, + / - zoom, R reset,
@@ -80,6 +80,7 @@ namespace {
 
 struct Options {
     const char* atlas_path = nullptr;
+    const char* rivers_path = nullptr;
     std::array<const char*, 3> elevation_paths{};
     unsigned elevation_count = 0;
     const char* script_path = nullptr;
@@ -1682,6 +1683,7 @@ Options:
   --size WxH          Set the initial globe size in pixels.
   --atlas FILE        Load a local atlas in place of the built-in atlas.
   --elevation FILE    Load a local elevation pack. Repeat up to three times.
+  --rivers FILE       Experiment: also draw rivers from a local river file.
 
 Diagnostics:
   --script TRACE       Replay a recorded interaction trace.
@@ -1713,6 +1715,8 @@ Diagnostics:
         const std::string a = argv[i];
         if (a == "--atlas" && i + 1 < argc) {
             opt.atlas_path = argv[++i];
+        } else if (a == "--rivers" && i + 1 < argc) {
+            opt.rivers_path = argv[++i];
         } else if (a == "--size" && i + 1 < argc) {
             if (!parse_size_arg(argv[++i], kMaxViewportDimension, opt.width, opt.height)) {
                 std::fprintf(stderr, "bad --size\n");
@@ -1780,10 +1784,28 @@ Diagnostics:
         return 2;
     }
 
-    const auto scene = Scene::create(*atlas);
+    auto scene = Scene::create(*atlas);
     if (!scene) {
         std::fprintf(stderr, "poodle-earth: out of memory building the scene\n");
         return 2;
+    }
+
+    // Rivers are extra: whatever is wrong with the file, the atlas is still shown. The bytes stay
+    // here because the scene keeps a view of them.
+    std::vector<std::uint8_t> rivers_file;
+    if (opt.rivers_path != nullptr) {
+        const char* problem = nullptr;
+        if (!read_file(opt.rivers_path, rivers_file)) {
+            problem = "cannot read the file";
+        } else {
+            const auto rivers = Atlas::parse_rivers(rivers_file.data(), rivers_file.size(), &err);
+            if (!rivers)
+                problem = atlas_error_name(err);
+            else if (!scene->add_rivers(*rivers))
+                problem = "out of memory";
+        }
+        if (problem != nullptr)
+            std::fprintf(stderr, "poodle-earth: rivers: %s; shown without rivers\n", problem);
     }
 
     ElevationPacks packs;

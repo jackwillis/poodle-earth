@@ -11,6 +11,8 @@ namespace {
 
 constexpr std::size_t kHeaderSize = 24;
 constexpr std::uint16_t kVersion = 1;
+// The high bit marks an experiment, so that no later format can be mistaken for it.
+constexpr std::uint16_t kRiverExperimentVersion = 0x8001;
 constexpr std::uint32_t kMaxLatitudeQ = 32768;
 constexpr double kQuantumDeg = 360.0 / 65536.0;
 
@@ -104,6 +106,18 @@ LatLon AtlasPolyline::point(std::uint16_t i) const {
 }
 
 std::optional<Atlas> Atlas::parse(const std::uint8_t* data, std::size_t size, AtlasError* error) {
+    return parse_as(data, size, kVersion, AtlasLayer::Coastline, AtlasLayer::Border, error);
+}
+
+std::optional<Atlas> Atlas::parse_rivers(const std::uint8_t* data, std::size_t size,
+                                         AtlasError* error) {
+    return parse_as(data, size, kRiverExperimentVersion, AtlasLayer::River, AtlasLayer::LakeLine,
+                    error);
+}
+
+std::optional<Atlas> Atlas::parse_as(const std::uint8_t* data, std::size_t size,
+                                     std::uint16_t version, AtlasLayer first, AtlasLayer last,
+                                     AtlasError* error) {
     const auto fail = [error](AtlasError e) -> std::optional<Atlas> {
         if (error != nullptr) {
             *error = e;
@@ -116,7 +130,7 @@ std::optional<Atlas> Atlas::parse(const std::uint8_t* data, std::size_t size, At
     if (data[0] != 'G' || data[1] != 'A' || data[2] != 'T' || data[3] != 'L') {
         return fail(AtlasError::BadMagic);
     }
-    if (load_le16(data + 4) != kVersion) {
+    if (load_le16(data + 4) != version) {
         return fail(AtlasError::UnsupportedVersion);
     }
     if (load_le16(data + 6) != 0) {
@@ -143,8 +157,8 @@ std::optional<Atlas> Atlas::parse(const std::uint8_t* data, std::size_t size, At
     std::uint64_t counted = 0;
     for (std::uint32_t i = 0; i < polylines; ++i) {
         const std::uint8_t* entry = table + 4ULL * i;
-        if (entry[0] != static_cast<std::uint8_t>(AtlasLayer::Coastline) &&
-            entry[0] != static_cast<std::uint8_t>(AtlasLayer::Border)) {
+        if (entry[0] < static_cast<std::uint8_t>(first) ||
+            entry[0] > static_cast<std::uint8_t>(last)) {
             return fail(AtlasError::BadLayer);
         }
         if (entry[1] != 0) {

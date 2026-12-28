@@ -21,7 +21,9 @@ constexpr std::uint32_t kAtlasMaxPointsPerPolyline = 65535;
 constexpr std::uint32_t kAtlasMaxPoints = 1000000;
 constexpr std::uint32_t kAtlasMaxTextBytes = 4096;
 
-enum class AtlasLayer : std::uint8_t { Coastline = 1, Border = 2 };
+// River and LakeLine (the centre line of a river through a lake) exist only in the experimental
+// river file, which parse_rivers() reads. parse() refuses them.
+enum class AtlasLayer : std::uint8_t { Coastline = 1, Border = 2, River = 3, LakeLine = 4 };
 
 enum class AtlasError : std::uint8_t {
     Ok,
@@ -65,6 +67,12 @@ class Atlas {
     static std::optional<Atlas> parse(const std::uint8_t* data, std::size_t size,
                                       AtlasError* error = nullptr);
 
+    // EXPERIMENT (#31, #53), not an adopted format: a separate file of river lines. Same layout and
+    // the same checks as parse(), with its own version number and only the layers River and
+    // LakeLine. Each function refuses the other's files.
+    static std::optional<Atlas> parse_rivers(const std::uint8_t* data, std::size_t size,
+                                             AtlasError* error = nullptr);
+
     std::uint32_t polyline_count() const { return polylines_; }
     std::uint32_t point_count() const { return points_; }
     // Source names, versions, URLs, hashes and license, as written by the builder.
@@ -75,6 +83,9 @@ class Atlas {
     bool next(AtlasCursor& cursor, AtlasPolyline& out) const;
 
   private:
+    static std::optional<Atlas> parse_as(const std::uint8_t* data, std::size_t size,
+                                         std::uint16_t version, AtlasLayer first, AtlasLayer last,
+                                         AtlasError* error);
     Atlas(const std::uint8_t* data, std::uint32_t polylines, std::uint32_t points,
           std::string_view text)
         : data_(data), polylines_(polylines), points_(points), text_(text) {}

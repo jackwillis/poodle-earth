@@ -3,9 +3,11 @@
 # Copyright (c) 2026 Jack Willis
 """The river choice on made-up rivers, and the biome names' merge rule. Needs no source archive."""
 import unittest
+import zlib
 
 import biome_names
 import main_rivers as rivers
+import river_file
 
 
 def row(item, rank, *line, kind='River', name='', source='1'):
@@ -64,6 +66,21 @@ class Rivers(unittest.TestCase):
         size = rivers.encodings([line])
         self.assertEqual((size['points'], size['as_gatl']), (2, 12))
         self.assertLess(size['as_deltas'], 12)
+
+
+class RiverFile(unittest.TestCase):
+    def test_the_layout_is_the_one_test_rivers_cpp_reads(self):
+        lines = [('river', [(32768, 16384), (36408, 16384)]), ('lake', [(36408, 16384), (36408, 20024)])]
+        data = river_file.encode(lines, 'x')
+        self.assertEqual(data.hex(), '4741544c01800000020000000400000001000000' '%s' % data[20:24].hex() +
+                         '0300020004000200' '0080004038 8e0040388e0040388e384e'.replace(' ', '') + '78')
+        self.assertEqual(int.from_bytes(data[20:24], 'little'), zlib.crc32(data[24:]))
+
+    def test_what_the_reader_would_refuse_is_not_written(self):
+        good = ('river', [(1, 1), (2, 2)])
+        for lines, text in (([], 'x'), ([('river', [(1, 1)])], 'x'), ([good], 'a\0b'), ([good], 'x' * 4097)):
+            with self.assertRaises(ValueError):
+                river_file.encode(lines, text)
 
 
 class Biomes(unittest.TestCase):

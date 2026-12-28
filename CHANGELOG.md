@@ -5,6 +5,8 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+## 0.1.6 — 2026-12-27
+
 - **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
   on X11, Edit > Find... (Command-F) on the Classic Mac. Choosing a place
   selects it and centers the globe on it. On X11, Find takes the keyboard when it
