@@ -1,7 +1,7 @@
 # Atlas production inventory and reproduction, 2026-12-26
 
 For [#53](https://github.com/jackwillis/poodle-earth/issues/53), at `main` `fa5821a`. This describes what
-exists. It changes no pack.
+exists. It changes no pack. Where a later change moves a decision or closes a gap, the row names it.
 
 **Result: all nine shipped geographic artifacts rebuild byte for byte from their pinned inputs.**
 
@@ -38,7 +38,7 @@ Source hashes, exact commands, output hashes and tool versions are in
 | ETOPO and RESOLVE are not in `atlas/sources.lock.json`. | Fixed here with `atlas/production-sources.json`: address, version, size and licence, and the name of the builder constant that holds the hash. No hash is written twice. The lock file itself is unchanged, because the November geometry report is bound to its exact bytes and `inventory.py` refuses any other. A test compares each record with the builder and with `data/SOURCES.md`. `sources.py` still fetches Natural Earth only. |
 | `test_audit.py` had failed since the packs changed in December. It compares the packs with a November snapshot, and no CI job ran the `atlas/research` tests. | Fixed here: snapshot regenerated, nine standard-library tests added to CTest. See the next section for what they protect. |
 | `editions.json` and `places.json` still describe the 304-city pack. | Left as November evidence. Rerunning `audit.py` changes only the figures that come from the city and country packs. |
-| City names come from a list of at most 256 candidates, filled in Q-number order before anything tests visibility (`select_place_labels`, `src/render/places.cpp`). Tiers 2 and 3 go through it together at close zoom and are now 245. | Open, runtime. Twelve more cities in those tiers would silently lose the names with the highest Q numbers, wherever the globe is turned. Fix before a larger catalog. |
+| City names come from a list of at most 256 candidates, filled in Q-number order before anything tests visibility (`select_place_labels`, `src/render/places.cpp`). Tiers 2 and 3 go through it together at close zoom and are now 245. | Open, runtime. Twelve more cities in those tiers would silently lose the names with the highest Q numbers, wherever the globe is turned. Fix before a larger catalog; [#450](https://github.com/jackwillis/poodle-earth/pull/450) does. |
 | `test_geometry_qa.py` needs Shapely, so CTest does not run it. | Open. |
 
 ## Two different claims
@@ -75,8 +75,8 @@ that are not in Git, so CI cannot rebuild them; it checks that somebody did.
 | --- | --- | --- |
 | Which city classes and population floor to ask for | `cities-large.sparql` | The retained response is the pin |
 | At most 30 cities per country, one-million floor, size tiers | Python constants in the city builder | Not applicable |
-| Four city exclusions, one display name, one replacement, 21 additions | Python constants, comments and the test in the city builder; reasons partly in `data/SOURCES.md` | The display name checks the source label. An exclusion that matches nothing is silent. |
-| Country display name (Tanzania) | Python constant in the country builder | No. If the source name changed, the override would stop applying without an error. The pinned hash prevents that today. |
+| Four city exclusions, one display name, one replacement, 21 additions | Python constants, comments and the test in the city builder; reasons partly in `data/SOURCES.md` | The display name checks the source label. An exclusion that matches nothing is silent. [#448](https://github.com/jackwillis/poodle-earth/pull/448) moves these decisions to `data/city-curation.json` and refuses an entry that has no effect. |
+| Country display name (Tanzania) | Python constant in the country builder | No. If the source name changed, the override would stop applying without an error. The pinned hash prevents that today. [#451](https://github.com/jackwillis/poodle-earth/pull/451) moves the name to `data/country-names.json`, tied to the source record by name, Natural Earth ID and Wikidata ID. |
 | Country facts shown on cards | `data/country-facts-review.json` | Yes: name, Natural Earth ID, Wikidata ID, row and pack CRC |
 | Country label position | Natural Earth `LABEL_X`/`LABEL_Y`, or a sampled interior point when that is not on land (Antarctica, Equatorial Guinea, New Zealand, Trinidad and Tobago) | Recomputed on each build |
 | Biome groups; the lowest ecoregion ID wins an overlap | Python in the land-class builder | An unknown biome is an error |
