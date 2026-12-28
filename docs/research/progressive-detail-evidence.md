@@ -48,7 +48,7 @@ adds one small model of read patterns. Code references are to `main` at `7c6c8a2
 | Cancelling | Jobs stop when the generation changes | A read has no generation. It needs its own number, so a late one can be dropped without disturbing the picture |
 | Ownership | Views borrow bytes that must outlive them (`include/globe/elevation.hpp`, `countries.hpp`) | No holder counts users. `Overlays` keeps plain pointers (`include/globe/overlays.hpp:87`), and names in label lists, cards and hover text point into pack bytes. Replacing a pack needs all of them rebuilt first |
 | Bounded memory | A fixed 32 MiB terrain guard | Packs are added, never removed (`src/platform/common/elevation_packs.cpp`) |
-| Partial cover | None | Packs must cover the whole globe (`elevation_packs.cpp:57`), and one picture draws from one grid |
+| Partial cover | None | Packs must cover the whole globe (`elevation_packs.cpp:62`), and one picture draws from one grid |
 | No reads while turning | Nothing reads after startup | A new rule for the loader; drawing must accept "not here" and use the coarser grid |
 | Lasting identity | Cities carry a Wikidata number | `Selection` holds a row number (`include/globe/app.hpp:54`), and recorded traces do too (`src/core/trace.cpp:270`). A second edition would select another place. Countries have no lasting number in the pack |
 | Tables tied to one edition | A checksum guards name anchors and region facts (`src/data/countries.cpp:89`, `:107`) | Fails safely but completely: any other country file has no country names and no facts |
