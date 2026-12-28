@@ -64,6 +64,8 @@ class RefineRunner {
     const ZoomPreview& zoom() const { return zoom_; }
 
   private:
+    // The moving frame without city markers; see render_moving().
+    bool render_unmarked(Framebuffer& fb, const Model& model, TerrainScene* terrain);
     const Scene* scene_ = nullptr;
     const PlaceScene* places_ = nullptr;
     std::optional<RefinementJob> job_;
@@ -73,5 +75,8 @@ class RefineRunner {
     ZoomPreview zoom_;
     bool preview_enabled_ = true;
     bool preview_shown_ = false; // fb holds a zoom preview, not a cleared frame
+    // The view the city markers were last drawn for. A moving frame of the same view (the graticule
+    // or the look changed) shows them too, so they do not blink; one of another view does not.
+    std::optional<Camera> marked_;
 };
 } // namespace globe

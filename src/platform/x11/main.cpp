@@ -548,6 +548,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const auto selection = model_.selection;
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool was_held = presentation_held(model_);
+        const Camera old_camera = model_.camera;
+        const bool names_up = labels_shown_ && released_names_.up(model_, placed_generation());
         const bool release_drag_labels =
             pointer_up && country_labels_during_drag(model_) && labels_wanted();
         if (pointer_up && model_.dragging && model_.drag_active) {
@@ -555,6 +557,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             names_after_release_ = true;
         }
         Effects fx = update(model_, msg);
+        released_names_.redrawn(model_, old_camera, old_generation, names_up);
         if (model_.generation != old_generation) {
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
             if (old_stage == QualityStage::Refine)
@@ -911,11 +914,15 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     bool city_labels_enabled() const {
         return city_names_ && !place_labels_.empty() && labels_ready(model_);
     }
-    // The cached placement is the released drag's country names, kept until the released view's
-    // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
+    // The cached placement still fits the view until its labels are ready: the released drag's
+    // country names (#396), or all the names of a view that is only being redrawn. It is drawn as
+    // it is, never placed again under the new generation.
     bool keeping_released_names() const {
-        return country_names_ && placement_.key && placement_.countries != 0 &&
-               placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
+        return released_names_.keep(model_) &&
+               placement_.still_wanted(country_names_, city_names_, label_fonts_rev_);
+    }
+    std::optional<std::uint64_t> placed_generation() const {
+        return placement_.key ? std::optional(placement_.key->generation) : std::nullopt;
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
     // already has this key (#256). Returns true when it placed. Placement never reads terrain, so

@@ -909,14 +909,15 @@ class Application {
         const bool drag = country_labels_during_drag(model_);
         const bool ready = labels_ready(model_);
         const short family = country_name_font();
-        // The released drag's country names stay up, as placed, until the released view's labels
-        // are ready (#396); they are never placed again under the new generation.
-        const bool keep = country_names_ && family && placement_.key && placement_.countries != 0 &&
-                          placement_.key->fonts == static_cast<std::uint16_t>(family) &&
-                          released_names_.keep(model_);
+        // The placed names stay up, as placed, while they still fit the view: a released drag's
+        // country names (#396), or all the names of a view that is only being redrawn. They are
+        // never placed again under the new generation.
+        const bool keep = family && released_names_.keep(model_) &&
+                          placement_.still_wanted(country_names_, city_names_,
+                                                  static_cast<std::uint16_t>(family));
         const bool countries =
             country_names_ && !country_labels_.empty() && (ready || drag || keep);
-        const bool cities = city_names_ && places_ && !place_labels_.empty() && ready;
+        const bool cities = city_names_ && places_ && !place_labels_.empty() && (ready || keep);
         if ((!countries && !cities) || first >= end)
             return;
         if (!family)
@@ -1053,7 +1054,11 @@ class Application {
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
         const auto selection = model_.selection;
+        const Camera camera = model_.camera;
+        const bool names_up = released_names_.up(
+            model_, placement_.key ? std::optional(placement_.key->generation) : std::nullopt);
         auto fx = update(model_, msg);
+        released_names_.redrawn(model_, camera, generation, names_up);
         if (generation != model_.generation) {
             presentation_.cancel();
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);

@@ -15,6 +15,8 @@ remain under **Unreleased** until the release is published.
   named on a whole globe. A few country names give way; they return closer in.
 - On X11, the globe and its names are drawn off screen and shown together, so
   the window no longer shows a globe without names between two frames of a drag.
+- Country and city names and city dots stay on the globe when the grid, the borders or the look
+  changes. They used to vanish until the terrain began to refine again.
 
 ## 0.1.6 — 2026-12-27
 

@@ -67,10 +67,19 @@ RenderStep RefineRunner::step(Framebuffer& fb, const Model& model, unsigned max_
         fb.clip_rows(result.first_row, result.end_row);
         places_->draw(fb, model.camera);
         fb.clip_rows(0, fb.height());
+        marked_ = model.camera;
     }
     return result;
 }
 bool RefineRunner::render_moving(Framebuffer& fb, const Model& model, TerrainScene* terrain) {
+    const bool previewed = render_unmarked(fb, model, terrain);
+    if (marked_ && !same_projection(*marked_, model.camera))
+        marked_.reset();
+    if (marked_ && places_ != nullptr)
+        places_->draw(fb, model.camera);
+    return previewed;
+}
+bool RefineRunner::render_unmarked(Framebuffer& fb, const Model& model, TerrainScene* terrain) {
     // While the view only zooms about its center, the last finished terrain frame scaled to the new
     // radius, with fresh lines on top, stands in for a render (unless its lines are baked in).
     if (preview_enabled_ && model.stage == QualityStage::Moving) {
