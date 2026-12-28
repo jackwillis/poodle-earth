@@ -3,14 +3,16 @@
 # Copyright (c) 2026 Jack Willis
 """Report on a Classic timing build's log (#254), copied from the Mac to this machine.
 
-    classic_timing_report.py LOG [--revision HASH] [--trace FILE] [--last]
+    classic_timing_report.py LOG [--revision HASH] [--trace FILE [--outcome PROGRAM]] [--last]
 
 LOG is PoodleEarth-timing.jsonl from beside the timing build, as a plain file or as the MacBinary
 file a Fetch transfer may make of it. The log holds every launch since it was created; --last
 reports only the most recent run. --revision names the build the session was meant to run (a
 prefix of at least 7 hex digits); a run of any other build is inconclusive. --trace names the
 trace the session was meant to replay (#381); a run that did not replay exactly that file, to the
-end, is inconclusive.
+end, is inconclusive. --outcome names the host build's replay_outcome, which works out where that
+trace should leave a globe of the logged size; the report then says at which waits the program was
+somewhere else, or had something else selected.
 
 Prints a Markdown report that can be pasted into an issue comment. Each run is "complete" when
 its lines run unbroken from a launch record to a clean-quit record, and "inconclusive" otherwise,
@@ -18,16 +20,18 @@ with the reasons. A run that started a trace replay must also have sent every me
 every wait and ended the replay by itself, and with --trace its steps and waits must be the file's
 own. Values the program cannot write (negative numbers, time running backwards) are damage and make
 any run inconclusive. The log records what the program measured; it never says
-a test passed: a complete replay does not show that the pixels on the screen were right. A
+a test passed: a complete replay does not show that the pixels on the screen were right, and
+neither does the expected outcome. A
 value missing from a record is shown as "not measured".
 
-Exit status: 0 if every reported run is complete, 1 if any is inconclusive, 2 if the file cannot
-be read as a timing log at all.
+Exit status: 0 if every reported run is complete and, with --outcome, ended every wait where it
+should; 1 if not; 2 if the file cannot be read as a timing log at all.
 """
 import argparse
 import hashlib
 import json
 import struct
+import subprocess
 import sys
 import zlib
 from pathlib import Path
@@ -269,6 +273,30 @@ def check(run, revision=None, trace=None):
     return run
 
 
+def check_outcome(run, program, trace):
+    """Compares each logged wait with where the trace should have left the program."""
+    # Imported here because the acceptance kit carries this file alone.
+    from replay_expectations import broken_facts, expected_outcome, state_differences
+    launch, waits = run['launch'], run['waits']
+    if not isinstance(launch.get('pane_width'), int) or \
+            not isinstance(launch.get('pane_height'), int):
+        return ['the log does not say how large the globe was']
+    expected = expected_outcome(program, trace, launch['pane_width'], launch['pane_height'])
+    # What a reader should see, as the trace itself says it. The host's own answer is judged by it,
+    # and the program is then held to that answer, below.
+    problems = broken_facts(Path(trace).read_text(), expected)
+    if len(waits) != len(expected):
+        problems.append(f'{len(waits)} wait(s) logged, {len(expected)} expected')
+    for wait, want in zip(waits, expected):
+        if 'state' not in wait:
+            problems.append(f'wait {want["wait"]}: state {NOT_MEASURED}')
+            continue
+        name = f' ({want["name"]})' if want['name'] else ''
+        problems += [f'wait {want["wait"]}{name}: {difference}'
+                     for difference in state_differences(want['state'], wait['state'])]
+    return problems
+
+
 def value(record, key):
     if key not in record:
         return NOT_MEASURED
@@ -354,6 +382,9 @@ def report(runs, orphans, source, digest, unwrapped):
         if run['problems']:
             out.append('- Inconclusive because: ' + '; '.join(run['problems']) + '.')
         out += describe_replay(run)
+        if run.get('outcome') is not None:
+            out += ['', '- Outcome: ' + ('**differs**. ' + '; '.join(run['outcome']) if run['outcome']
+                                         else 'as expected at every wait') + '.']
         out.append('')
         if run['settles']:
             out.append('| ' + ' | '.join(['#'] + [title for _, title in SETTLE_COLUMNS]) + ' |')
@@ -380,6 +411,8 @@ def main(argv=None):
     parser.add_argument('log', type=Path)
     parser.add_argument('--revision', help='the build the session was meant to run')
     parser.add_argument('--trace', type=Path, help='the trace the session was meant to replay')
+    parser.add_argument('--outcome', type=Path, metavar='PROGRAM',
+                        help='the host replay_outcome program; needs --trace')
     parser.add_argument('--last', action='store_true', help='report only the most recent run')
     args = parser.parse_args(argv)
     if args.revision is not None:
@@ -387,6 +420,8 @@ def main(argv=None):
         if len(revision) < 7 or any(c not in '0123456789abcdef' for c in revision):
             parser.error('--revision needs at least 7 hex digits')
         args.revision = revision
+    if args.outcome is not None and args.trace is None:
+        parser.error('--outcome needs --trace')
     trace = None
     if args.trace is not None:
         try:
@@ -409,8 +444,15 @@ def main(argv=None):
         orphans = []
     for run in runs:
         check(run, args.revision, trace)
+        if args.outcome is not None:
+            try:
+                run['outcome'] = check_outcome(run, args.outcome, args.trace)
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f'{args.outcome}: {error}', file=sys.stderr)
+                return 2
     print(report(runs, orphans, args.log.name, hashlib.sha256(raw).hexdigest(), unwrapped))
-    return 0 if all(run['verdict'] == 'complete' for run in runs) and not orphans else 1
+    good = all(run['verdict'] == 'complete' and not run.get('outcome') for run in runs)
+    return 0 if good and not orphans else 1
 
 
 if __name__ == '__main__':

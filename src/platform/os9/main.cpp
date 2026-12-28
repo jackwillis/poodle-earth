@@ -598,7 +598,7 @@ class Application {
             *step.country_names != country_names_)
             toggle_country_names();
         if (step.wait) {
-            log_wait_record(log_, since_launch(), *step.wait, model_.generation);
+            log_wait_record(log_, since_launch(), *step.wait, model_);
             if (!replaying())
                 log_replay_end_record(log_, since_launch(), replay_);
             log_write(); // between measured refinements: the last one settled, or never will

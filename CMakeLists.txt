@@ -275,6 +275,14 @@ if(GLOBE_BUILD_TESTS)
       $<TARGET_FILE:test_trace_replay>)
     add_test(NAME classic_names_cost COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_SOURCE_DIR}/tests/test_classic_names_cost.py $<TARGET_FILE:test_trace_replay>)
+    # One trace has one outcome, whichever front end replays it (#381).
+    add_executable(replay_outcome tests/replay_outcome.cpp)
+    target_link_libraries(replay_outcome PRIVATE globe_platform_common globe_embedded_countries
+      globe_embedded_elevation globe_embedded_places)
+    target_compile_options(replay_outcome PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME replay_outcome COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_SOURCE_DIR}/tests/test_replay_outcome.py $<TARGET_FILE:replay_outcome> host
+      $<TARGET_FILE:test_trace_replay>)
     if(Git_FOUND)
       add_test(NAME classic_kit COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_SOURCE_DIR}/tests/test_classic_kit.py $<TARGET_FILE:test_trace_replay>)
@@ -501,6 +509,10 @@ if(GLOBE_BUILD_TESTS)
         ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>
         ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
       set_tests_properties(x11_progressive PROPERTIES TIMEOUT 120)
+      add_test(NAME x11_outcome COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_replay_outcome.py $<TARGET_FILE:replay_outcome>
+        x11 $<TARGET_FILE:poodle-earth-x11>)
+      set_tests_properties(x11_outcome PROPERTIES TIMEOUT 180)
       # Nothing may be drawn while the window sits idle.
       add_test(NAME x11_idle
                COMMAND ${XVFB_COMMAND} --screen 800x600x24 --

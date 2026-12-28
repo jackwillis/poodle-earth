@@ -1,0 +1,84 @@
+# Find and selection (#381): a place looks the same however the reader came to it, and turning the
+# globe never changes what is selected. Coordinates are the cities' own.
+# A line with #= says what a reader should see at that wait: tools/replay_expectations.py.
+wait settled 120000
+# Quito, on the equator and across the sea from the opening view.
+found 1000 place 80 -0.22 -78.5125
+wait settled 120000
+#= selected Quito
+#= centered on -0.22 -78.5125
+#= north up
+#= same size as wait 1
+# Turned away, still selected. Found again, the same view as the first time.
+down 2000 200 200
+move 2040 230 215
+move 2080 280 240
+up 2120
+wait settled 120000
+#= selected Quito
+#= centered west of wait 2
+found 3000 place 80 -0.22 -78.5125
+wait settled 120000
+#= same as wait 2
+# Turned with the trackball, the globe may lean. Find brings north back up.
+key 4000 toggle_drag_mode
+down 4100 200 150
+move 4140 240 190
+move 4180 280 250
+move 4220 220 280
+up 4260
+wait settled 120000
+#= selected Quito
+found 5000 place 80 -0.22 -78.5125
+wait settled 120000
+#= same as wait 2
+key 6000 toggle_drag_mode
+# Find keeps the zoom the reader chose. Tokyo is on the far side.
+wheel 7000 3
+wait settled 120000
+#= larger than wait 6
+#= selected Quito
+found 8000 place 47 35.689722 139.692222
+wait settled 120000
+#= selected Tokyo
+#= centered on 35.690 139.692
+#= north up
+#= same size as wait 7
+# A press that wanders off and comes back is a drag, not a click: it selects nothing new.
+down 9000 210 200
+move 9040 260 220
+move 9080 211 201
+up 9120
+wait settled 120000
+#= selected Tokyo
+# Held still until the globe has begun to refine, then let go over land: still not a click.
+down 9500 250 180
+move 9540 230 200
+move 9580 180 200
+tick 13580
+up 13600
+wait settled 120000
+#= selected Tokyo
+#= centered east of wait 9
+# Cairo, then as close as the globe goes, and a little south. The window now holds only Egypt, at
+# any size, so a click means the same in all of them. It takes the country and turns nothing.
+found 15000 place 4 30.044444 31.235833
+wait settled 120000
+#= selected Cairo
+#= centered on 30.044 31.236
+wheel 16000 40
+down 16100 200 300
+move 16140 200 260
+move 16180 200 100
+up 16220
+wait settled 120000
+#= selected Cairo
+#= centered south of wait 11
+#= larger than wait 11
+#= north up
+down 17000 230 210
+up 17060
+tick 17600
+wait settled 120000
+#= selected Egypt
+#= same view as wait 12

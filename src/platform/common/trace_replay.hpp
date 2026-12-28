@@ -23,6 +23,7 @@
 #include "globe/app.hpp"
 #include "globe/shown_frame.hpp"
 #include "globe/trace.hpp"
+#include "model_state.hpp"
 #include "timing_log.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -384,8 +385,8 @@ class TraceReplay {
 };
 
 // The replay's lines in the timing log. "replay" follows "launch" and says what file was found, by
-// size and CRC-32 after normalize_line_ends(); "wait" follows each wait; "replay_end" says how the
-// replay ended and precedes "quit".
+// size and CRC-32 after normalize_line_ends(); "wait" follows each wait and says where the program
+// had got to (model_state.hpp); "replay_end" says how the replay ended and precedes "quit".
 inline bool log_replay_record(TimingLog& log, std::uint64_t t_ms, const ReplayCheck& check,
                               std::size_t bytes, std::uint32_t crc) {
     auto record = log.record("replay");
@@ -399,7 +400,7 @@ inline bool log_replay_record(TimingLog& log, std::uint64_t t_ms, const ReplayCh
     return log.commit(record);
 }
 inline bool log_wait_record(TimingLog& log, std::uint64_t t_ms, const ReplayWait& wait,
-                            std::uint64_t generation) {
+                            const Model& model) {
     auto record = log.record("wait");
     record.number("t_ms", t_ms)
         .number("wait", wait.number)
@@ -407,7 +408,8 @@ inline bool log_wait_record(TimingLog& log, std::uint64_t t_ms, const ReplayWait
         .text("outcome", wait.settled ? "settled" : "timeout")
         .number("waited_ms", wait.waited_ms)
         .number("timeout_ms", wait.timeout_ms)
-        .number("generation", generation);
+        .number("generation", model.generation)
+        .text("state", ModelState(model).text());
     return log.commit(record);
 }
 inline bool log_replay_end_record(TimingLog& log, std::uint64_t t_ms, const TraceReplay& replay) {
