@@ -5,6 +5,10 @@ covers reference semantics and the [product brief](product-direction-2026-11-10.
 intent. The limits in the provisional table below are targets for experiments. Existing runtime
 contracts are identified in the baseline.
 
+Later owner decisions on Back are recorded on
+[#378](https://github.com/jackwillis/poodle-earth/issues/378#issuecomment-8076474753). [Find and Index](find-index.md) describes how choosing a
+place moves the map until history exists.
+
 ## Scope and relationship to other work
 
 This document is the single definition of (a) the minimum shared entity/navigation seam and (b) the **geographic navigation acceptance journey**. It does not define a presentation architecture.
