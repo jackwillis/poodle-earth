@@ -362,6 +362,26 @@ struct ResizeTest {
         CHECK(app.frame_valid_ && !presentation_held(app.model_));
         CHECK(app.model_.selection == model.selection);
 
+        // Two other children of the window, one on screen and one not: the sidebar does not own
+        // them.
+        const Window up = XCreateSimpleWindow(display, app.win_, 0, 0, 1, 1, 0, 0, 0);
+        const Window down = XCreateSimpleWindow(display, app.win_, 0, 0, 1, 1, 0, 0, 0);
+        XMapWindow(display, up);
+        const auto state = [&](Window window) {
+            XWindowAttributes attributes{};
+            XGetWindowAttributes(display, window, &attributes);
+            return attributes.map_state;
+        };
+        key(app, XK_i);
+        CHECK(!app.model_.information.shown && state(up) == IsViewable);
+        CHECK(state(down) == IsUnmapped);
+        key(app, XK_i);
+        CHECK(app.model_.information.shown && state(up) == IsViewable);
+        CHECK(state(down) == IsUnmapped);
+        XDestroyWindow(display, up);
+        XDestroyWindow(display, down);
+        CHECK(laid_out(true, 600 - kSide, 300));
+
         // A script resizes the window and hides the sidebar before the server has answered.
         app.script_ = {Resize{300, 200}, SetShown{Shown::Information, false}};
         CHECK(!app.play_script());

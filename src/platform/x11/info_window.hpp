@@ -13,6 +13,7 @@ class InfoWindow {
     void attach(Window owner, int x, int y, int width, int height);
     // Moves and resizes it with the main window; rewraps the text.
     void place(int x, int y, int width, int height);
+    void set_visible(bool on); // with the sidebar (#404)
     void show(InfoCard card);
     const InfoCard& card() const { return card_; }
     bool handle(const XEvent& event);

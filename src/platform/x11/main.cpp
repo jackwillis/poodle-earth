@@ -570,14 +570,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const int width = window_width_ - (wanted ? StyleWindow::kWidth : 0);
         const bool fits = width == model_.camera.width && window_height_ == model_.camera.height;
         const bool accepted = fits || make_buffers(width, window_height_);
-        apply(InformationSettled{wanted, accepted});
+        apply(InformationSettled{model_.information.request, wanted, accepted});
         if (!accepted)
             return;
         apply(Resize{width, window_height_});
-        if (wanted)
-            XMapSubwindows(dpy_, win_); // the sidebar's three panes are the only ones
-        else
-            XUnmapSubwindows(dpy_, win_);
+        styles_.set_visible(wanted);
+        prefs_pane_.set_visible(wanted);
+        info_.set_visible(wanted);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
     void layout_sidebar() {

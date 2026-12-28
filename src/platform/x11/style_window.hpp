@@ -18,6 +18,7 @@ class StyleWindow {
     // A child of `owner` (the one Globe window) at (x, y).
     void attach(Window owner, int x, int y, int current);
     void place(int x, int y);
+    void set_visible(bool on); // with the sidebar (#404)
     void set_current(int row);
     Result handle(const XEvent& event);
 

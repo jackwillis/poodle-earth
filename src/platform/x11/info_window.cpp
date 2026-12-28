@@ -65,6 +65,10 @@ Font InfoWindow::gc_font() const {
     XGetGCValues(display_, gc_, GCFont, &values);
     return values.font;
 }
+void InfoWindow::set_visible(bool on) {
+    if (window_)
+        (on ? XMapWindow : XUnmapWindow)(display_, window_);
+}
 void InfoWindow::place(int x, int y, int width, int height) {
     if (!window_)
         return;

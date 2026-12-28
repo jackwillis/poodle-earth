@@ -350,12 +350,13 @@ std::optional<Msg> parse_message(std::string_view line) {
                 if (std::strcmp(tok[1], e.name) == 0)
                     return Msg{SetShown{e.which, on}};
         }
-    } else if (verb == "settled" && n == 4 && std::strcmp(tok[1], "information") == 0) {
-        const bool wanted = std::strcmp(tok[2], "on") == 0;
-        const bool accepted = std::strcmp(tok[3], "accepted") == 0;
-        if ((wanted || std::strcmp(tok[2], "off") == 0) &&
-            (accepted || std::strcmp(tok[3], "refused") == 0))
-            return Msg{InformationSettled{wanted, accepted}};
+    } else if (verb == "settled" && n == 5 && std::strcmp(tok[1], "information") == 0 &&
+               parse_u64(tok[2], t) && t <= UINT32_MAX) {
+        const bool wanted = std::strcmp(tok[3], "on") == 0;
+        const bool accepted = std::strcmp(tok[4], "accepted") == 0;
+        if ((wanted || std::strcmp(tok[3], "off") == 0) &&
+            (accepted || std::strcmp(tok[4], "refused") == 0))
+            return Msg{InformationSettled{static_cast<std::uint32_t>(t), wanted, accepted}};
     } else if (verb == "query" && n <= 2) {
         FindText text;
         if (n == 1 || parse_text(tok[1], text))
@@ -454,6 +455,7 @@ template <typename Message> bool format_tokens(Writer& w, const Message& message
     } else if constexpr (std::is_same_v<Message, InformationSettled>) {
         w.token("settled");
         w.token("information");
+        w.u64(message.request);
         w.token(message.wanted ? "on" : "off");
         w.token(message.accepted ? "accepted" : "refused");
     } else if constexpr (std::is_same_v<Message, SetFindText>) {
