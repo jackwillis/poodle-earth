@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jack Willis
 #include "check.hpp"
 #include "classic_present.hpp"
+#include "retained_frame.hpp"
 #include <array>
 using namespace globe;
 
@@ -14,17 +15,23 @@ static void held_repaint() {
         retained = live;
         presentation.captured_image();
     };
+    // The two rules as src/platform/os9/main.cpp asks them.
     const auto uncover = [&](bool held, bool foreground) {
-        switch (presentation.repaint(held, foreground, generation)) {
-        case ClassicRepaint::LeaveBackground:
+        switch (retained_repaint(held, foreground && !presentation.pending(generation),
+                                 presentation.has_image())) {
+        case RetainedRepaint::LeaveBackground:
             break;
-        case ClassicRepaint::Convert:
+        case RetainedRepaint::Convert:
             capture();
             [[fallthrough]];
-        case ClassicRepaint::Replay:
+        case RetainedRepaint::Replay:
             visible = retained;
             break;
         }
+    };
+    const auto release = [&](bool dirty, bool redraw, bool can_present) {
+        if (retained_publish_on_release(true, false, dirty, redraw, can_present))
+            presentation.request(generation);
     };
     uncover(true, true);
     CHECK(visible == 0 && conversions == 0);
@@ -61,12 +68,12 @@ static void held_repaint() {
     // An overlay command while held coalesces with the refined frame for one new capture.
     capture();
     live = 3;
-    const auto overlay = ClassicPresentation::reshow(true, false);
-    if (overlay == ClassicReshow::Convert)
+    const auto overlay = retained_reshow(true, false);
+    if (overlay == RetainedReshow::Convert)
         capture();
-    CHECK(overlay == ClassicReshow::Defer);
+    CHECK(overlay == RetainedReshow::Defer);
     CHECK(retained == 2 && conversions == 2 && !presentation.pending(generation));
-    presentation.release(generation, overlay == ClassicReshow::Defer, false, true);
+    release(overlay == RetainedReshow::Defer, false, true);
     CHECK(presentation.needs_capture(generation));
     capture();
     CHECK(presentation.begin(generation, 65));
@@ -74,11 +81,11 @@ static void held_repaint() {
     CHECK(visible == 3 && retained == 3 && conversions == 3);
 
     presentation.cancel();
-    presentation.release(generation, true, true, true);   // redraw will capture
-    presentation.release(generation, true, false, false); // wait for resume
-    presentation.release(generation, false, false, true);
+    release(true, true, true);   // redraw will capture
+    release(true, false, false); // wait for resume
+    release(false, false, true);
     CHECK(!presentation.pending(generation));
-    presentation.release(generation, true, false, true); // refinement with no overlay request
+    release(true, false, true); // refinement with no overlay request
     CHECK(presentation.needs_capture(generation));
 }
 

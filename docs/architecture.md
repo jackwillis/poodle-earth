@@ -14,10 +14,20 @@ The [decision records](adr/) explain the architecture. The [backlog](backlog.md)
 | `tools` | Modern pack builders, embedded resources, policy/portability checks, edition builds and size experiments |
 
 Portable code has no OS headers or clock reads. Time enters messages. `update()` returns effects
-such as redraw, present-only, pick, refinement and wake requests. X11 Expose resends the retained
-packed XImage when a frame is valid and redraws native labels when `labels_ready` or
+such as redraw, present-only, pick, refinement and wake requests. It also says when work already
+started is obsolete (`cancel_refinement`, set exactly when the generation changes) and when
+something drawn over the frame changed (`recompose`: the selection, night or the measured points), so
+an adapter need not compare the model before and after a message. Both front ends act on these (#256). A Resize or
+RegisterElevation carries no time, so the adapter sends a Tick right after one that is accepted
+(`stage_needs_time`). X11 Expose is a `Repaint` message: the adapter resends the retained packed
+XImage when a frame is valid and redraws native labels when `labels_ready` or
 `country_labels_during_drag` allows them.
 Classic update events use their own presentation path.
+
+`tests/test_lifecycle.cpp` runs generated input through `update()`, `RefineRunner` and
+`ShownFrame` with one simulated adapter that shows whole frames, as X11 does, and one that shows
+row slices, as Classic does. It checks what each may show and when. Faulty adapters in the same
+file must fail it. A new front end can be checked against the same rules.
 
 ### Compositing order
 
@@ -63,8 +73,20 @@ A click below drag slop can request a pick without changing the camera, stage or
 The front ends handle `Effects::pick` with `Overlays` and dispatch `PickResolved` to store
 `Selection` in `Model` without changing the camera, stage or generation. The value is empty
 (`Nothing`) or a pack-local country or place index. The front ends use it for country
-highlighting, the selected-city pointer and to derive cursor intent. Card presentation and measurement stay in the adapters
-and `Overlays`. Traces can replay the selection with `picked none`, `picked country INDEX` or
+highlighting, for the selected-city pointer and to derive cursor intent. Card presentation stays in the adapters and `Overlays`.
+
+`Model::view` holds what the reader asked to see over the globe: night, measuring and its points,
+country names and city names. `SetShown` changes one of them, and a click while measuring places a
+point in `update()`. `Overlays` draws from the value it is given. Whether names can be drawn and
+where the sun is stay with the front end ([view state](design/view-state.md)).
+
+`Model::find` and `Model::information` hold the Find session and what the Information card is about.
+The results and the card text are derived from them (`FindList::follow`,
+`Overlays::information_card`). Messages that only change these never touch the camera, generation,
+refinement or frame. This is a prototype ([application state](design/application-state.md)); Classic
+does not use it yet.
+
+Traces can replay the selection with `picked none`, `picked country INDEX` or
 `picked place INDEX`. X11 `--script` and `globe-bench` skip a malformed trace line by default;
 with `--strict-script` (X11) or `--strict` (bench) they fail and name the line instead, and every
 CI trace replay uses those flags (`src/platform/common/trace_script.hpp`). An active drag or camera, size, data or style change can invalidate old

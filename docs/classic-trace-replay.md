@@ -67,7 +67,9 @@ timeout, and the records run unbroken from `launch` to `quit`. With `--trace` th
 must also be the file's own. A log that contradicts itself (a negative number, time running
 backwards) is damaged. Anything short of complete is inconclusive. A complete run does
 **not** show that the pixels on the screen were right, that a person would find the motion smooth,
-or anything about night mode, measuring, hover or help, which traces do not carry (#344).
+or anything about hover or help, which traces do not carry (#344). A trace can carry
+`show night|measure|country_names|city_names on|off`, but the night side follows the clock, so its
+picture differs from run to run.
 
 ## The cost of country names during a drag
 

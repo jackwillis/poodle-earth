@@ -41,6 +41,10 @@ void StyleWindow::set_font(XFontStruct* font) {
             draw();
     }
 }
+void StyleWindow::set_visible(bool on) {
+    if (window_)
+        (on ? XMapWindow : XUnmapWindow)(display_, window_);
+}
 void StyleWindow::place(int x, int y) {
     if (window_)
         XMoveWindow(display_, window_, x, y);

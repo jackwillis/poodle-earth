@@ -195,10 +195,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         depth_ = DefaultDepth(dpy_, screen);
         visual_ = visual;
-        win_ =
-            XCreateSimpleWindow(dpy_, RootWindow(dpy_, screen), 0, 0,
-                                static_cast<unsigned>(opt_.width + StyleWindow::kWidth),
-                                static_cast<unsigned>(opt_.height), 0, 0, BlackPixel(dpy_, screen));
+        window_width_ = opt_.width + sidebar_width();
+        window_height_ = opt_.height;
+        win_ = XCreateSimpleWindow(
+            dpy_, RootWindow(dpy_, screen), 0, 0, static_cast<unsigned>(window_width_),
+            static_cast<unsigned>(window_height_), 0, 0, BlackPixel(dpy_, screen));
         XStoreName(dpy_, win_, "Poodle Earth");
         XSelectInput(dpy_, win_,
                      ExposureMask | StructureNotifyMask | ButtonPressMask | ButtonReleaseMask |
@@ -215,7 +216,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return false;
         }
         toolbar_ = XCreateSimpleWindow(dpy_, RootWindow(dpy_, screen), 0, opt_.height + 20,
-                                       kToolbarWidth, kToolbarHeight + 56, 1,
+                                       kToolbarWidth, kToolbarHeight + 84, 1,
                                        BlackPixel(dpy_, screen), WhitePixel(dpy_, screen));
         XStoreName(dpy_, toolbar_, "Poodle Earth tools");
         XSetTransientForHint(dpy_, toolbar_, win_);
@@ -442,37 +443,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection, info_.card());
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card);
-            // The selected card already uses the single release UI language.
-            ++info_cards_;
-        }
-        if (result.picked)
-            apply(PickResolved{*result.picked}); // shows the frame again when the selection changed
-        if (result.measured)
-            reshow();
-    }
-    void open_find() {
-        if (find_)
-            find_->open();
-    }
-    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
-    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
-    bool choose_found(Selection chosen, std::uint64_t now) {
-        const Countries* countries = countries_ ? &*countries_ : nullptr;
-        const Places* places = places_ ? &*places_ : nullptr;
-        if (chosen.kind == Selection::Kind::Country && countries)
-            info_.show(country_card(*countries, chosen.index, find_card_lines_));
-        else if (chosen.kind == Selection::Kind::Place && places)
-            info_.show(place_card(*places, chosen.index, find_card_lines_));
-        else
-            return false;
-        help_shown_ = false;
-        ++info_cards_;
-        ++finds_chosen_;
-        return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
+        if (const auto picked = overlays_.pick(model_.camera, at, model_.selection))
+            apply(PickResolved{*picked}); // shows its card, and the frame if the selection changed
     }
     // Shows the current frame again (an overlay or the names changed); no render, no refine.
     // While a drag holds presentation the setting is kept and the frame marked ahead, so the
@@ -491,27 +463,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
     }
     bool apply(const Msg& msg) {
-        // Repaint is a presentation request. Keep the cached frame and any in-flight job. While a
-        // drag holds presentation, the frame being refined is not approved: show the packed image
-        // from the last upload again instead of converting the live frame over it.
-        if (std::holds_alternative<Repaint>(msg)) {
-            if (need_redraw_ || !fb_)
-                return false; // the pending render presents
-            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
-            case RetainedRepaint::Convert:
-                upload(0, fb_->height());
-                break;
-            case RetainedRepaint::Replay:
-                resend();
-                break;
-            case RetainedRepaint::LeaveBackground:
-                break;
-            }
-            return false;
-        }
-        const auto old_generation = model_.generation;
-        const auto old_stage = model_.stage;
-        const auto selection = model_.selection;
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool was_held = presentation_held(model_);
         const bool release_drag_labels =
@@ -520,12 +471,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
-        Effects fx = update(model_, msg);
-        if (model_.generation != old_generation) {
+        const Effects fx = update(model_, msg);
+        if (fx.cancel_refinement)
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
-            if (old_stage == QualityStage::Refine)
-                fx.redraw = true;
-        }
         if (fx.refine) {
             ++refinement_jobs_;
             next_upload_ms_ = 0;
@@ -539,16 +487,22 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                      "grid; terrain not refined (#266)\n");
             }
         }
-        if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
-                          std::holds_alternative<RegisterElevation>(msg))) {
-            fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
-        }
         need_redraw_ |= fx.redraw;
-        // The highlight or pointer follows the Model's selection, also from a replayed pick. A Find
-        // choice can turn the globe too: then the working frame still shows the old view, and the
-        // render that is owed brings the highlight.
-        if (model_.selection != selection)
-            reshow();
+        if (fx.information) {
+            info_.show(overlays_.information_card(model_, Frontend::X11));
+            // A new card, not the old one in new units, and not the controls coming or going.
+            if (!std::holds_alternative<SetPreferences>(msg) &&
+                !std::holds_alternative<SetShown>(msg))
+                ++info_cards_;
+            if (toolbar_)
+                draw_toolbar(); // its Sidebar button
+        }
+        if (fx.find && find_)
+            find_->follow(model_.find, std::holds_alternative<SetShown>(msg));
+        if (std::holds_alternative<FindChosen>(msg))
+            ++finds_chosen_;
+        if (fx.recompose || fx.relabel)
+            reshow(); // after the redraw is noted: see Effects::recompose
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
             released_names_.released(model_, release_drag_labels && placement_.countries != 0);
@@ -561,22 +515,33 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                                    upload_dirty_, need_redraw_, frame_valid_))
                 upload(0, fb_->height());
         }
-        if (fx.present_only) {
-            // Expose or update: show the pixels we already have; render only if there are none.
-            if (frame_valid_)
+        if (fx.present_only && fb_ && !need_redraw_) { // else the pending render presents
+            // While a drag holds presentation, the frame being refined is not approved: show the
+            // packed image from the last upload again instead of converting the live frame over it.
+            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
+            case RetainedRepaint::Convert:
+                upload(0, fb_->height());
+                break;
+            case RetainedRepaint::Replay:
                 resend();
-            else
-                need_redraw_ = true;
+                break;
+            case RetainedRepaint::LeaveBackground:
+                break;
+            }
         }
         if (fx.pick)
             pick_at(fx.pick_at);
-        if (fx.wake_after_ms != 0) {
+        if (fx.redraw && model_.stage_needs_time) {
+            // An accepted Resize or RegisterElevation carries no time: start the settle clock now.
+            apply(Tick{monotonic_ns() / 1000000ULL});
+        } else if (fx.wake_after_ms != 0) {
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
         follow_preferences();
         if (std::holds_alternative<Resize>(msg))
             layout_sidebar();
+        settle_sidebar();
         if (toolbar_ && std::holds_alternative<Resize>(msg))
             XMoveWindow(dpy_, toolbar_, 0, model_.camera.height + 20);
         if (toolbar_ && toolbar_state(model_) != toolbar_cache_)
@@ -590,13 +555,28 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (model_.prefs == shown_prefs_)
             return;
         shown_prefs_ = model_.prefs;
-        overlays_.set_preferences(model_.prefs);
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card); // a finished measurement follows the units
-        }
-        reshow(); // and so does the scale on the map
+        reshow(); // the scale on the map follows the units
         prefs_pane_.sync(model_.prefs);
+    }
+    // The columns the sidebar takes from the window: looks, units and Information.
+    int sidebar_width() const { return model_.information.shown ? StyleWindow::kWidth : 0; }
+    // Shows or hides the sidebar as the model wants (#404). The window keeps its size and the globe
+    // takes or gives up the columns, if there is a frame and an image of that size to be had.
+    // Otherwise the layout stays as it is, and so does the globe.
+    void settle_sidebar() {
+        const bool wanted = model_.information.open;
+        if (wanted == model_.information.shown)
+            return;
+        const int width = window_width_ - (wanted ? StyleWindow::kWidth : 0);
+        const bool fits = width == model_.camera.width && window_height_ == model_.camera.height;
+        const bool accepted = fits || make_buffers(width, window_height_);
+        apply(InformationSettled{model_.information.request, wanted, accepted});
+        if (!accepted)
+            return;
+        apply(Resize{width, window_height_});
+        styles_.set_visible(wanted);
+        prefs_pane_.set_visible(wanted);
+        info_.set_visible(wanted);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
     void layout_sidebar() {
@@ -620,9 +600,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (need_redraw_) {
                 if (const auto* r = std::get_if<Resize>(&msg)) {
                     (void)r;
-                    XResizeWindow(dpy_, win_,
-                                  static_cast<unsigned>(model_.camera.width + StyleWindow::kWidth),
-                                  static_cast<unsigned>(model_.camera.height));
+                    window_width_ = model_.camera.width + sidebar_width();
+                    window_height_ = model_.camera.height;
+                    XResizeWindow(dpy_, win_, static_cast<unsigned>(window_width_),
+                                  static_cast<unsigned>(window_height_));
                 }
                 present();
                 need_redraw_ = false;
@@ -871,16 +852,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         return label_placement_key(model_, countries, cities, label_fonts_rev_);
     }
     bool country_labels_enabled() const {
-        return country_names_ && !country_labels_.empty() &&
+        return model_.view.country_names && !country_labels_.empty() &&
                (labels_ready(model_) || country_labels_during_drag(model_));
     }
     bool city_labels_enabled() const {
-        return city_names_ && !place_labels_.empty() && labels_ready(model_);
+        return model_.view.city_names && !place_labels_.empty() && labels_ready(model_);
     }
     // The cached placement is the released drag's country names, kept until the released view's
     // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
     bool keeping_released_names() const {
-        return country_names_ && placement_.key && placement_.countries != 0 &&
+        return model_.view.country_names && placement_.key && placement_.countries != 0 &&
                placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
@@ -1122,7 +1103,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
-                                                 settled, progress, model_.selection);
+                                                 settled, progress, model_.selection, model_.view);
         // make_buffers() validated the format and sized the image and the frame together, so this
         // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
         // frame (a failed conversion writes nothing), nothing is put on the window, and the work
@@ -1164,7 +1145,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     // renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
-               !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
+               !model_.view.measuring && frame_settled(model_, runner_.unfinished()) &&
                !presentation_held(model_);
     }
     void update_hover() {
@@ -1251,7 +1232,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     CursorTarget cursor_target() const {
         return {focused_country(model_.selection).has_value(),
-                overlays_.clickable_at(model_.camera, pointer_, model_.selection)};
+                overlays_.clickable_at(model_.camera, pointer_, model_.selection,
+                                       model_.view.measuring)};
     }
     void update_cursor() {
         const auto intent = cursor_for(model_, pointer_, cursor_target());
@@ -1269,7 +1251,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const int screen = DefaultScreen(dpy_);
         const auto white = WhitePixel(dpy_, screen), black = BlackPixel(dpy_, screen);
         XSetForeground(dpy_, gc_, white);
-        XFillRectangle(dpy_, toolbar_, gc_, 0, 0, kToolbarWidth, kToolbarHeight + 56);
+        XFillRectangle(dpy_, toolbar_, gc_, 0, 0, kToolbarWidth, kToolbarHeight + 84);
         for (std::size_t i = 0; i < kCommandCount; ++i) {
             const auto state = toolbar_cache_[i];
             if (!state.visible)
@@ -1287,14 +1269,20 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (label_gc_) {
             XSetForeground(dpy_, gc_, black);
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight, 122, 22);
-            const char* label = country_names_ ? "[x] Country Names" : "[ ] Country Names";
+            const char* label =
+                model_.view.country_names ? "[x] Country Names" : "[ ] Country Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 15, label,
                         static_cast<int>(std::strlen(label)));
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight + 28, 122, 22);
-            const char* city_label = city_names_ ? "[x] City Names" : "[ ] City Names";
+            const char* city_label = model_.view.city_names ? "[x] City Names" : "[ ] City Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 43, city_label,
                         static_cast<int>(std::strlen(city_label)));
         }
+        XSetForeground(dpy_, gc_, black);
+        XDrawRectangle(dpy_, toolbar_, gc_, 8, kSidebarButtonY, 122, 22);
+        const char* sidebar = model_.information.open ? "[x] Sidebar" : "[ ] Sidebar";
+        XDrawString(dpy_, toolbar_, gc_, 13, kSidebarButtonY + 15, sidebar,
+                    static_cast<int>(std::strlen(sidebar)));
     }
     bool handle(XEvent& ev) {
         const std::uint64_t now = monotonic_ns() / 1000000ULL;
@@ -1312,8 +1300,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         // Before the globe window's cases: closing Find closes Find, not the program.
         if (find_) {
-            if (const auto r = find_->handle(ev); r.handled)
-                return r.chosen ? choose_found(*r.chosen, now) : false;
+            if (const auto r = find_->handle(ev, now); r.handled)
+                return r.msg ? apply(*r.msg) : false;
         }
         if (ev.xany.window == toolbar_) {
             if (ev.type == Expose && ev.xexpose.count == 0)
@@ -1325,18 +1313,19 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (ev.type == ButtonPress && ev.xbutton.button == Button1) {
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
-                    country_names_ = !country_names_;
-                    reshow();
+                    apply(SetShown{Shown::CountryNames, !model_.view.country_names});
                     draw_toolbar();
                     return false;
                 }
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight + 28 && ev.xbutton.y <= kToolbarHeight + 50) {
-                    city_names_ = !city_names_;
-                    reshow();
+                    apply(SetShown{Shown::CityNames, !model_.view.city_names});
                     draw_toolbar();
                     return false;
                 }
+                if (ev.xbutton.x >= 8 && ev.xbutton.x <= 130 && ev.xbutton.y >= kSidebarButtonY &&
+                    ev.xbutton.y <= kSidebarButtonY + 22)
+                    return apply(SetShown{Shown::Information, !model_.information.open});
                 const auto hit = toolbar_hit({double(ev.xbutton.x), double(ev.xbutton.y)});
                 if (hit) {
                     const auto state = toolbar_state(model_)[static_cast<std::size_t>(*hit)];
@@ -1385,8 +1374,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             }
             return false;
         case ConfigureNotify: {
-            const int w = ev.xconfigure.width - StyleWindow::kWidth;
-            const int h = ev.xconfigure.height;
+            window_width_ = ev.xconfigure.width;
+            window_height_ = ev.xconfigure.height;
+            const int w = window_width_ - sidebar_width();
+            const int h = window_height_;
             if ((w != model_.camera.width || h != model_.camera.height) && make_buffers(w, h))
                 return apply(Resize{w, h});
             // The WM already changed the native window. On refusal keep the old viewport at
@@ -1521,43 +1512,33 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             break;
         }
         if (!command && (ch == 'f' || ch == '/')) { // Find (#393)
-            open_find();
-            return false;
+            return apply(SetShown{Shown::Find, true});
         }
+        if (!command && ch == 'i') // the sidebar with Information (#404)
+            return apply(SetShown{Shown::Information, !model_.information.open});
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
         // Escape hides Help before it can quit.
-        if (help_shown_ && ch == 27) {
-            toggle_help(false);
-            return false;
-        }
+        const bool controls = model_.information.controls;
+        if (controls && ch == 27)
+            return apply(SetShown{Shown::Controls, false});
         if (command)
             return apply(CommandIssued{now, *command});
         switch (binding.overlay) {
         case KeyBinding::Overlay::Night:
-            overlays_.toggle_night();
-            reshow();
+            apply(SetShown{Shown::Night, !model_.view.night});
             break;
         case KeyBinding::Overlay::Measure:
-            overlays_.toggle_measure();
-            if (help_shown_ && measure_replaces_help(binding.overlay, overlays_.measuring()))
-                toggle_help(false);
-            reshow();
+            apply(SetShown{Shown::Measure, !model_.view.measuring});
             break;
         case KeyBinding::Overlay::Help:
-            toggle_help(!help_shown_);
+            apply(SetShown{Shown::Controls, !controls});
             break;
         case KeyBinding::Overlay::Nothing:
             break;
         }
         return false;
-    }
-    // The controls list takes the information pane as a card; hiding it, or any new card, puts the
-    // blank card back.
-    void toggle_help(bool show) {
-        help_shown_ = show;
-        info_.show(show ? help_card(Frontend::X11) : nothing_selected_card());
     }
 
     Display* dpy_;
@@ -1567,11 +1548,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
-    CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections
     Preferences shown_prefs_{};
+    static constexpr int kSidebarButtonY = kToolbarHeight + 56; // in the toolbar window
     static constexpr int kInfoTop = StyleWindow::kHeight + PrefsPane::kHeight;
     std::optional<Places> places_;
     std::optional<PlaceScene> place_scene_;
@@ -1580,8 +1561,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
-    bool country_names_ = true;
-    bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;
@@ -1603,6 +1582,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Overlays overlays_;
     std::size_t info_cards_ = 0;
     Window win_ = 0, toolbar_ = 0;
+    int window_width_ = 0, window_height_ = 0; // as the server last said, also after a refusal
     std::array<Cursor, 4> cursors_{};
     CursorIntent cursor_ = CursorIntent::Arrow;
     ScreenPoint pointer_{-1e20, -1e20};
@@ -1661,7 +1641,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t verify_skipped_ = 0; // frames not read back because the window was smaller (#358)
     bool need_redraw_ = true;
     bool first_expose_ = false;
-    bool help_shown_ = false;
     bool frame_valid_ = false; // fb_ and image_ hold a rendered frame
     bool script_active_ = false;
     bool script_started_ = false;

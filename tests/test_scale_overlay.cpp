@@ -169,7 +169,7 @@ int main() {
         Overlays overlays;
         ShownFrame shown;
         shown.set_scale_label(&label);
-        const auto& frame = shown.begin(overlays, *fb, camera, 0, true, -1.0);
+        const auto& frame = shown.begin(overlays, *fb, camera, 0, true, -1.0, {}, {});
         CHECK(frame.pixel(left, top) == kProgressFill);
         shown.end();
         CHECK(measure(*fb).changed == 0);
@@ -294,7 +294,7 @@ int main() {
             Overlays overlays;
             ShownFrame shown;
             shown.set_scale_units(units);
-            const auto& frame = shown.begin(overlays, *fb, camera, 0, true, -1.0);
+            const auto& frame = shown.begin(overlays, *fb, camera, 0, true, -1.0, {}, {});
             CHECK(span_drawn(frame) == (units == Units::Metric ? metric : imperial)->width_px);
             shown.end();
         }
@@ -302,7 +302,8 @@ int main() {
         fb->clear(kBackground);
         Overlays overlays;
         ShownFrame plain;
-        CHECK(span_drawn(plain.begin(overlays, *fb, camera, 0, true, -1.0)) == metric->width_px);
+        CHECK(span_drawn(plain.begin(overlays, *fb, camera, 0, true, -1.0, {}, {})) ==
+              metric->width_px);
         plain.end();
     }
     // Too small to fit: nothing is drawn and no rows are claimed.
@@ -324,7 +325,8 @@ int main() {
             for (const double progress : {-1.0, 0.5}) {
                 fb->clear(kBackground);
                 ShownFrame shown;
-                const auto& frame = shown.begin(overlays, *fb, camera, 0, settled, progress);
+                const auto& frame =
+                    shown.begin(overlays, *fb, camera, 0, settled, progress, {}, {});
                 const auto d = measure(frame);
                 CHECK(d.changed > 100 && d.only_edge_and_fill);
                 CHECK(d.bottom == height - 1 || progress < 0.0); // the bar reaches the bottom row
@@ -334,10 +336,11 @@ int main() {
             }
         }
         // With an overlay copy in play it is drawn on the copy; the frame itself stays clean.
-        overlays.toggle_night();
+        View night;
+        night.night = true;
         fb->clear(kBackground);
         ShownFrame shown;
-        const auto& frame = shown.begin(overlays, *fb, camera, 1793793600, true, -1.0);
+        const auto& frame = shown.begin(overlays, *fb, camera, 1793793600, true, -1.0, {}, night);
         CHECK(&frame != fb.operator->());
         shown.end();
         CHECK(measure(*fb).changed == 0);

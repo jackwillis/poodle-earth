@@ -161,10 +161,10 @@ struct AfTest {
             ShownFrame probe;
             probe.set_scale_units(app.model_.prefs.units);
             const bool settled = frame_settled(app.model_, app.runner_.active());
-            const Framebuffer& shown =
-                probe.begin(app.overlays_, *app.fb_, app.model_.camera,
-                            static_cast<std::int64_t>(std::time(nullptr)), settled,
-                            bar_progress(app.model_, app.runner_.job()), app.model_.selection);
+            const Framebuffer& shown = probe.begin(
+                app.overlays_, *app.fb_, app.model_.camera,
+                static_cast<std::int64_t>(std::time(nullptr)), settled,
+                bar_progress(app.model_, app.runner_.job()), app.model_.selection, app.model_.view);
             CHECK(convert_pixels_generic(shown, app.format_, bytes.data(), stride));
             probe.end();
         } else {
@@ -245,8 +245,8 @@ struct AfTest {
 
     static void start_scene(App& app) {
         CHECK(app.init());
-        app.country_names_ = false; // The expected frame excludes native label overlays.
-        app.city_names_ = false;
+        app.model_.view.country_names = false; // The expected frame excludes native label overlays.
+        app.model_.view.city_names = false;
         XMoveWindow(app.dpy_, app.win_, 0, 0);
         XMoveWindow(app.dpy_, app.toolbar_, 0, 400);
         drain(app, Arm::P); // map/configure/initial Expose; ignored while need_redraw_ is set
@@ -286,7 +286,7 @@ struct AfTest {
         s.r0 = window(app);
         s.n0 = native(app);
         s.f0 = fb_hash(app);
-        if (!app.country_names_)
+        if (!app.model_.view.country_names)
             CHECK(diff_count(s.r0, s.n0) == 0); // a full upload without native glyphs
         // The drag pauses: refinement starts but is not presented.
         app.apply(Tick{kDragMoveMs + kDragPauseMs});
@@ -431,8 +431,8 @@ struct AfTest {
         options.height = kH;
         App app(display, scene, packs, options);
         start_scene(app);
-        app.country_names_ = true;
-        app.city_names_ = true;
+        app.model_.view.country_names = true;
+        app.model_.view.city_names = true;
         if (!graticule)
             app.apply(CommandIssued{0, Command::ToggleGraticule});
         CHECK(app.model_.layers.graticule == graticule);
@@ -481,7 +481,7 @@ struct AfTest {
             CHECK(key && key->countries && key->cities);
             CHECK(app.placement_.large_cities + app.placement_.small_cities > 0);
             CHECK(label_pixels > 0); // post-release labels on the existing terrain
-            app.city_names_ = false;
+            app.model_.view.city_names = false;
             app.reshow();
             CHECK(diff_count(released, window(app)) > 0); // the upgraded set drew city glyphs
         } else {
@@ -527,8 +527,8 @@ struct AfTest {
         options.height = kH;
         App app(display, scene, packs, options);
         start_scene(app);
-        app.country_names_ = true;
-        app.city_names_ = true;
+        app.model_.view.country_names = true;
+        app.model_.view.city_names = true;
         start_drag(app);
         CHECK(diff_count(window(app), native(app)) > 0);
         release(app, Arm::P);
@@ -688,7 +688,7 @@ struct AfTest {
             line((tag + ".skipped_no_label_font").c_str(), "1");
             return;
         }
-        CHECK(!app.overlays_.night());
+        CHECK(!app.model_.view.night);
         Pixels r0, n0;
         const bool reached = hold_to(app, stage, r0, n0);
         CHECK(reached);
@@ -715,14 +715,14 @@ struct AfTest {
         case Toggle::Convert:
         case Toggle::Unmarked:
             if (what == What::Night)
-                app.overlays_.toggle_night();
+                app.model_.view.night = !app.model_.view.night;
             else
-                app.country_names_ = !app.country_names_;
+                app.model_.view.country_names = !app.model_.view.country_names;
             if (toggle == Toggle::Convert)
                 app.upload(0, app.fb_->height());
             break;
         }
-        CHECK(what == What::Night ? app.overlays_.night() : app.country_names_);
+        CHECK(what == What::Night ? app.model_.view.night : app.model_.view.country_names);
         const Pixels after_toggle = window(app);
         const auto c1 = counts(app);
         line((tag + ".uploads_on_toggle").c_str(), n(c1.uploads - c0.uploads));
@@ -835,7 +835,7 @@ struct AfTest {
             line((tag + ".skipped_no_label_font").c_str(), "1");
             return;
         }
-        app.country_names_ = true;
+        app.model_.view.country_names = true;
         Pixels r0, n0;
         const std::uint64_t base = 100000;
         render(app);
@@ -854,7 +854,7 @@ struct AfTest {
 
         click_country_names(app); // off, while held
         drain(app, Arm::P);
-        CHECK(!app.country_names_);
+        CHECK(!app.model_.view.country_names);
         CHECK(diff_count(window(app), r0) == 0); // the toggle shows nothing yet
 
         clear_window(app);
@@ -945,14 +945,14 @@ struct AfTest {
         app.apply(Tick{100000 + kSettleDelayMs + kRefineDelayMs});
         CHECK(app.model_.stage == QualityStage::Refine);
         render(app);
-        app.country_names_ = app.label_gc_ != nullptr;
+        app.model_.view.country_names = app.label_gc_ != nullptr;
         const bool placement_due =
             app.labels_wanted() && !app.placement_.valid_for(app.label_key());
         CHECK(placement_due || app.label_gc_ == nullptr);
         const Pixels w0 = window(app);
         const Pixels n0 = native(app);
         const auto c0 = counts(app);
-        app.overlays_.toggle_night(); // the next good upload must look different
+        app.model_.view.night = !app.model_.view.night; // the next good upload must look different
         const PixelFormat good = app.format_;
         app.format_.bits_per_pixel = 0;
         app.tip_visible_ = true; // as if a tooltip were on the window: it still is after a failure
@@ -985,8 +985,8 @@ struct AfTest {
             Held s;
             if (!enter_hold(app, Variant::Mid, s, "obs.reshow"))
                 return;
-            app.overlays_.toggle_night(); // a keyboard overlay toggle is possible during a drag
-            app.reshow();
+            // a keyboard overlay toggle is possible during a drag
+            app.apply(SetShown{Shown::Night, !app.model_.view.night});
             const Pixels w = window(app);
             // #263: the held reshow defers; the approved image stays, the live one does not show.
             CHECK(diff_count(w, s.r0) == 0);

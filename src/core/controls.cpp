@@ -34,6 +34,7 @@ constexpr std::array kControls{
             "H (plain only) or ?"},
     Control{false, true, "F2", "show the toolbar", "", kNone, kNo, "", ""},
     Control{false, true, "F or /", "find a place", "", kNone, kNo, "", ""},
+    Control{false, true, "I", "show or hide the sidebar", "", kNone, kNo, "", ""},
     Control{false, true, "Q or Esc", "quit (Esc closes help first)", "q\x1b", Command::Quit, kNo,
             "", ""},
     Control{true, false, "Esc", "hide this help", "", kNone, kNo, "", ""},

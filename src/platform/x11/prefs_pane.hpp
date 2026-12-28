@@ -19,6 +19,7 @@ class PrefsPane {
     ~PrefsPane();
     void attach(Window owner, int x, int y, const Preferences& current);
     void place(int x, int y);
+    void set_visible(bool on); // with the sidebar (#404)
     void sync(const Preferences& current);
     Result handle(const XEvent& event);
 

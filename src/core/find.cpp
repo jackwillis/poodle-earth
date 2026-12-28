@@ -273,6 +273,42 @@ void FindList::refresh() {
     top_ = 0;
 }
 
+bool FindList::follow(const FindSession& session) {
+    revision_ = session.revision;
+    const auto text = session.text.view();
+    const bool searched = text != query() || session.filter != filter_;
+    if (searched) {
+        std::copy(text.begin(), text.end(), query_);
+        length_ = text.size();
+        filter_ = session.filter;
+        refresh();
+    }
+    const auto found = results();
+    if (highlighted_ >= found.size() || found[highlighted_] != session.highlighted) {
+        const auto at = std::find(found.begin(), found.end(), session.highlighted);
+        highlighted_ = at != found.end() ? static_cast<std::size_t>(at - found.begin()) : 0;
+    }
+    return searched;
+}
+std::optional<HighlightFound> FindList::to_row(std::size_t row) const {
+    if (row >= count_)
+        return std::nullopt;
+    return HighlightFound{revision_, storage_[row]};
+}
+std::optional<HighlightFound> FindList::by_rows(int rows) const {
+    if (count_ == 0)
+        return std::nullopt;
+    const auto last = static_cast<std::ptrdiff_t>(count_ - 1);
+    const auto at = static_cast<std::ptrdiff_t>(highlighted_) + rows;
+    return to_row(static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(at, 0, last)));
+}
+std::optional<FindChosen> FindList::choose(std::uint64_t time_ms) const {
+    const auto chosen = current();
+    if (!chosen)
+        return std::nullopt;
+    return FindChosen{time_ms, *chosen, find_anchor(*chosen, countries_, places_)};
+}
+
 LatLon find_anchor(Selection selection, const Countries* countries, const Places* places) {
     if (selection.kind == Selection::Kind::Place && places && selection.index < places->count())
         return places->point(selection.index);

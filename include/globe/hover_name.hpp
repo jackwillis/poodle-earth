@@ -64,6 +64,6 @@ void note_drawn_cities(std::span<const LabelCandidate> candidates,
 // measuring, and where no dot is. `selection` is the Model's.
 std::optional<std::uint32_t> hover_city(const Overlays& overlays, const Camera& camera,
                                         ScreenPoint pointer, std::span<const std::uint32_t> drawn,
-                                        const Selection& selection = {});
+                                        const Selection& selection = {}, bool measuring = false);
 
 } // namespace globe
