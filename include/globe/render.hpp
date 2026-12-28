@@ -37,6 +37,9 @@ struct RenderQuality {
     // the ocean cells that would only repaint the cleared ocean. The settled pixels are identical
     // (tests/test_terrain.cpp compares random views); off only so tests can prove that.
     bool skip_ocean = true;
+    // The same over an existing picture (preserve_bitmap), for the cells whose pixels already hold
+    // that ocean. Every presented frame is unchanged. An experiment: ADR 0004 excludes this case.
+    bool skip_shown_ocean = false;
     // Terrain jobs only: draw the lines first into a private layer and composite them over the
     // frame after every terrain pass, so they are visible from the first presented frame. The
     // settled pixels are identical. Replaces the paced line reveal.
@@ -230,6 +233,7 @@ class RefinementJob {
     std::size_t stamp_pos_ = 0; // entries (or rows, in the fallback) already composited this stamp
     Framebuffer* snapshot_ = nullptr;
     bool snapshot_taken_ = false;
+    bool skip_shown_ = false;             // skip_shown_ocean applies to this job
     bool lines_drawing_ = false;          // phases 1-4 currently draw into line_layer_
     Phase after_stamp_ = Phase::RingPass; // where Composite goes next
     AtlasCursor cursor_{};

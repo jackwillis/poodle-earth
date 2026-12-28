@@ -5,9 +5,10 @@
 // PART: clear (background and ocean), lines, gray (TerrainScene::draw_base), cells (forward
 // projected texels, TEXTURE wide), sample (MovingGlobe), dots, names, pack32, pack16, build
 // (making the texture), refine (a whole settle on the 1 degree grid), refine-over (the same over a
-// sampled globe), all, picture-lines, picture-gray, picture-cells, picture-sample.
-// Prints the median time and a checksum of the last frame. FRAMES views turn around the globe, so a
-// count from an instruction profiler divides by FRAMES. Host figures only; nothing is presented.
+// sampled globe), refine-over-skip (leaving out ocean cells already shown), all, picture-lines,
+// picture-gray, picture-cells, picture-sample. Prints the median time and a checksum of the last
+// frame. FRAMES views turn around the globe, so a count from an instruction profiler divides by
+// FRAMES. Host figures only; nothing is presented.
 #include "cli.hpp"
 #include "clock.hpp"
 #include "globe/embedded_atlas.hpp"
@@ -154,10 +155,11 @@ int main(int argc, char** argv) {
         const auto lines = [&] {
             render_globe(*fb, *camera, *scene, kDefaultPalette, layers, true, over);
         };
-        const auto settle = [&](bool keep) {
+        const auto settle = [&](bool keep, bool skip = false) {
             RenderQuality q{1.5, true, 0, style};
             q.lines_first = true;
             q.preserve_bitmap = keep;
+            q.skip_shown_ocean = skip;
             q.focus = {camera->center_x, camera->center_y};
             RefinementJob job(*camera, *scene, kDefaultPalette, Layers{}, q, 1, &*terrain);
             while (job.active())
@@ -203,8 +205,8 @@ int main(int argc, char** argv) {
                 convert_pixels(*fb, thousands, packed.data(), static_cast<std::size_t>(width) * 2);
             else if (part == "build")
                 moving = MovingGlobe::create(*elevation, &*classes, columns, columns / 2);
-            else if (part == "refine" || part == "refine-over")
-                settle(part == "refine-over");
+            else if (part == "refine" || part == "refine-over" || part == "refine-over-skip")
+                settle(part != "refine", part == "refine-over-skip");
             else {
                 ground();
                 if (part == "picture-gray")
@@ -221,7 +223,7 @@ int main(int argc, char** argv) {
         };
         if (part == "gray" || part == "cells" || part == "sample" || part == "refine")
             ground();
-        if (part == "refine-over") {
+        if (part == "refine-over" || part == "refine-over-skip") {
             ground();
             moving->draw(*fb, *camera, style, step);
             lines();

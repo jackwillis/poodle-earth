@@ -89,10 +89,37 @@ taken here:
 1. Clear first, as today. The color vanishes for a moment and comes back.
 2. Keep showing the colored frame until the settle is complete, as a paused drag does. No growing
    circle is seen, and repainting an uncovered window needs care (#267).
-3. Let a refinement over a picture skip ocean cells. A later pass restores untouched pixels to ocean, and in
-   a throwaway build the cost fell to 61.9 million with the same settled picture in the views tried. Two tests failed: one states ADR 0004's
-   rule, the other found a different frame kept for zooming. It needs its own study and a change to the
-   accepted ADR.
+3. Let a refinement over a picture skip ocean cells. Studied below. It needs a change to the accepted ADR.
+
+### Skipping ocean over a picture, studied
+
+Linux x86-64, Release, 640 x 480, Map, sampled globe (180 x 90, step 2) underneath. Millions of
+instructions for a whole settle:
+
+| Settle | radius 220 | radius 440 |
+| --- | --- | --- |
+| over a cleared disc (today after a drag) | 44.4 | 41.1 |
+| over the colored globe, as the code stood | 93.7 | 94.1 |
+| the same, covered pixels kept by whole bytes | 80.6 | 75.1 |
+| and ocean cells left out where ocean already shows | 70.5 | 60.7 |
+
+The byte-wise row changes no pixel and no rule. It also speeds up any settle that follows a wheel zoom
+today, in both looks (Relief, radius 220: 93.5 to 80.4), so it is a separate commit.
+
+*Leaving out every ocean cell* gives the right settled picture but the wrong pictures before it. Where
+the coarse sample had put land on the sea, the land stays until the job restores untouched pixels at the
+end. Just before that, over 24 views, a mean of 2,343 pixels (worst 3,502) are wrong at radius 220 and
+5,192 (worst 10,077) at radius 440. Rejected.
+
+*Looking first* (`RenderQuality::skip_shown_ocean`, off) leaves out an ocean cell only if every pixel in
+the box around it already holds the Map ocean. Painting it would then change nothing, so no frame can
+differ. A cell under a coastline, a border or a coarse patch of land is drawn as before. The rest of the
+gap to 44.4 million is those cells, the looking, and recording what was painted.
+
+`tests/test_settle_over_preview.cpp` compares **every presented frame** and the frame kept for the zoom
+preview, over 300 random views and five kinds of picture underneath (the colored globe, plain lines, a
+different view, noise, a screen full of ocean): 5,972 frames, none different, with 59% of the cell slices
+gone. Relief leaves nothing out. ADR 0004 says such a job never skips, so using this is Jack's decision.
 
 ## Checks
 
@@ -112,4 +139,4 @@ exchanged; timing and checksums looked fine, and the pictures showed Asia over A
 
 1. Jack looks at a drag and says whether color is wanted, and how coarse it may be.
 2. Time step 2, 3 and 4 on the G4 with this bench. Drop it if step 4 adds more than he accepts.
-3. Choose one of the three ways to end a drag.
+3. Choose one of the three ways to end a drag. The third is now measured and exact.

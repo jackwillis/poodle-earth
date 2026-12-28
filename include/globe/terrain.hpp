@@ -69,6 +69,9 @@ class TerrainScene {
     // horizon by more than kDiscMargin, and a disc is convex), so it never changes a cleared frame.
     // Land, lakes with their own color, and cells touching the horizon are never such cells.
     bool disc_ocean_cell(std::size_t index) const;
+    // For a disc_ocean_cell() over an existing picture: true if every pixel the cell could paint in
+    // fb's current rows already holds kMapOcean, so painting it would change nothing.
+    bool ocean_already_shown(const Framebuffer& fb, std::size_t index) const;
     // The ring a cell belongs to (0..kRefinePasses-1), or 255 if it is off the visible disc.
     std::uint8_t cell_pass(std::size_t index) const {
         const auto v = passes_[index];
