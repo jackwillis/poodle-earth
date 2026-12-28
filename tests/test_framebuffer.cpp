@@ -2,10 +2,62 @@
 // Copyright (c) 2026 Jack Willis
 #include "check.hpp"
 #include "globe/framebuffer.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <vector>
 
 using namespace globe;
 
+// Marking and restoring work on whole bytes of the coverage bits where they can. Against a plain
+// record of one flag per pixel: every start and end within a byte, widths that do not fill the last
+// byte, clipped rows, reversed and out-of-range spans.
+static void test_coverage_against_flags() {
+    std::uint32_t state = 97;
+    const auto random = [&state](int count) {
+        state = state * 1664525U + 1013904223U;
+        return static_cast<int>((state >> 8) % static_cast<std::uint32_t>(count));
+    };
+    for (const int width : {1, 7, 8, 9, 31, 64, 77}) {
+        constexpr int kRows = 6;
+        auto fb = Framebuffer::create(width, kRows);
+        CHECK(fb.has_value());
+        if (!fb)
+            continue;
+        std::vector<Rgb565> want(static_cast<std::size_t>(width) * kRows, 0);
+        std::vector<bool> covered(want.size(), false);
+        for (int i = 0; i < 4000; ++i) {
+            const int y = random(kRows + 2) - 1, a = random(width + 6) - 3,
+                      b = random(width + 6) - 3;
+            const int first = random(kRows), end = first + random(kRows - first + 1);
+            const auto color = static_cast<Rgb565>(random(65536));
+            const bool mark = random(3) == 0;
+            if (random(60) == 0) {
+                const int row = random(kRows);
+                fb->reset_coverage_row(row);
+                for (int x = 0; x < width; ++x)
+                    covered[static_cast<std::size_t>(row) * width + x] = false;
+            }
+            fb->clip_rows(first, end);
+            fb->coverage(mark ? Framebuffer::Coverage::Mark : Framebuffer::Coverage::Uncovered);
+            fb->fill_span(y, a, b, color);
+            fb->coverage(Framebuffer::Coverage::Off);
+            for (int x = std::max(0, std::min(a, b)); x <= std::min(width - 1, std::max(a, b));
+                 ++x) {
+                if (y < first || y >= end)
+                    break;
+                const auto p = static_cast<std::size_t>(y) * width + x;
+                if (mark || !covered[p])
+                    want[p] = color;
+                if (mark)
+                    covered[p] = true;
+            }
+            CHECK(std::equal(want.begin(), want.end(), fb->data()));
+        }
+    }
+}
+
 int main() {
+    test_coverage_against_flags();
     static_assert(rgb565(255, 255, 255) == 0xFFFF, "white");
     static_assert(rgb565(0, 0, 0) == 0x0000, "black");
     static_assert(rgb565(255, 0, 0) == 0xF800, "red");
