@@ -39,7 +39,7 @@ struct Outcome {
         if (fx.wake_after_ms != 0)
             wake = now + fx.wake_after_ms;
         if (fx.pick) {
-            const auto picked = overlays.click(model.camera, fx.pick_at, model.selection).picked;
+            const auto picked = overlays.click(model.camera, fx.pick_at, model.selection);
             if (picked)
                 apply(PickResolved{*picked});
         }

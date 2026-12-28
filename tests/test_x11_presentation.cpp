@@ -154,10 +154,10 @@ template <class F> const std::vector<Pixels>& watched(App& app, bool keep_last, 
 
 // The two view settings the session changes, without showing anything yet.
 void set_names(App& app, bool on) {
-    app.country_names_ = app.city_names_ = on;
+    app.model_.view.country_names = app.model_.view.city_names = on;
 }
 void toggle_night(App& app) {
-    app.overlays_.toggle_night();
+    app.model_.view.night = !app.model_.view.night;
 }
 
 void drain(App& app) {
