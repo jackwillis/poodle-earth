@@ -52,9 +52,19 @@ void Framebuffer::mark_span(int y, int first, int last) {
         return;
     first = std::max(0, first);
     last = std::min(width_ - 1, last);
+    if (first > last)
+        return;
     auto* row = coverage_.get() + static_cast<std::size_t>(y) * ((width_ + 7) / 8);
-    for (int x = first; x <= last; ++x)
-        row[x / 8] |= static_cast<std::uint8_t>(1U << (x % 8));
+    // Bit x % 8 of byte x / 8: a partial byte at each end, whole bytes between.
+    const auto head = static_cast<std::uint8_t>(0xFFU << (first % 8));
+    const auto tail = static_cast<std::uint8_t>(0xFFU >> (7 - last % 8));
+    if (first / 8 == last / 8) {
+        row[first / 8] |= static_cast<std::uint8_t>(head & tail);
+        return;
+    }
+    row[first / 8] |= head;
+    std::fill(row + first / 8 + 1, row + last / 8, static_cast<std::uint8_t>(0xFF));
+    row[last / 8] |= tail;
 }
 void Framebuffer::clear(Rgb565 color) {
     std::fill(
@@ -100,8 +110,25 @@ void Framebuffer::fill_span(int y, int x0, int x1, Rgb565 color) {
         return;
     }
     if (coverage_mode_ == Coverage::Uncovered) {
-        for (int x = x0; x <= x1; ++x)
-            set_pixel(x, y, color);
+        auto* row =
+            pixels_.get() + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride());
+        const auto* covered = coverage_.get() + static_cast<std::size_t>(y) * ((width_ + 7) / 8);
+        for (int x = x0; x <= x1;) {
+            if (covered[x / 8] == 0xFF) { // most of a finished frame
+                x = (x / 8 + 1) * 8;
+                continue;
+            }
+            int end = std::min(x1, x / 8 * 8 + 7);
+            if (covered[x / 8] == 0) { // open background or sea: the whole run at once
+                while (end < x1 && covered[end / 8 + 1] == 0)
+                    end = std::min(x1, end + 8);
+                std::fill(row + x, row + end + 1, color);
+                x = end + 1;
+                continue;
+            }
+            for (; x <= end; ++x)
+                set_pixel(x, y, color);
+        }
         return;
     }
     mark_span(y, x0, x1);
