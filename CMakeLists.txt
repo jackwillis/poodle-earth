@@ -499,6 +499,24 @@ if(GLOBE_BUILD_TESTS)
       add_test(NAME x11_label_fonts COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
                $<TARGET_FILE:test_x11_label_fonts> $<TARGET_FILE:poodle-earth-x11> ${CMAKE_SOURCE_DIR})
       set_tests_properties(x11_label_fonts PROPERTIES TIMEOUT 60)
+      add_executable(test_x11_label_ink tests/test_x11_label_ink.cpp)
+      target_include_directories(test_x11_label_ink PRIVATE ${X11_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/src/platform/x11)
+      target_link_libraries(test_x11_label_ink PRIVATE globe_core ${X11_LIBRARIES})
+      add_test(NAME x11_label_ink COMMAND ${XVFB_COMMAND} --screen 800x600x24 -- $<TARGET_FILE:test_x11_label_ink>)
+      set_tests_properties(x11_label_ink PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+      # Label edges (experiment): the default draws a shadow letter by letter and keeps no masks; the
+      # option draws every name of a real drag from masks.
+      add_test(NAME x11_label_style_default
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+                       ${RUN_CHECKED} --json-int label_mask_misses 0 0 --json-int labels_drawn_directly 1 1000000
+                       -- $<TARGET_FILE:poodle-earth-x11> --size 320x240 --strict-script
+                       --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt --exit-when-done --stats)
+      add_test(NAME x11_label_style_masks
+               COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+                       ${RUN_CHECKED} --json-int label_mask_hits 1 1000000 --json-int labels_drawn_directly 0 0
+                       -- $<TARGET_FILE:poodle-earth-x11> --size 320x240 --label-style halo8 --label-masks --strict-script
+                       --script ${CMAKE_SOURCE_DIR}/tests/data/trace1.txt --exit-when-done --stats)
+      set_tests_properties(x11_label_style_default x11_label_style_masks PROPERTIES TIMEOUT 120)
       add_executable(test_x11_role_fonts tests/test_x11_role_fonts.cpp
         src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
         src/platform/x11/role_fonts.cpp)

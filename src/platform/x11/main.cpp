@@ -67,6 +67,7 @@
 #include "globe/version.hpp"
 #include "globe/zoom.hpp"
 #include "info_window.hpp"
+#include "label_ink.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
 #include "retained_frame.hpp"
@@ -96,6 +97,11 @@ struct Options {
         false; // script: run each refinement to its end before the next message
     // #346 experiment: select drag-frame country names every N frames; reattach between.
     int drag_label_cadence = 4;
+    // Experiment (docs/research/label-halos.md): the edge that keeps label text clear of the map.
+    LabelStyle label_style = LabelStyle::shadow;
+    bool label_masks = false;       // draw from masks the server keeps, not letter by letter
+    bool label_mark_picked = false; // the picked name's colours are swapped
+    bool country_capitals = false;
 };
 
 struct Timings {
@@ -141,8 +147,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
   public:
     App(Display* dpy, const Scene& scene, ElevationPacks& packs, const Options& opt)
         : dpy_(dpy), scene_(scene), packs_(packs), opt_(opt),
-          model_(initial_model(opt.width, opt.height)), fonts_(dpy), info_(dpy), styles_(dpy),
-          prefs_pane_(dpy) {
+          model_(initial_model(opt.width, opt.height)), fonts_(dpy), label_ink_(dpy), info_(dpy),
+          styles_(dpy), prefs_pane_(dpy) {
+        label_ink_.set_style(opt.label_style, opt.label_masks);
         packs_.register_levels(model_);
         places_ = Places::parse(kEmbeddedPlacesData, kEmbeddedPlacesSize);
         if (places_) {
@@ -155,6 +162,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (countries_) {
             country_scene_ = CountryScene::create(*countries_);
             country_labels_ = countries_->label_candidates();
+            if (opt.country_capitals)
+                capitalize_country_labels();
         }
         find_.emplace(dpy_, countries_ ? &*countries_ : nullptr, places_ ? &*places_ : nullptr);
         overlays_.attach(countries_ ? &*countries_ : nullptr,
@@ -348,6 +357,15 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         std::printf("  \"drag_label_cadence\": %d,\n  \"drag_label_reattaches\": %zu,\n"
                     "  \"drag_label_reattach_ms\": %.4f,\n",
                     opt_.drag_label_cadence, drag_label_reattaches_, drag_label_reattach_ms_);
+        const auto style = kLabelStyleNames[static_cast<std::size_t>(label_ink_.style())];
+        std::printf("  \"label_style\": \"%.*s\",\n  \"label_requests\": %zu,\n"
+                    "  \"label_mask_hits\": %zu,\n  \"label_mask_misses\": %zu,\n"
+                    "  \"label_mask_evictions\": %zu,\n  \"label_mask_peak_bytes\": %zu,\n"
+                    "  \"label_masks_refused\": %s,\n  \"labels_drawn_directly\": %zu,\n",
+                    static_cast<int>(style.size()), style.data(), label_requests_,
+                    label_ink_.hits(), label_ink_.misses(), label_ink_.evictions(),
+                    label_ink_.peak_bytes(), label_ink_.refused() ? "true" : "false",
+                    label_ink_.direct());
         print_summary("drag_frame_ms", summarize(t_.drag_frame_ms.data(), t_.drag_frame_ms.size()),
                       false);
         std::printf("  \"info_cards\": %zu,\n  \"info_scrolls\": %zu,\n", info_cards_,
@@ -907,6 +925,19 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const bool cities = city_labels_enabled();
         return label_placement_key(model_, countries, cities, label_fonts_rev_);
     }
+    // Experiment: country names in capitals. The new text is kept for the whole run.
+    void capitalize_country_labels() {
+        std::size_t total = 0;
+        for (const auto& label : country_labels_)
+            total += label.text.size();
+        capitals_.reserve(total); // views into it must not move
+        for (auto& label : country_labels_) {
+            const auto at = capitals_.size();
+            for (const char c : label.text)
+                capitals_ += c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+            label.text = std::string_view(capitals_).substr(at);
+        }
+    }
     bool country_labels_enabled() const {
         return country_names_ && !country_labels_.empty() &&
                (labels_ready(model_) || country_labels_during_drag(model_));
@@ -956,22 +987,31 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             dragging ? previous_country_candidates(placement_, placed_labels_, kept_countries_) : 0;
         placement_.clear();
         drawn_cities_.clear();
+        struct Face {
+            XFontStruct* font;
+            int edge; // drawn left of and above the letters
+        };
         const auto measure = [](void* context, std::string_view text,
                                 LabelRole) -> std::optional<LabelMetrics> {
+            const Face& face = *static_cast<const Face*>(context);
             int direction, ascent, descent;
             XCharStruct bounds{};
-            XTextExtents(static_cast<XFontStruct*>(context), text.data(),
-                         static_cast<int>(text.size()), &direction, &ascent, &descent, &bounds);
-            return LabelMetrics{bounds.lbearing, bounds.rbearing + 1, bounds.ascent,
-                                bounds.descent + 1};
+            XTextExtents(face.font, text.data(), static_cast<int>(text.size()), &direction, &ascent,
+                         &descent, &bounds);
+            return LabelMetrics{bounds.lbearing - face.edge, bounds.rbearing + 1,
+                                bounds.ascent + face.edge, bounds.descent + 1};
         };
-        const auto use_face = [](void* app, NameFace face) -> void* {
-            const App& self = *static_cast<const App*>(app);
-            if (face == NameFace::country && self.label_bold_font_)
-                return self.label_bold_font_;
-            if (face == NameFace::small_city && self.label_small_font_)
-                return self.label_small_font_;
-            return self.label_font_;
+        struct Faces {
+            const App& app;
+            Face face;
+        } faces{*this, {label_font_, leading_edge(label_ink_.style())}};
+        const auto use_face = [](void* context, NameFace face) -> void* {
+            Faces& f = *static_cast<Faces*>(context);
+            f.face.font = face == NameFace::country && f.app.label_bold_font_ ? f.app.label_bold_font_
+                          : face == NameFace::small_city && f.app.label_small_font_
+                              ? f.app.label_small_font_
+                              : f.app.label_font_;
+            return &f.face;
         };
         const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
                                   place_scene_ ? &*place_scene_ : nullptr};
@@ -979,7 +1019,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                      {.countries = country_labels_enabled(),
                                       .cities = city_labels_enabled(),
                                       .reserve_cities = city_names_ && dragging},
-                                     {use_face, this, measure},
+                                     {use_face, &faces, measure},
                                      std::span<const std::size_t>(kept_countries_).first(kept),
                                      *name_buffers_, placed_labels_);
         note_drawn_cities(
@@ -1006,38 +1046,35 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const std::uint64_t draw_start = dragging ? monotonic_ns() : 0;
         const int screen = DefaultScreen(dpy_);
         std::size_t drawn = 0;
-        const auto draw = [&](GC gc, std::span<const PlacedLabel> labels,
-                              std::span<const LabelCandidate> source) {
+        const std::size_t requests = NextRequest(dpy_);
+        const auto draw = [&](GC gc, XFontStruct* font, std::span<const PlacedLabel> labels,
+                              std::span<const LabelCandidate> source,
+                              std::optional<std::uint32_t> picked) {
             for (const auto& label : labels) {
                 if (!all && !label_meets_rows(label.box, first_row, end_row))
                     continue;
                 ++drawn;
+                const bool swapped = opt_.label_mark_picked && picked && *picked == label.candidate;
                 std::array<LabelRun, kMaxLabelLines> runs;
                 const auto n = label_runs(label, source[label.candidate].text, runs);
-                for (std::size_t i = 0; i < n; ++i) {
-                    const auto& run = runs[i];
-                    const auto length = static_cast<int>(run.text.size());
-                    XSetForeground(dpy_, gc, WhitePixel(dpy_, screen));
-                    // XDrawString consumes the explicit length; string_view need not be
-                    // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, picture(), gc, run.x + 1, run.y + 1, run.text.data(), length);
-                    // NOLINTEND(bugprone-suspicious-stringview-data-usage)
-                    XSetForeground(dpy_, gc, BlackPixel(dpy_, screen));
-                    // XDrawString consumes the explicit length; string_view need not be
-                    // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, picture(), gc, run.x, run.y, run.text.data(), length);
-                    // NOLINTEND(bugprone-suspicious-stringview-data-usage)
-                }
+                for (std::size_t i = 0; i < n; ++i)
+                    label_ink_.draw(picture(), gc, font, runs[i].text, runs[i].x, runs[i].y,
+                                    BlackPixel(dpy_, screen), WhitePixel(dpy_, screen), swapped);
             }
         };
         const std::span<const PlacedLabel> placed(placed_labels_);
         const auto large_at = placement_.countries;
         const auto small_at = large_at + placement_.large_cities;
-        draw(label_bold_gc_ ? label_bold_gc_ : label_gc_, placed.first(placement_.countries),
-             country_labels_);
-        draw(label_gc_, placed.subspan(large_at, placement_.large_cities), place_labels_);
-        draw(label_small_gc_ ? label_small_gc_ : label_gc_,
-             placed.subspan(small_at, placement_.small_cities), place_labels_);
+        const auto city = selected_place(model_.selection);
+        const bool bold = label_bold_gc_ != nullptr, small = label_small_gc_ != nullptr;
+        draw(bold ? label_bold_gc_ : label_gc_, bold ? label_bold_font_ : label_font_,
+             placed.first(placement_.countries), country_labels_,
+             focused_country(model_.selection));
+        draw(label_gc_, label_font_, placed.subspan(large_at, placement_.large_cities),
+             place_labels_, city);
+        draw(small ? label_small_gc_ : label_gc_, small ? label_small_font_ : label_font_,
+             placed.subspan(small_at, placement_.small_cities), place_labels_, city);
+        label_requests_ += NextRequest(dpy_) - requests;
         labels_drawn_ += drawn;
         if (dragging) {
             ++drag_label_draws_;
@@ -1603,6 +1640,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Options opt_;
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
+    LabelInk label_ink_;
     InfoWindow info_;
     CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
@@ -1617,6 +1655,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
+    std::string capitals_; // the text of country_labels_ when names are in capitals
     bool country_names_ = true;
     bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
@@ -1651,6 +1690,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     // The labels placed for the current view (#256): counts into placed_labels_ and their key.
     LabelPlacement placement_;
     std::uint32_t label_fonts_rev_ = 0;
+    std::size_t label_requests_ = 0; // X requests made for label text, for --stats
     // Label work, for --stats: placements, labels drawn, labels a pixel copy covered while on the
     // window, copies that covered at least one, and release-to-names time of the last drag.
     std::size_t label_placements_ = 0, labels_drawn_ = 0, labels_erased_ = 0;
@@ -1732,6 +1772,10 @@ Diagnostics:
   --no-zoom-preview    Disable the quick zoom preview.
   --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
                        1 = every frame); between, the chosen names follow the globe.
+  --label-style STYLE  Experiment: shadow (default), halo4, halo8 or light.
+  --label-masks        Experiment: draw names from masks kept by the X server.
+  --label-mark-picked  Experiment: swap the colours of the picked name.
+  --country-capitals   Experiment: country names in capitals.
   --finish-refinement  Finish each refinement before the next trace message.)");
         return 0;
     }
@@ -1782,6 +1826,19 @@ Diagnostics:
             opt.verify_pixels = true;
         } else if (a == "--stats") {
             opt.stats = true;
+        } else if (a == "--label-style" && i + 1 < argc) {
+            const auto style = parse_label_style(argv[++i]);
+            if (!style) {
+                std::fprintf(stderr, "bad --label-style (shadow, halo4, halo8 or light)\n");
+                return 2;
+            }
+            opt.label_style = *style;
+        } else if (a == "--label-masks") {
+            opt.label_masks = true;
+        } else if (a == "--label-mark-picked") {
+            opt.label_mark_picked = true;
+        } else if (a == "--country-capitals") {
+            opt.country_capitals = true;
         } else if (a == "--drag-label-cadence" && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, 60, opt.drag_label_cadence)) {
                 std::fprintf(stderr, "bad --drag-label-cadence (1..60)\n");
