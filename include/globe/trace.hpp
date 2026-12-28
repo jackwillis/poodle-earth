@@ -6,6 +6,7 @@
 //   style TIME | tick TIME | refined GENERATION LEVEL | elevation LEVEL WIDTH HEIGHT
 //   resize W H | expose | picked none | picked country INDEX | picked place INDEX
 //   found TIME country|place INDEX LAT LON
+//   show night|measure|country_names|city_names on|off
 //
 // Blank lines and lines starting with '#' are comments. Tokens are separated by spaces, tabs,
 // or carriage returns (no quoting); a line has at most 6 tokens and kTraceMaxLine (200) bytes.

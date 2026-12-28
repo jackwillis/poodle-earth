@@ -114,10 +114,7 @@ struct Driver {
             rule(window() == approved, "the window changed during a hold");
     }
     void night() {
-        guarded([&] {
-            app.overlays_.toggle_night();
-            app.reshow();
-        });
+        guarded([&] { app.apply(SetShown{Shown::Night, !app.model_.view.night}); });
     }
     void expose() {
         XClearArea(app.dpy_, app.win_, 0, 0, 0, 0, True);
@@ -160,7 +157,8 @@ struct Driver {
         overlays.attach(&*app.countries_, &*app.country_scene_, &*app.places_, &*app.place_scene_);
         // Night follows the wall clock, so it is left out of the comparison: see run().
         ShownFrame shown;
-        const auto& frame = shown.begin(overlays, *fb, m.camera, 0, true, -1.0, m.selection);
+        const auto& frame =
+            shown.begin(overlays, *fb, m.camera, 0, true, -1.0, m.selection, m.view);
         const auto stride = static_cast<std::size_t>(app.image_->bytes_per_line);
         std::vector<std::uint8_t> want(stride * static_cast<std::size_t>(frame.height()));
         CHECK(convert_pixels_generic(frame, app.format_, want.data(), stride));
@@ -171,7 +169,7 @@ struct Driver {
             same = same && std::memcmp(want.data() + static_cast<std::size_t>(y) * stride,
                                        app.image_->data + static_cast<std::size_t>(y) * stride,
                                        std::min(row, stride)) == 0;
-        rule(app.overlays_.night() || same, "the settled image is not the settled view");
+        rule(app.model_.view.night || same, "the settled image is not the settled view");
     }
 };
 
@@ -217,8 +215,7 @@ void generated(Display* display, const Scene& scene, ElevationPacks& packs, cons
         case 8:
             d.step = "names";
             d.guarded([&] {
-                d.app.country_names_ = !d.app.country_names_;
-                d.app.reshow();
+                d.app.apply(SetShown{Shown::CountryNames, !d.app.model_.view.country_names});
             });
             break;
         case 9:
@@ -236,7 +233,7 @@ void generated(Display* display, const Scene& scene, ElevationPacks& packs, cons
         d.check_hold();
     }
     d.step = "settle";
-    if (d.app.overlays_.night())
+    if (d.app.model_.view.night)
         d.night();
     d.settle();
     if (test::failures() != 0)
@@ -271,7 +268,7 @@ void release_publishes_by_either_path(Display* display, const Scene& scene, Elev
     for (const bool event : {true, false}) {
         Driver d(display, scene, packs, options);
         d.step = event ? "release event" : "release message";
-        d.app.country_names_ = d.app.city_names_ = false;
+        d.app.model_.view.country_names = d.app.model_.view.city_names = false;
         d.send(CommandIssued{d.now += 100, Command::ToggleGraticule});
         d.settle();
         d.press(100, 75);
