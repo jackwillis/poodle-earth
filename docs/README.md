@@ -74,6 +74,8 @@ anything newer. Agent comments record them; the decisions are Jack's.
 - [Typography](design/typography.md) · [text layout](design/text-layout.md) · [country labels](design/country-labels.md) · [English-first UI](design/english-first-ui.md) · [menu bar](design/menu-bar.md)
 - [Shared presentation](design/shared-presentation-architecture.md) · [rendering backends and execution](research/rendering-backends-and-execution.md) (exploratory, nonbinding)
 - [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [evidence for progressive detail](research/progressive-detail-evidence.md) · [Classic Mac memory](research/classic-mac-memory.md)
+- [What each change invalidates, and what is redone](research/visual-currency.md) (audit)
+- [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [Classic Mac memory](research/classic-mac-memory.md)
 - [Cross-platform frontends and distribution](research/cross-platform-frontends-and-distribution.md) (exploratory, nonbinding)
 - [November 2026 platform RICE methodology, scenario and package-channel snapshots](research/platform-rice-2026-11.md) (hypothetical, not adoption forecasts)
 - [Historical Java 1.4/1.1 runtime evidence and licensing research](research/historical-java-compatibility.md) · [proposed PE-JAVA scientific protocol](research/pe-java-experimental-protocol.md) (research only; no implementation authorized)
