@@ -47,8 +47,9 @@ there, use a later `tick` line.
 - Each message goes out in an event-loop turn of its own, no sooner after the one before than the
   trace recorded, and carries the time it goes out. A slow machine replays late, not in bigger steps.
 - `expose` invalidates the globe, so the program receives a real update event.
-- `refined`, `elevation`, `resize` and `key quit` are refused: the program reports the first two
-  itself, and the replay does not resize the window or end early.
+- `refined`, `elevation` and `key quit` are refused: the program reports the first two itself, and
+  the replay does not end early. `resize` is refused too, unless the trace asks for the window check
+  below; then it resizes the globe, for sides of 160 to 1200 pixels.
 - Times may not run backwards or jump more than 60 seconds.
 - A mouse press, a key or a switch to another program ends the replay as interrupted.
 
@@ -114,6 +115,60 @@ checks them at four window sizes, and the report's `--outcome` checks them at th
 A new front end needs two things to use them: replay a trace, and print `model_state.hpp` at each
 wait. Keep double clicks out: a slow machine may replay the second press too late. None of this looks
 at the picture.
+
+## Is the picture in the window right?
+
+Nothing above looks at the window. A trace that starts with the line `check window` makes the
+program read its own window back, as one CRC-32 for each row of the globe, and log the result.
+`tests/classic-replay/windows.txt` is such a trace. At these moments:
+
+- at every settled wait;
+- at every `expose`, once the picture is held still or has settled: it reads the window, paints the
+  globe black, reads again, asks Mac OS for an update event as an uncovered window would, and reads
+  after the program has answered it;
+- around a Find choice: before it, and after the program's answer if a render is still owed. The
+  picture must not have changed yet: the old view must not get the new outline (#421).
+
+```sh
+tools/classic_window_check.py LOG --revision HASH --trace tests/classic-replay/windows.txt \
+    [--baseline OLD_LOG --baseline-revision HASH]
+```
+
+Painting the globe black is the positive control: if that does not change nearly every row, the
+reading does not see the window and the check fails. With `--baseline`, a log of another build on the
+same machine, every picture must also be the same in both builds.
+
+| Question | Answered by |
+|---|---|
+| Did the front end pass on its input and end in the state the shared code gives? | `--outcome` |
+| Is that shared state itself right? | the `#=` facts, written by hand |
+| Did the window keep or regain the picture it had, or show the same picture as another build? | the window check |
+| Is it fast? | the timing records of a run **without** `check window`, on a Mac |
+| Does it look and feel right? | a person |
+
+The check cannot see a mistake that both builds make, a moment it does not read, the menu bar or
+other windows. It does not cover the window by another window; it only does to the program what that
+would do.
+
+**Cost.** Only timing builds contain it, and only a trace with `check window` runs it. It keeps about
+10 KB of checksums and, during a reading, borrows a strip of 32 rows (about 50 KB for a globe 792
+pixels wide). A reading copies the globe from the screen and hides the pointer meanwhile. In the
+emulator one took about 95 ms of its own clock; on a Mac it is not measured. Times from such a run
+are therefore never performance evidence, and the report says so.
+
+### Without a Mac
+
+```sh
+tools/replay-in-emulator.sh SYSTEMLESS SIT_PACK build-os9-floppy/PoodleEarth-Finder.bin \
+    tests/classic-replay/windows.txt LOG
+tools/classic_window_check.py LOG --trace tests/classic-replay/windows.txt --size-box-line
+```
+
+This runs the real application in Systemless, a free re-implementation of the Toolbox, without a
+screen or a person. `tests/check_classic_window_faults.py` puts faults into the front end one by one
+and requires this check to notice each. Systemless is not Mac OS: a pass there shows that our code
+asks for the right things, not that Mac OS draws them, and its times mean nothing. It also draws a
+size box line that the application clips away (#415); `--size-box-line` accepts exactly that row.
 
 ## The cost of country names during a drag
 

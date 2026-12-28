@@ -37,7 +37,7 @@ import zlib
 from pathlib import Path
 
 LOG_VERSION = 1
-KINDS = ('launch', 'replay', 'settle', 'drag', 'wait', 'replay_end', 'quit')
+KINDS = ('launch', 'replay', 'settle', 'drag', 'wait', 'window', 'replay_end', 'quit')
 SETTLE_COLUMNS = (('t_ms', 't (s)'), ('settle_ms', 'settle ms'), ('copy_ms', 'copy ms'),
                   ('max_turn_ms', 'max turn ms'), ('max_step_ms', 'max step ms'),
                   ('bands', 'bands'), ('names', 'names'), ('cities', 'cities'),
@@ -118,12 +118,12 @@ def trace_identity(raw):
 
 def trace_steps(raw):
     """(messages, [(line, timeout_ms) of each wait]) the Classic program plans for a valid trace: a
-    `names` line counts as a message, and a final wait is added."""
+    `names` line counts as a message, a `check` line as nothing, and a final wait is added."""
     messages, waits = 0, []
     text = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
     for number, line in enumerate(text.split(b'\n'), 1):
         words = line.split()
-        if not words or words[0].startswith(b'#'):
+        if not words or words[0].startswith(b'#') or words[0] == b'check':
             continue
         if words[0] == b'wait':
             waits.append((number, int(words[2])))
@@ -350,6 +350,9 @@ def describe_replay(run):
     out = [f'- Trace replay: {replay["status"]}, {value(replay, "bytes")} bytes, CRC-32 '
            f'{NOT_MEASURED if crc is None else f"`{crc:08x}`"}, {value(replay, "messages")} '
            f'message(s), {value(replay, "waits")} wait(s) with the final one']
+    if replay.get('window_check'):
+        out.append('- The replay read the window back (tools/classic_window_check.py), so its times '
+                   'are not performance evidence.')
     if run['waits']:
         out += ['', '| ' + ' | '.join(title for _, title in WAIT_COLUMNS) + ' |',
                 '|' + '---|' * len(WAIT_COLUMNS)]

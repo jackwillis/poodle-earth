@@ -21,12 +21,13 @@ from replay_expectations import (broken_facts, expected_outcome, facts,  # noqa:
 REPORT = ROOT / 'tools/classic_timing_report.py'
 SCENARIOS = [ROOT / f'tests/classic-replay/{name}.txt'
              for name in ('journey', 'finding', 'turning')]
+WINDOWS = ROOT / 'tests/classic-replay/windows.txt'  # resizes the window, so not for X11
 JOURNEY = SCENARIOS[0]
 
 
 def host(outcome, model):
     # What each trace says a reader should see, at sizes from a small window to a large one.
-    for trace in SCENARIOS:
+    for trace in (*SCENARIOS, WINDOWS):
         text = trace.read_text()
         assert facts(text), trace
         for size in ((420, 440), (560, 520), (804, 646), (1100, 900)):
