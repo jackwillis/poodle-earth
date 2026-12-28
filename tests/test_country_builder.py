@@ -148,7 +148,7 @@ base={'format':document['format'],'leading_label_rank':3,'names':[
     entry(0,('Freedonia','ADMIN'),[('Freed.','NAME'),('FRD','ABBREV initials')],('Republic of Freedonia','FORMAL_EN'),['Duckland'])]}
 def build(d,rows=nations):return m.map_names_source(rows,[r['ADMIN'] for r in rows],data,d)
 out=build(base)
-assert '    {0, {"Freedonia", "Freed.", "FRD"}, 3},\n    {1, {"Sylvania"}, 1},\n' in out and 'kLeadingCountryRank = 3;' in out
+assert '    {{"Freedonia", "Freed.", "FRD"}, 0, 3},\n    {{"Sylvania"}, 1, 1},\n' in out and 'kLeadingCountryRank = 3;' in out
 assert 'Duckland' not in out and 'Republic' not in out          # aliases and formal names are not map names
 def drops(change,rows=nations):
     bad=copy.deepcopy(base);change(bad)

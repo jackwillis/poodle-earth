@@ -29,8 +29,8 @@ struct LabelCandidate {
     // placed label can be traced back after the batch was filtered. Not read by the placer.
     std::uint32_t source = 0;
     // Other ways to write the name, each shorter than the one before it. Must outlive the
-    // candidate.
-    std::span<const std::string_view> shorter{};
+    // candidate. GCC warns about callers that leave it out unless it has an initializer.
+    std::span<const std::string_view> shorter{}; // NOLINT(readability-redundant-member-init)
     // The longest form it may take now: 0 is the full name. See label_form().
     std::uint8_t longest = 0;
     // Whether it claims its space ahead of the first-class cities (see map_names.hpp).

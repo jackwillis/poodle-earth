@@ -343,7 +343,7 @@ def map_names_source(attributes, shown, pack, document):
              'constexpr MapNames kCountryMapNames[] = {']
     for row in sorted(entries):
         forms = entries[row][0]
-        lines.append('    {%d, {%s}, %d},' % (row, ', '.join(f'"{form}"' for form in forms), len(forms)))
+        lines.append('    {{%s}, %d, %d},' % (', '.join(f'"{form}"' for form in forms), row, len(forms)))
     return '\n'.join(lines + ['};', ''])
 
 

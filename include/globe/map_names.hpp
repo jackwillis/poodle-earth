@@ -31,8 +31,8 @@ struct NameSets {
     bool countries = false, cities = false, reserve_cities = false;
     // The longest form each country may take, by country index (0 is the ordinary name). Empty: no
     // limit. A held drag passes the forms it showed last, so that a name can shorten during the
-    // drag but never switch back and forth.
-    std::span<const std::uint8_t> longest_forms{};
+    // drag but never switch back and forth. The initializer is for GCC, as in LabelCandidate.
+    std::span<const std::uint8_t> longest_forms{}; // NOLINT(readability-redundant-member-init)
 };
 
 // The atlas a frame's names come from. `places` and `scene` may be null.
