@@ -113,7 +113,10 @@ issues/labels/milestones as the source of truth.
   decisions needed.
 - Labels and milestone match reality. Close an issue only with evidence or on the
   owner's direction, with the right reason: completed, or not planned when superseded or declined.
-- Anything that stated a fact you changed (CHANGELOG, README, checklists) is updated.
+- Documentation whose factual claims you changed is updated (CHANGELOG, README, checklists, a
+  design document's status line). Make durable owner decisions and completed research discoverable
+  through the existing authoritative records and indexes. Prefer a link over a second copy of policy
+  text. Routine decisions and comments need no index entry.
 - A fresh agent can continue without this conversation.
 
 ## 5. Safety and invariants (kept from CLAUDE.md and docs/handoff.md)
@@ -122,6 +125,16 @@ issues/labels/milestones as the source of truth.
   change display permissions, overwrite the owner's binaries, erase or mount volumes,
   or end another session's process. Cross-build on the host, use fresh distinctive
   artifact names, record exactly what ran.
+- **Build hosts** ([owner decision, 2026-11-21](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-7074569546),
+  [clarified 2026-12-25](https://github.com/jackwillis/poodle-earth/issues/212#issuecomment-8085849688)).
+  Modern Linux (current Ubuntu or Fedora, any suitable CPU architecture) is the reference environment
+  for reproducible compilation, cross-building and official release artifacts. It is not the only one
+  allowed: portable development builds, host tests and toolchain experiments may use other suitable
+  development hosts, with the environment recorded accurately. Cross-compile for the supported
+  non-Linux targets. Compiling on a target is never an automatic fallback: if cross-building is
+  blocked, stop and ask Jack. Release artifacts come from reproducible GitHub Actions builds: pinned
+  inputs, cold-cache reproducibility, artifact provenance, and acceptance of the exact candidate.
+  None of this permits compiling on the G4 or using protected hardware.
 - Follow §2 for task-branch pushes and actions that require explicit approval.
   Never commit binaries, archives, disk images or secrets. Never write
   preferences or caches on a user's machine silently (#49).
