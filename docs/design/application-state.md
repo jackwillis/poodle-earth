@@ -88,13 +88,15 @@ rewrites a distance card and leaves a place's card alone.
 1. `SetShown{Information, false}` changes `open`, the request, and reports `Effects::information`. The
    camera, generation, refinement and any approved image stay as they are.
 2. The front end gets the buffers for the wider globe. If it has them, it changes its window, sends
-   `InformationSettled{wanted, accepted}`, which changes `shown`, and then `Resize`, which starts a new
-   generation as it does today.
+   `InformationSettled{request, wanted, accepted}`, which changes `shown`, and then `Resize`, which
+   starts a new generation as it does today.
 3. If it does not, it changes nothing and sends the same message as a refusal. `open` goes back to
    `shown`. The reader sees the old layout, the control says so, and they can ask again.
 
-The answer names the request it is about. A refusal of an older request is ignored. A layout that was
-carried out is always recorded, and asks for another one if the reader has changed their mind.
+The answer carries the number of the request it is about, `Information::request` when the front end
+began. The wanted layout alone does not name it: hide, show, hide asks for the same thing twice. A
+refusal of an older request is ignored. A layout that was carried out is always recorded, and asks for
+another one if the reader has changed their mind.
 
 **Who opens the pane.** Only the reader. Choosing or picking a place while it is hidden does not open
 it; the card is right when it is opened again. Asking for the controls list does open it, because the
@@ -127,7 +129,7 @@ fail. More seeds: `test_workspace ROOT FIRST_SEED COUNT`.
 ### Traces
 
 New verbs: `show find|information|controls on|off`,
-`settled information on|off accepted|refused`, `query [TEXT]`, `filter all|countries|cities`
+`settled information REQUEST on|off accepted|refused`, `query [TEXT]`, `filter all|countries|cities`
 and `highlight REVISION none|country INDEX|place INDEX`. Existing lines mean what they did. An older
 build refuses the new verbs in strict mode.
 

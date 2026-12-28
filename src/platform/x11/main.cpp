@@ -535,7 +535,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
         if (model_.information.open != model_.information.shown) // it cannot be hidden here (#404)
-            apply(InformationSettled{model_.information.open, false});
+            apply(InformationSettled{model_.information.request, model_.information.open, false});
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
         follow_preferences();
         if (std::holds_alternative<Resize>(msg))
