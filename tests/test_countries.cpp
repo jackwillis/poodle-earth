@@ -5,9 +5,11 @@
 #include "globe/countries.hpp"
 #include "globe/crc32.hpp"
 #include "globe/places.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 using namespace globe;
 namespace {
@@ -211,6 +213,28 @@ int main(int argc, char** argv) {
         CHECK(count > 0 && count <= first.size());
         CHECK(place_labels(view, labels, metrics, nullptr, repeated) == count);
         CHECK(first == repeated);
+        // Names run out of room, never out of slots: no view fills the output, and Libya is named
+        // over its own empty desert when the globe is centred on Chad (a cap of 32 left it out).
+        for (const auto [width, height] : {std::pair{640, 480}, {1024, 768}, {1600, 1200}})
+            for (const double size : {0.42, 0.6, 0.85, 1.2})
+                for (int lat = -45; lat <= 60; lat += 15)
+                    for (int lon = -180; lon < 180; lon += 30) {
+                        const auto camera =
+                            make_camera({{static_cast<double>(lat), static_cast<double>(lon)},
+                                         0,
+                                         size * height,
+                                         width,
+                                         height});
+                        CHECK(camera && place_labels(*camera, labels, metrics, nullptr, first) <
+                                            kMaxPlacedLabels);
+                    }
+        for (const double radius : {250.0, 360.0, 460.0}) {
+            const auto chad = make_camera({{15, 18.7}, 0, radius, 800, 600});
+            const auto named = chad ? place_labels(*chad, labels, metrics, nullptr, first) : 0;
+            CHECK(std::any_of(
+                first.begin(), first.begin() + static_cast<std::ptrdiff_t>(named),
+                [&](const PlacedLabel& label) { return labels[label.candidate].text == "Libya"; }));
+        }
         // A valid same-count edition with different text must not use the generated anchors.
         realbytes.back() = realbytes.back() == 'X' ? 'Y' : 'X';
         CHECK(!Countries::parse(realbytes.data(), realbytes.size()));

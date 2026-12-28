@@ -78,7 +78,10 @@ std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
                        std::array<LabelRun, kMaxLabelLines>& out);
 
 constexpr std::size_t kMaxLabelCandidates = 256;
-constexpr std::size_t kMaxPlacedLabels = 32;
+// A bound on storage, not on what a reader sees: names must run out of room before they run out of
+// slots, or a country is left out beside empty space. The shipped countries need at most 116, on a
+// 1600x1200 globe.
+constexpr std::size_t kMaxPlacedLabels = 128;
 
 // Uses the shown frame camera. Caller preselects at most kMaxLabelCandidates; oversized
 // batches return zero. Output capacity is the requested cap, clamped to kMaxPlacedLabels.

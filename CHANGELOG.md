@@ -5,6 +5,9 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- Country names are no longer cut off at 32 a view. Libya, for example, went missing beside empty
+  desert because 32 other countries had already been named.
+
 ## 0.1.6 — 2026-12-27
 
 - **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
