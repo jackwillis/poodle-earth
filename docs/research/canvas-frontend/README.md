@@ -4,6 +4,12 @@
 [#256](https://github.com/jackwillis/poodle-earth/issues/256). Research only. It is not a port, is not
 built by CMake, and adds no supported platform.
 
+**Historical.** The code here last built and ran at `f6baf03`, the head of
+[#420](https://github.com/jackwillis/poodle-earth/pull/420), and is not kept up to date. To run it again,
+check out that revision. Two calls in `canvas_frontend.hpp` no longer fit the shared code since the view
+state moved into the model (#422): `Overlays::click()` now returns an optional `Selection` with no `.picked`,
+and `ShownFrame::begin()` also needs the model's `View`. The results below are from that revision.
+
 **Question.** After #418, how small is a front end that may not block, may not read a clock, and gets
 its turns from someone else? Does the portable code run as WebAssembly as it is?
 
@@ -28,4 +34,5 @@ both sides ran this same adapter. It has not been put through the rules in `test
 **Found on the way.** `convert_pixels()` writes padding bits as zero, as documented. A canvas reads that
 byte as alpha, so the adapter sets it to 255 itself.
 
-Run it again: `docs/research/canvas-frontend/run.sh BUILD OUT`, with a finished host build.
+Run it at `f6baf03`: `docs/research/canvas-frontend/run.sh BUILD OUT`, with a finished host build of the
+same revision. It needs podman and the `emscripten/emsdk` image.
