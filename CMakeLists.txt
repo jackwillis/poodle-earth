@@ -138,6 +138,13 @@ if(Python3_FOUND)
   target_link_libraries(globe-landclass-bench PRIVATE globe_embedded_atlas globe_embedded_elevation
       globe_embedded_landclasses globe_platform_common globe_clock_posix)
 
+  add_executable(globe-terrain-window-bench src/platform/bench/terrain_window_bench.cpp)
+  target_include_directories(globe-terrain-window-bench PRIVATE tests)
+  target_include_directories(globe-terrain-window-bench PRIVATE src/platform/common)
+  target_link_libraries(globe-terrain-window-bench PRIVATE globe_embedded_atlas
+    globe_embedded_elevation globe_embedded_landclasses globe_platform_common globe_clock_posix)
+  target_compile_options(globe-terrain-window-bench PRIVATE -Wall -Wextra -Wpedantic)
+
   add_executable(globe-moving-base-bench src/platform/bench/moving_base_bench.cpp)
   target_include_directories(globe-moving-base-bench PRIVATE src/platform/common)
   target_link_libraries(globe-moving-base-bench PRIVATE globe_embedded_elevation globe_clock_posix)
@@ -248,6 +255,11 @@ if(GLOBE_BUILD_TESTS)
     list(APPEND terrain_tests terrain_ocean_real_${block})
   endforeach()
   set_tests_properties(${terrain_tests} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_executable(test_terrain_window tests/test_terrain_window.cpp)
+  target_link_libraries(test_terrain_window PRIVATE globe_embedded_atlas globe_embedded_elevation
+    globe_embedded_landclasses)
+  target_compile_options(test_terrain_window PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME terrain_window COMMAND test_terrain_window)
   add_executable(test_version tests/test_version.cpp)
   target_include_directories(test_version PRIVATE include)
   target_compile_options(test_version PRIVATE -Wall -Wextra -Wpedantic)

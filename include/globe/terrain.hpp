@@ -24,6 +24,24 @@ constexpr double kDiscMargin = 1.0e-3;
 struct CellBands {
     std::int16_t first = 0, end = 0;
 };
+// A terrain working area for the visible part of a grid only (an experiment, #72): blocks of
+// 16 x 16 cells, each with its own projected corners. The same view of the same grid gives the same
+// pixels as the whole-grid workspace; tests/test_terrain_window.cpp compares every presented frame.
+constexpr std::uint32_t kWindowBlock = 16;
+constexpr std::size_t kWindowCells = std::size_t{kWindowBlock} * kWindowBlock;
+constexpr std::size_t kWindowCorners = std::size_t{kWindowBlock + 1} * (kWindowBlock + 1);
+struct TerrainWindow {
+    struct Row {
+        std::uint32_t first = 0, count = 0; // blocks of this block row, west to east
+    };
+    std::uint32_t columns = 0, rows = 0; // blocks in the whole grid
+    std::uint32_t capacity = 0, used = 0;
+    std::unique_ptr<Vec3[]> column;         // longitude factors, one for each cell corner
+    std::unique_ptr<double[]> row_z, row_y; // latitude factors
+    std::unique_ptr<Row[]> block_rows;
+    std::unique_ptr<std::uint16_t[]> block_column, block_row; // of each used block
+    std::unique_ptr<std::uint8_t[]> cells;                    // the grid's own bytes, by block
+};
 // World corners and per-view workspaces are allocated once, never inside a frame. Source bytes
 // outlive this cache. Only the job holding token() may use its projection workspace.
 class TerrainScene {
@@ -33,14 +51,26 @@ class TerrainScene {
         return cells <= kPassListCellLimit ? cells * sizeof(std::uint32_t) : 0;
     }
     static std::optional<TerrainScene> create(const Elevation& grid,
-                                              const LandClasses* classes = nullptr);
+                                              const LandClasses* classes = nullptr,
+                                              std::size_t budget = kTerrainCacheBudget);
+    // A scene whose workspace holds at most `blocks` visible blocks. Call fit() before each job.
+    static std::optional<TerrainScene>
+    create_window(const Elevation& grid, const LandClasses* classes, std::uint32_t blocks);
+    // Takes up the blocks this view can show. False, and nothing drawable, if there are too many.
+    bool fit(const Camera& camera);
+    static std::size_t window_bytes(const Elevation& grid, std::uint32_t blocks);
+    std::uint32_t window_blocks() const { return window_ ? window_->used : 0; }
     TerrainScene(TerrainScene&&) noexcept = default;
     TerrainScene& operator=(TerrainScene&&) noexcept = default;
     const Elevation& grid() const { return grid_; }
     std::size_t corner_count() const {
+        if (window_)
+            return window_->used * kWindowCorners;
         return static_cast<std::size_t>(grid_.width() + 1) * (grid_.height() + 1);
     }
     std::size_t cell_count() const {
+        if (window_)
+            return window_->used * kWindowCells;
         return static_cast<std::size_t>(grid_.width()) * grid_.height();
     }
     std::size_t bytes() const {
@@ -104,6 +134,15 @@ class TerrainScene {
                    TerrainStyle style = TerrainStyle::Relief, bool smooth = true) const;
 
   private:
+    // Where a cell's data is: its row and column in the grid, and the places of its four corners
+    // (south-west, south-east, north-east, north-west) and of its own bytes.
+    struct Where {
+        std::uint32_t row;
+        std::size_t a, b, c, d, cell;
+    };
+    Where where(std::size_t index) const;
+    const std::uint8_t* source() const { return window_ ? window_->cells.get() : grid_.cells(); }
+    void set_colors();
     TerrainScene(const Elevation& grid, std::unique_ptr<Vec3[]> world,
                  std::unique_ptr<Vec3[]> projected, std::unique_ptr<CellBands[]> bands)
         : grid_(grid), world_(std::move(world)), projected_(std::move(projected)),
@@ -127,6 +166,8 @@ class TerrainScene {
     // draw_cell used per cell, which keeps four divides per cell out of the settle.
     std::uint32_t polar_rows_ = 0;
     std::uint64_t token_ = 0;
+    std::unique_ptr<TerrainWindow> window_;
+    const LandClasses* classes_ = nullptr; // window only: must outlive the scene
 };
 constexpr Rgb565 kMovingLand = rgb565(160, 160, 160);
 // Map ocean: water cells and the ocean disc share it so the sea has no seams.

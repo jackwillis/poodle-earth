@@ -37,7 +37,7 @@
 - [Architecture decisions](adr/0001-m2-to-m5-decisions.md) · [rendering and usability (ADR 0002)](adr/0002-rendering-shared-code-and-usability.md) · [atlas builder boundary](adr/0003-atlas-production-boundary.md) · [map ocean skip (ADR 0004)](adr/0004-map-ocean-skip.md)
 - [Typography](design/typography.md) · [text layout](design/text-layout.md) · [country labels](design/country-labels.md) · [English-first UI](design/english-first-ui.md) · [menu bar](design/menu-bar.md)
 - [Shared presentation](design/shared-presentation-architecture.md) · [rendering backends and execution](research/rendering-backends-and-execution.md) (exploratory, nonbinding)
-- [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [Classic Mac memory](research/classic-mac-memory.md)
+- [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [Classic Mac memory](research/classic-mac-memory.md) · [finer terrain in a bounded workspace](research/visible-terrain-workspace.md)
 - [Cross-platform frontends and distribution](research/cross-platform-frontends-and-distribution.md) (exploratory, nonbinding)
 - [November 2026 platform RICE methodology, scenario and package-channel snapshots](research/platform-rice-2026-11.md) (hypothetical, not adoption forecasts)
 - [Historical Java 1.4/1.1 runtime evidence and licensing research](research/historical-java-compatibility.md) · [proposed PE-JAVA scientific protocol](research/pe-java-experimental-protocol.md) (research only; no implementation authorized)
