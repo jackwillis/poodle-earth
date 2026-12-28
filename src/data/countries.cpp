@@ -27,8 +27,8 @@ constexpr bool facts_sorted() {
 static_assert(facts_sorted());
 
 struct MapNames {
-    std::uint32_t row;
     std::array<std::string_view, 3> forms; // longest first
+    std::uint32_t row;
     std::uint8_t count;
 };
 #include "country_map_names.inc"
