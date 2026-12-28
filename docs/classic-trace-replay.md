@@ -84,10 +84,36 @@ program was facing another way, or had another selection, look or layer. A log f
 was recorded says "not measured", never "as expected".
 
 X11 prints the same state in `--stats`, and the test `x11_outcome` holds the real X11 program to the
-same expected outcome with `tests/classic-replay/journey.txt`: click, turn, Find, zoom, change the
-look, reset. Agreement shows that a front end passed on its input, resolved its clicks and has the
-same data. It does not show that `update()` is right, which has its own tests, or that the picture
-is. Keep double clicks out of such a trace: a slow machine may replay the second press too late.
+same expected outcome. Agreement shows that a front end passed on its input, resolved its clicks and
+has the same data. It cannot show that `update()` is right, because both sides use it.
+
+### What a reader should see
+
+So the traces say that themselves. After a wait, a line that starts with `#=` states one fact:
+
+```
+found 3000 place 4 30.044444 31.235833
+wait settled 120000
+#= centered on 30.044 31.236
+#= north up
+#= selected Cairo
+#= same size as wait 1
+```
+
+A replay skips it as a comment, so the same file runs on every front end. Write the facts from a
+map, the user guide or a decision, never from the program's output, and only facts that hold in a
+window of any size. `tools/replay_expectations.py` lists the ones it knows. The test `replay_outcome`
+checks them at four window sizes, and the report's `--outcome` checks them at the size in the log.
+
+| Trace in `tests/classic-replay/` | About |
+| --- | --- |
+| `journey.txt` | click, turn, Find, zoom, change the map, reset |
+| `turning.txt` | keys, wheel and pointer; each way back returns to the same view |
+| `finding.txt` | Find from any view gives the same view; what does and does not change the selection |
+
+A new front end needs two things to use them: replay a trace, and print `model_state.hpp` at each
+wait. Keep double clicks out: a slow machine may replay the second press too late. None of this looks
+at the picture.
 
 ## The cost of country names during a drag
 

@@ -1,50 +1,53 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Jack Willis
-"""One trace, one outcome (#381): the host's expected outcome against known places, a modelled
-Classic log, and the real X11 program.
+"""One trace, one outcome (#381): the host's expected outcome against what each trace says a reader
+should see, a modelled Classic log, and the real X11 program.
 
     test_replay_outcome.py REPLAY_OUTCOME host TEST_TRACE_REPLAY
     test_replay_outcome.py REPLAY_OUTCOME x11 POODLE_EARTH_X11     (under a private X server)
 """
 import json
-import math
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from classic_timing_report import expected_outcome, state_differences  # noqa: E402
+from replay_expectations import (broken_facts, expected_outcome, facts,  # noqa: E402
+                                 state_differences)
 
 REPORT = ROOT / 'tools/classic_timing_report.py'
-JOURNEY = ROOT / 'tests/classic-replay/journey.txt'
-
-
-def numbers(state, key, count):
-    words = state.split()
-    at = words.index(key) + 1
-    return [float(word) for word in words[at:at + count]]
+SCENARIOS = [ROOT / f'tests/classic-replay/{name}.txt'
+             for name in ('journey', 'finding', 'turning')]
+JOURNEY = SCENARIOS[0]
 
 
 def host(outcome, model):
-    # Stated from the map and the trace, not from the program: what a reader would say happened.
-    small = expected_outcome(outcome, JOURNEY, 420, 440)
-    large = expected_outcome(outcome, JOURNEY, 804, 646)
-    assert all(wait['settled'] for wait in small + large)
-    assert [w['name'] for w in small] == ['', 'Algeria', 'Algeria', 'Algeria'] + ['Cairo'] * 5
-    assert [w['name'] for w in large] == ['', '', 'Algeria', 'Algeria'] + ['Cairo'] * 5
-    for waits in (small, large):
-        states = [w['state'] for w in waits]
-        turned = numbers(states[3], 'facing', 3)
-        assert turned[0] < numbers(states[2], 'facing', 3)[0] - 0.1, 'dragged east, faces west'
-        x, y, z = numbers(states[4], 'facing', 3)
-        assert abs(math.degrees(math.asin(y)) - 30.044) < 0.001
-        assert abs(math.degrees(math.atan2(x, z)) - 31.236) < 0.001
-        assert numbers(states[5], 'radius', 1)[0] > numbers(states[4], 'radius', 1)[0]
-        assert 'look relief graticule off' in states[5]
-        assert states[7] == states[8]  # the click off the globe
+    # What each trace says a reader should see, at sizes from a small window to a large one.
+    for trace in SCENARIOS:
+        text = trace.read_text()
+        assert facts(text), trace
+        for size in ((420, 440), (560, 520), (804, 646), (1100, 900)):
+            waits = expected_outcome(outcome, trace, *size)
+            assert all(wait['settled'] for wait in waits), (trace, size)
+            assert not broken_facts(text, waits), (trace, size, broken_facts(text, waits))
+    # The checker itself must notice: each fact is false of a wait it was not written for.
+    text = SCENARIOS[1].read_text()
+    waits = expected_outcome(outcome, SCENARIOS[1], 420, 440)
+    for wrong, phrase in (([waits[0]] * len(waits), 'wait 2: not "selected Quito"'),
+                          (waits[:-2], 'not reached')):
+        assert any(phrase in problem for problem in broken_facts(text, wrong)), phrase
+    for bad in ('#= north up\nwait settled 9\n', 'wait settled 9\n#= about here\n',
+                'wait settled 9\n#= same as wait 1\n'):
+        try:
+            broken_facts(bad, waits)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
 
+    small = expected_outcome(outcome, JOURNEY, 420, 440)
     assert not state_differences(small[0]['state'], small[0]['state'].replace('0.342020', '0.342021'))
     assert state_differences(small[1]['state'], small[2]['state'].replace('map', 'relief')) == [
         'look: expected map, got relief']
@@ -80,22 +83,28 @@ def host(outcome, model):
 
 
 def x11(outcome, program):
-    lines = JOURNEY.read_text().splitlines(keepends=True)
-    ends = [i for i, line in enumerate(lines) if line.startswith('wait')] + [len(lines)]
-    with tempfile.TemporaryDirectory() as temp:
-        trace = Path(temp) / 'part.txt'
-        for size in ((420, 440), (560, 520)):
-            expected = expected_outcome(outcome, JOURNEY, *size)
-            assert len(expected) == len(ends)
-            # X11 has no wait line, so each part of the journey is a run of its own.
-            for want, end in list(zip(expected, ends))[1:-1]:
-                trace.write_text(''.join(x for x in lines[:end] if not x.startswith('wait')))
-                done = subprocess.run(
-                    [program, '--size', '%dx%d' % size, '--script', trace, '--strict-script',
-                     '--idle-seconds', '1', '--stats'], check=True, capture_output=True, text=True)
-                state = json.loads(done.stdout)['state']
-                found = state_differences(want['state'], state)
-                assert not found, (size, want, found)
+    def run(job):
+        """One part of a trace, up to one wait: X11 has no wait line, so each is a run of its own."""
+        size, want, part = job
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'part.txt'
+            path.write_text(part)
+            done = subprocess.run(
+                [program, '--size', '%dx%d' % size, '--script', path, '--strict-script',
+                 '--idle-seconds', '1', '--stats'], check=True, capture_output=True, text=True)
+        return size, want, state_differences(want['state'], json.loads(done.stdout)['state'])
+
+    jobs = []
+    for trace, size in ((JOURNEY, (420, 440)), *((t, (560, 520)) for t in SCENARIOS)):
+        lines = trace.read_text().splitlines(keepends=True)
+        ends = [i for i, line in enumerate(lines) if line.startswith('wait')] + [len(lines)]
+        expected = expected_outcome(outcome, trace, *size)
+        assert len(expected) == len(ends)
+        jobs += [(size, want, ''.join(x for x in lines[:end] if not x.startswith('wait')))
+                 for want, end in list(zip(expected, ends))[1:-1]]
+    with ThreadPoolExecutor(4) as pool:
+        for size, want, found in pool.map(run, jobs):
+            assert not found, (size, want, found)
 
 
 if __name__ == '__main__':

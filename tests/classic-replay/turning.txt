@@ -1,0 +1,48 @@
+# Turning and zooming (#381): the pointer and the keys agree, and going back really goes back.
+# A line with #= says what a reader should see at that wait: tools/replay_expectations.py.
+wait settled 120000
+#= north up
+#= nothing selected
+# The arrow keys turn the globe and keep north up. The opposite key undoes one step.
+key 1000 right
+key 1050 right
+wait settled 120000
+#= north up
+#= same size as wait 1
+key 2000 left
+key 2050 left
+wait settled 120000
+#= same view as wait 1
+# The wheel and the keys both zoom, and zooming does not turn.
+wheel 3000 2
+wait settled 120000
+#= larger than wait 1
+#= north up
+key 4000 reset
+wait settled 120000
+#= same view as wait 1
+key 5000 zoom_in
+wait settled 120000
+#= larger than wait 1
+#= north up
+key 6000 zoom_out
+wait settled 120000
+#= same view as wait 1
+# Dragged right, the surface moves right, so the centre moves west. Dragged down, it moves north.
+down 7000 200 200
+move 7040 240 200
+move 7080 290 200
+up 7120
+wait settled 120000
+#= centered west of wait 7
+#= same size as wait 7
+#= north up
+#= nothing selected
+down 8000 200 200
+move 8040 200 220
+move 8080 200 250
+up 8120
+wait settled 120000
+#= centered north of wait 8
+#= north up
+#= nothing selected

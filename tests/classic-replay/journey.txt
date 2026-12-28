@@ -1,6 +1,9 @@
 # A reader's journey (#381): click, turn, Find a city, look closer, change the map, go back.
 # Each wait records where the program has got to; tests/replay_outcome.cpp says where it should be.
+# A line with #= says what a reader should see there: tools/replay_expectations.py.
 wait settled 120000
+#= nothing selected
+#= north up
 # A click with a slight tremble is still a click: it selects what is under it and turns nothing.
 down 1000 215 190
 move 1030 216 191
@@ -13,6 +16,7 @@ down 1700 400 300
 up 1760
 tick 2300
 wait settled 120000
+#= same view as wait 1
 # A drag turns the globe and leaves the selection alone.
 down 2400 200 200
 move 2440 222 202
@@ -20,18 +24,41 @@ move 2480 250 205
 move 2520 280 209
 up 2560
 wait settled 120000
+#= centered west of wait 3
+#= same size as wait 3
+#= same selection as wait 3
 # Find chooses Cairo: selected, north up, centred.
 found 3000 place 4 30.044444 31.235833
 wait settled 120000
+#= centered on 30.044 31.236
+#= north up
+#= selected Cairo
+#= same size as wait 1
 # Closer, in the other look, without the grid.
 wheel 4000 3
 key 4100 style
 key 4200 toggle_graticule
 wait settled 120000
+#= centered on 30.044 31.236
+#= larger than wait 5
+#= look relief
+#= graticule off
+#= borders on
+#= selected Cairo
 # Back to the whole globe, then a click off it.
 key 5000 reset
 wait settled 120000
+#= same view as wait 1
+#= selected Cairo
+#= look relief
 down 6000 3 3
 up 6050
 tick 6600
 wait settled 120000
+#= same as wait 7
+# The other look again: the grid stays as the reader left it.
+key 7000 style
+wait settled 120000
+#= look map
+#= graticule off
+#= selected Cairo

@@ -50,7 +50,6 @@ DRAG_COLUMNS = (('t_ms', 't (s)'), ('country_names', 'country names'), ('cadence
                 ('frame_max_us', 'longest frame ms'), ('name_frames', 'frames with names'),
                 ('selections', 'selections'), ('place_us', 'placing ms'), ('draw_us', 'drawing ms'))
 NOT_MEASURED = 'not measured'
-STATE_TOLERANCE = 1e-5  # states have six decimals, and processors round differently
 FINAL_WAIT = (0, 120000)  # the line and timeout of the wait that ends every replay
 
 
@@ -274,52 +273,18 @@ def check(run, revision=None, trace=None):
     return run
 
 
-def expected_outcome(program, trace, width, height):
-    """The state (src/platform/common/model_state.hpp) and selected name at each wait of the trace
-    file, from the host program."""
-    done = subprocess.run([str(program), str(trace), str(width), str(height)],
-                          capture_output=True, text=True, check=True)
-    return [json.loads(line) for line in done.stdout.splitlines()]
-
-
-def state_differences(expected, actual):
-    """What differs between two states, as 'expected X, got Y' for each part; [] if nothing."""
-    def parts(state):
-        found, key = {}, None
-        for word in state.split():
-            if word in ('facing', 'up', 'radius', 'selected', 'look', 'graticule', 'borders'):
-                key = word
-                found[key] = []
-            elif key is not None:
-                found[key].append(word)
-        return found
-
-    def same(key, a, b):
-        if key not in ('facing', 'up', 'radius'):
-            return a == b
-        try:
-            pairs = [(float(x), float(y)) for x, y in zip(a, b)]
-        except ValueError:
-            return False
-        return len(a) == len(b) and all(abs(x - y) <= STATE_TOLERANCE * max(1, abs(x))
-                                        for x, y in pairs)
-    want, got = parts(expected), parts(actual)
-    out = []
-    for key in [*want, *(k for k in got if k not in want)]:
-        if key not in want or key not in got or not same(key, want[key], got[key]):
-            show = [' '.join(side[key]) if key in side else 'nothing' for side in (want, got)]
-            out.append(f'{key}: expected {show[0]}, got {show[1]}')
-    return out
-
-
 def check_outcome(run, program, trace):
     """Compares each logged wait with where the trace should have left the program."""
+    # Imported here because the acceptance kit carries this file alone.
+    from replay_expectations import broken_facts, expected_outcome, state_differences
     launch, waits = run['launch'], run['waits']
     if not isinstance(launch.get('pane_width'), int) or \
             not isinstance(launch.get('pane_height'), int):
         return ['the log does not say how large the globe was']
     expected = expected_outcome(program, trace, launch['pane_width'], launch['pane_height'])
-    problems = []
+    # What a reader should see, as the trace itself says it. The host's own answer is judged by it,
+    # and the program is then held to that answer, below.
+    problems = broken_facts(Path(trace).read_text(), expected)
     if len(waits) != len(expected):
         problems.append(f'{len(waits)} wait(s) logged, {len(expected)} expected')
     for wait, want in zip(waits, expected):
