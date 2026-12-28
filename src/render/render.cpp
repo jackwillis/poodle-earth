@@ -757,7 +757,12 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                    phase_ == Phase::Borders) {
             const bool river = phase_ == Phase::Rivers;
             const bool coast = phase_ == Phase::Coastlines;
-            const Atlas& lines = river ? *scene_->rivers() : scene_->atlas();
+            const Atlas* const river_lines = river ? scene_->rivers() : nullptr;
+            if (river && river_lines == nullptr) { // draw_rivers_ is only set when there are some
+                phase_ = next(phase_);
+                continue;
+            }
+            const Atlas& lines = river ? *river_lines : scene_->atlas();
             if (!river && ((coast && !layers_.coastlines) || (!coast && !layers_.borders))) {
                 phase_ = next(phase_);
                 cursor_ = {};
