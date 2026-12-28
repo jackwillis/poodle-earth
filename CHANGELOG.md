@@ -15,6 +15,8 @@ remain under **Unreleased** until the release is published.
   and first claim on a name at every zoom.
 - Which cities appear first follows Natural Earth's ranking instead of population, so a whole globe
   shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
+- The 25 first-class cities claim room for their names before countries do, so Paris and Cairo are
+  named on a whole globe. A few country names give way; they return closer in.
 
 ## 0.1.6 — 2026-12-27
 
