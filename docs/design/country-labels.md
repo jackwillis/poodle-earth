@@ -1,4 +1,9 @@
-# Country names on settled globe frames
+# Country and city names on the globe
+
+This page covers where country anchor points come from, how they are packaged, the v0.1.2 native
+acceptance, and which cities appear at each zoom. It was written when names appeared only on
+settled frames. Names now appear from the first Refine frame, and country names also follow a drag.
+The [compositing order](../architecture.md#compositing-order) describes the current behavior.
 
 The pinned Natural Earth 110m country archive used for GPOL already contains
 editorial label points and ranks. The builder keeps a point if it falls in an

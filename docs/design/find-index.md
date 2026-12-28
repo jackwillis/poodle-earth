@@ -1,7 +1,8 @@
 # Find and Index: first slice (#393)
 
-**Status:** prototype for review, 2026-12-17. The owner chose these defaults on #393. The final
-window placement and the navigation contract stay open.
+**Status:** merged; first written 2026-12-17. The owner chose these defaults on #393. The final
+window placement ([#404](https://github.com/jackwillis/poodle-earth/issues/404)) and the navigation contract stay open. #393 records what still
+needs a native run.
 
 ## What a reader can do
 
@@ -65,7 +66,7 @@ their own drag. This note, `include/globe/find.hpp` and the `FindChosen` comment
 
 ## Open for review
 
-- **Window placement and the workspace (#148):** X11 opens Find as a utility window beside the
+- **Window placement and the workspace ([#404](https://github.com/jackwillis/poodle-earth/issues/404), which replaced #148):** X11 opens Find as a utility window beside the
   toolbar; Classic opens it at the top left below the menu bar. At 640x480 it may cover the globe.
 - **The navigation contract (ADR 0005):** history, Back, and whether Find should zoom in to a
   default per kind rather than keep the zoom.

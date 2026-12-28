@@ -134,9 +134,9 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
 Install the Linux archive by following its `INSTALL.txt`, or the NetBSD 11.1 package for
 your architecture with `pkg_add`. Then run `poodle-earth` in an X11 session.
 
-The X11 edition shares the core but has its own toolbar and looks palette.
-It accepts mouse-wheel zoom, `P` for the looks palette and F2 to restore the
-hidden toolbar. `F` or `/` opens Find. Q or Escape quits
+The X11 edition shares the core but has its own toolbar window. Choose Map or
+Relief in the sidebar, or press `S` to switch. It accepts mouse-wheel zoom, and
+F2 restores the hidden toolbar. `F` or `/` opens Find. Q or Escape quits
 (Escape hides Controls first, and closes Find when Find has the keyboard). Do not use
 Classic's Command-key instructions as an X11 shortcut reference. See
 [Contributing](../CONTRIBUTING.md) for builds and test evidence.

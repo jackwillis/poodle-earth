@@ -3,7 +3,8 @@
 Host checks run on Linux. Classic Toolbox sources are outside the host build and
 host clang-tidy/static analyzer/CodeQL extraction. Retro68 compile and package
 checks are separate from native acceptance. See [CONTRIBUTING.md](../CONTRIBUTING.md)
-and the [release integration issue](https://github.com/jackwillis/poodle-earth/issues/232).
+and the release integration issue in the current
+[milestone](https://github.com/jackwillis/poodle-earth/milestones).
 
 ## Existing checks
 
