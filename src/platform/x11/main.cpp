@@ -162,7 +162,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             place_labels_ = places_->label_candidates();
             drawn_cities_.reserve(kMaxMapNames);
         }
-        name_buffers_.emplace(places_ ? places_->count() : 0);
+        name_buffers_ = NameBuffers(places_ ? places_->count() : 0);
         countries_ = Countries::parse(kEmbeddedCountriesData, kEmbeddedCountriesSize);
         if (countries_) {
             country_scene_ = CountryScene::create(*countries_);
@@ -1037,7 +1037,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                       .reserve_cities = city_names_ && dragging},
                                      {use_face, &faces, measure},
                                      std::span<const std::size_t>(kept_countries_).first(kept),
-                                     *name_buffers_, placed_labels_);
+                                     name_buffers_, placed_labels_);
         note_drawn_cities(
             place_labels_,
             std::span<const PlacedLabel>(placed_labels_)
@@ -1675,7 +1675,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     bool country_names_ = true;
     bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
-    std::optional<NameBuffers> name_buffers_;
+    NameBuffers name_buffers_{0};
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(kMaxMapNames);
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};

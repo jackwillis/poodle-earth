@@ -219,7 +219,7 @@ class Application {
             place_scene_ = PlaceScene::create(*places_);
             place_labels_ = places_->label_candidates();
         }
-        name_buffers_.emplace(places_ ? places_->count() : 0); // so a frame never allocates
+        name_buffers_ = NameBuffers(places_ ? places_->count() : 0); // so a frame never allocates
         overlays_.attach(countries_ ? &*countries_ : nullptr,
                          country_scene_ ? &*country_scene_ : nullptr, places_ ? &*places_ : nullptr,
                          place_scene_ ? &*place_scene_ : nullptr);
@@ -889,7 +889,7 @@ class Application {
              .cities = cities,
              .reserve_cities = city_names_ && country_labels_during_drag(model_)},
             {use_face, &info, measure}, std::span<const std::size_t>(kept_countries_).first(kept),
-            *name_buffers_, placed_labels_);
+            name_buffers_, placed_labels_);
         placement_.key = key;
         label_camera_ = model_.camera;
         placement_in_drag_ = country_labels_during_drag(model_);
@@ -1361,7 +1361,7 @@ class Application {
     bool country_names_ = true;
     bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
-    std::optional<NameBuffers> name_buffers_;
+    NameBuffers name_buffers_{0};
     std::vector<PlacedLabel> placed_labels_ = std::vector<PlacedLabel>(kMaxMapNames);
     // The country names of the previous drag frame, placed first in the next one (#346).
     std::array<std::size_t, kMaxPlacedLabels> kept_countries_{};
