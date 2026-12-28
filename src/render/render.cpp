@@ -396,6 +396,9 @@ RefinementJob::RefinementJob(const Camera& camera, const Scene& scene, const Pal
                                    // terrain set-up
         }
     }
+    skip_shown_ = quality_.skip_shown_ocean && quality_.preserve_bitmap &&
+                  quality_.smooth_terrain && quality_.terrain_style == TerrainStyle::Map &&
+                  palette_.ocean == kMapOcean;
     if (terrain_ != nullptr)
         plan_ = make_pass_plan(camera_, quality_.focus);
     quality_.max_chord_px = std::isfinite(quality_.max_chord_px)
@@ -533,11 +536,17 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                     cell_band_ = bands.first;
                 fb.clip_rows(cell_band_ * kRefineBandRows,
                              std::min(fb.height(), (cell_band_ + 1) * kRefineBandRows));
-                if (quality_.preserve_bitmap)
-                    fb.coverage(Framebuffer::Coverage::Mark);
-                terrain_->draw_cell(fb, cell, cell_band_, kRefineBandRows, quality_.terrain_style,
-                                    quality_.smooth_terrain);
-                fb.coverage(Framebuffer::Coverage::Off);
+                const bool shown = skip_shown_ && !last && terrain_->disc_ocean_cell(cell) &&
+                                   terrain_->ocean_already_shown(fb, cell);
+                if (!shown) {
+                    if (quality_.preserve_bitmap)
+                        fb.coverage(Framebuffer::Coverage::Mark);
+                    terrain_->draw_cell(fb, cell, cell_band_, kRefineBandRows,
+                                        quality_.terrain_style, quality_.smooth_terrain);
+                    fb.coverage(Framebuffer::Coverage::Off);
+                    ++stats_.terrain_slices;
+                    ++fills;
+                }
                 fb.clip_rows(0, fb.height());
                 if (++cell_band_ == bands.end) {
                     cell_band_ = -1;
@@ -546,8 +555,6 @@ RenderStep RefinementJob::step(Framebuffer& fb, std::uint64_t generation, unsign
                     else
                         ++terrain_cell_;
                 }
-                ++stats_.terrain_slices;
-                ++fills;
             } else if (!lists && !last) {
                 ++terrain_cell_;
             }

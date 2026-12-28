@@ -225,6 +225,30 @@ bool TerrainScene::disc_ocean_cell(std::size_t index) const {
            projected_[first + grid_.width() + 2].z > kDiscMargin &&
            projected_[first + grid_.width() + 1].z > kDiscMargin;
 }
+bool TerrainScene::ocean_already_shown(const Framebuffer& fb, std::size_t index) const {
+    const auto x = index % grid_.width(), y = index / grid_.width(),
+               first = y * (grid_.width() + 1) + x;
+    const auto a = projected_[first], b = projected_[first + 1],
+               c = projected_[first + grid_.width() + 2], d = projected_[first + grid_.width() + 1];
+    // The box around the corners holds every pixel center of both triangles.
+    const auto clamp_to = [](double v, int high) {
+        return static_cast<int>(std::clamp(v, 0.0, static_cast<double>(high)));
+    };
+    const int x0 = clamp_to(std::floor(std::min({a.x, b.x, c.x, d.x})), fb.width());
+    const int x1 = clamp_to(std::ceil(std::max({a.x, b.x, c.x, d.x})), fb.width());
+    const int y0 =
+        std::max(fb.first_row(), clamp_to(std::floor(std::min({a.y, b.y, c.y, d.y})), fb.height()));
+    const int y1 =
+        std::min(fb.end_row(), clamp_to(std::ceil(std::max({a.y, b.y, c.y, d.y})), fb.height()));
+    for (int row = y0; row < y1; ++row) {
+        const auto* pixels =
+            fb.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(fb.stride());
+        for (int column = x0; column < x1; ++column)
+            if (pixels[column] != kMapOcean)
+                return false;
+    }
+    return true;
+}
 void TerrainScene::assign_pass(std::size_t index, const PassPlan& plan, bool skip_disc_ocean) {
     if (bands_[index].first == bands_[index].end || (skip_disc_ocean && disc_ocean_cell(index))) {
         passes_[index] = kNoPass;
