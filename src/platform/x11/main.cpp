@@ -574,10 +574,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (!accepted)
             return;
         apply(Resize{width, window_height_});
-        if (wanted)
-            XMapSubwindows(dpy_, win_); // the sidebar's three panes are the only ones
-        else
-            XUnmapSubwindows(dpy_, win_);
+        styles_.set_visible(wanted);
+        prefs_pane_.set_visible(wanted);
+        info_.set_visible(wanted);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
     void layout_sidebar() {

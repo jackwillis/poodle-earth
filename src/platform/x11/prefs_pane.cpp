@@ -42,6 +42,10 @@ void PrefsPane::set_font(XFontStruct* font) {
             draw();
     }
 }
+void PrefsPane::set_visible(bool on) {
+    if (window_)
+        (on ? XMapWindow : XUnmapWindow)(display_, window_);
+}
 void PrefsPane::place(int x, int y) {
     if (window_)
         XMoveWindow(display_, window_, x, y);
