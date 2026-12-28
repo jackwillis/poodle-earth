@@ -95,6 +95,7 @@ struct Options {
     bool verify_pixels = false;
     int idle_seconds = 0;
     bool no_zoom_preview = false;
+    bool no_names = false; // start with country and city names off
     bool finish_refinement =
         false; // script: run each refinement to its end before the next message
     // #346 experiment: select drag-frame country names every N frames; reattach between.
@@ -176,6 +177,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                          place_scene_ ? &*place_scene_ : nullptr);
         runner_.set_places(place_scene_ ? &*place_scene_ : nullptr);
         runner_.enable_preview(!opt.no_zoom_preview);
+        country_names_ = city_names_ = !opt.no_names;
         if (opt.moving_width != 0) {
             const auto grid = Elevation::parse(kEmbeddedElevationData, kEmbeddedElevationSize);
             const auto classes =
@@ -1023,10 +1025,10 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         } faces{*this, {label_font_, leading_edge(label_ink_.style())}};
         const auto use_face = [](void* context, NameFace face) -> void* {
             Faces& f = *static_cast<Faces*>(context);
-            f.face.font = face == NameFace::country && f.app.label_bold_font_ ? f.app.label_bold_font_
-                          : face == NameFace::small_city && f.app.label_small_font_
-                              ? f.app.label_small_font_
-                              : f.app.label_font_;
+            f.face.font =
+                face == NameFace::country && f.app.label_bold_font_       ? f.app.label_bold_font_
+                : face == NameFace::small_city && f.app.label_small_font_ ? f.app.label_small_font_
+                                                                          : f.app.label_font_;
             return &f.face;
         };
         const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
@@ -1787,6 +1789,7 @@ Diagnostics:
   --verify-pixels      Check displayed pixels against the rendered frame.
   --stats              Print JSON timing and frame statistics.
   --no-zoom-preview    Disable the quick zoom preview.
+  --no-names           Start with country and city names off.
   --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
                        1 = every frame); between, the chosen names follow the globe.
   --label-style STYLE  Experiment: shadow (default), halo4, halo8 or light.
@@ -1836,6 +1839,8 @@ Diagnostics:
             opt.finish_refinement = true;
         } else if (a == "--no-zoom-preview") {
             opt.no_zoom_preview = true;
+        } else if (a == "--no-names") {
+            opt.no_names = true;
         } else if (a == "--idle-seconds" && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 0, 3600, opt.idle_seconds)) {
                 std::fprintf(stderr, "bad --idle-seconds (0..3600)\n");

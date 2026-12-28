@@ -137,6 +137,7 @@ int main(int argc, char** argv) {
     const PixelFormat thousands{16, 0x7C00U, 0x3E0U, 0x1FU, true};
     const auto palette = palette_for_style(kDefaultPalette, style);
     std::vector<double> times;
+    double longest = 0; // one step of a settle
     for (int i = 0; i < frames; ++i) {
         const double lat = frames == 1 ? 30 : 50 * std::sin(i * 0.9), lon = 10 + 360.0 * i / frames;
         const auto camera =
@@ -162,8 +163,11 @@ int main(int argc, char** argv) {
             q.skip_shown_ocean = skip;
             q.focus = {camera->center_x, camera->center_y};
             RefinementJob job(*camera, *scene, kDefaultPalette, Layers{}, q, 1, &*terrain);
-            while (job.active())
+            while (job.active()) {
+                const auto begin = monotonic_ns();
                 job.step(*fb, 1);
+                longest = std::max(longest, static_cast<double>(monotonic_ns() - begin) / 1e6);
+            }
         };
         const auto dots = [&](bool names) {
             const auto limit = max_place_tier(*camera);
@@ -238,9 +242,9 @@ int main(int argc, char** argv) {
         for (int x = 0; x < width; ++x)
             hash = (hash ^ fb->pixel(x, y)) * 1099511628211ULL;
     std::printf("%s %s r%d %s texture %d step %d: median %.4f ms, max %.4f ms, frame %016llx, "
-                "texture bytes %zu\n",
+                "texture bytes %zu, longest settle step %.4f ms\n",
                 part.c_str(), argv[2], radius, argv[4], texture, step, times[times.size() / 2],
-                times.back(), static_cast<unsigned long long>(hash), moving->bytes());
+                times.back(), static_cast<unsigned long long>(hash), moving->bytes(), longest);
     if (argc > 8) {
         auto* out = std::fopen(argv[8], "wb");
         if (!out)
