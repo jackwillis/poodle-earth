@@ -462,7 +462,7 @@ order breaking ties. Edge contact is allowed. The output identifies each candida
 its baseline and its half-open painted box. A smaller output cap gives a prefix of a
 larger layout with the same candidates and metrics.
 
-The caller supplies up to 256 candidates and storage for up to 32 results. An oversized
+The caller supplies up to 256 candidates and storage for up to 128 results. An oversized
 candidate batch is rejected so the caller controls preselection. The placer uses a
 512-byte order array and allocates no heap memory. It makes at most 256 measurement
 calls; providers remain responsible for bounding per-run measurement costs. These caps

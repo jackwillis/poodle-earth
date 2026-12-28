@@ -11,6 +11,8 @@ remain under **Unreleased** until the release is published.
   and first claim on a name at every zoom.
 - Which cities appear first follows Natural Earth's ranking instead of population, so a whole globe
   shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
+- Country names are no longer cut off at 32 a view. Libya, for example, went missing beside empty
+  desert because 32 other countries had already been named.
 
 ## 0.1.6 — 2026-12-27
 

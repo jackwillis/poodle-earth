@@ -78,7 +78,10 @@ std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
                        std::array<LabelRun, kMaxLabelLines>& out);
 
 constexpr std::size_t kMaxLabelCandidates = 256;
-constexpr std::size_t kMaxPlacedLabels = 32;
+// A bound on storage, not on what a reader sees: names must run out of room before they run out of
+// slots, or a country is left out beside empty space. The shipped countries need at most 116, on a
+// 1600x1200 globe.
+constexpr std::size_t kMaxPlacedLabels = 128;
 
 // Where a label's anchor falls in the window, or nothing when it is behind the globe or outside the
 // window: place_labels never places such a label, so a caller may leave it out of the batch.
