@@ -13,6 +13,7 @@
 #include "trace_replay.hpp"
 #include "trace_script.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -93,7 +94,9 @@ struct Session {
         if (fx.wake_after_ms)
             wake = now + fx.wake_after_ms;
         redraw |= fx.redraw;
-        if (fx.pick)
+        // Nothing is on this globe to pick; a click off it is not reported at all (app.hpp).
+        if (fx.pick && std::hypot(fx.pick_at.x - model.camera.center_x,
+                                  fx.pick_at.y - model.camera.center_y) <= model.camera.radius_px)
             apply(PickResolved{});
     }
     ReplayPresentation facts() const {
@@ -137,7 +140,7 @@ struct Session {
             waits.push_back(*step.wait);
             screen_whole.push_back(
                 std::all_of(screen.begin(), screen.end(), [&](auto v) { return v == frame; }));
-            log_wait_record(log, since(), *step.wait, model.generation);
+            log_wait_record(log, since(), *step.wait, model);
             if (!replay.active())
                 log_replay_end_record(log, since(), replay);
             flush();
@@ -519,6 +522,27 @@ void test_names_cost(const std::string& root) {
     std::vector<Msg> out;
     CHECK(!load_trace(text, out, true).ok); // X11 --strict-script refuses it
 }
+// Where a wait says the program has got to: the model's own state, whole and in fixed form.
+void test_state() {
+    Model model = initial_model(160, 120);
+    CHECK(ModelState(model).text() ==
+          "facing 0.000000 0.342020 0.939693 up 0.000000 0.939693 -0.342020 radius 48.000000 "
+          "selected none look map graticule on borders on");
+    update(model, PickResolved{{Selection::Kind::Place, 4294967295U}});
+    update(model, CommandIssued{1, Command::CycleStyle});
+    update(model, CommandIssued{2, Command::ToggleBorders});
+    // The longest there can be: nothing is cut off, and it fits in a log record.
+    model.camera.forward = model.camera.up = {-1, -1, -1};
+    model.camera.radius_px = 1e12;
+    const ModelState longest(model);
+    CHECK(longest.text().ends_with(" radius 1000000000000.000000 selected place 4294967295 look "
+                                   "relief graticule on borders off"));
+    TimingLog log;
+    log.start(1797163200, 1);
+    constexpr std::uint32_t kMost = UINT32_MAX;
+    CHECK(log_wait_record(log, kMost, {kMost, kMost, false, kMost, kMost}, model));
+    CHECK(log.pending().find(longest.text()) != std::string_view::npos);
+}
 // The other two traces of the acceptance kit (tools/classic-kit) also run to the end, and the held
 // one gets both of its uncovers and publishes nothing until the release.
 void test_kit_traces(const std::string& root) {
@@ -566,6 +590,7 @@ int main(int argc, char** argv) {
     test_complete();
     test_settled_facts();
     test_endings();
+    test_state();
     if (argc > 1) {
         test_fixtures(argv[1]);
         test_names_cost(argv[1]);

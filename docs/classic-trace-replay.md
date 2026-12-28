@@ -57,7 +57,7 @@ there, use a later `tick` line.
 | Record | Fact |
 |---|---|
 | `replay` | which file was found: size, CRC-32 (after line ends become LF), planned messages and waits, or why it was refused |
-| `wait` | that a wait settled or timed out, by the program's own state, and how long it took |
+| `wait` | that a wait settled or timed out, by the program's own state, how long it took, and where the program had got to: the way the globe faces, its size, the selection, the look and the layers |
 | `drag` | one held drag, from press to release: the names setting, the cadence, the frames really drawn, their total and longest time, and the time spent placing and drawing names |
 | `replay_end` | completed, timeout or interrupted, with the messages sent and waits settled |
 | `quit` | the program left its event loop normally |
@@ -68,6 +68,26 @@ must also be the file's own. A log that contradicts itself (a negative number, t
 backwards) is damaged. Anything short of complete is inconclusive. A complete run does
 **not** show that the pixels on the screen were right, that a person would find the motion smooth,
 or anything about night mode, measuring, hover or help, which traces do not carry (#344).
+
+## Did it end up in the right place?
+
+A complete run can still have turned the globe the wrong way or selected the wrong country. Give the
+report a host build's `replay_outcome` to check that too:
+
+```sh
+tools/classic_timing_report.py LOG --revision HASH --trace TRACE --last --outcome BUILD/replay_outcome
+```
+
+`replay_outcome` replays the trace with the same `update()`, catalogs and picking, for a globe of the
+size in the log, but with no window and nothing drawn. The report names every wait at which the
+program was facing another way, or had another selection, look or layer. A log from before the state
+was recorded says "not measured", never "as expected".
+
+X11 prints the same state in `--stats`, and the test `x11_outcome` holds the real X11 program to the
+same expected outcome with `tests/classic-replay/journey.txt`: click, turn, Find, zoom, change the
+look, reset. Agreement shows that a front end passed on its input, resolved its clicks and has the
+same data. It does not show that `update()` is right, which has its own tests, or that the picture
+is. Keep double clicks out of such a trace: a slow machine may replay the second press too late.
 
 ## The cost of country names during a drag
 

@@ -66,6 +66,7 @@
 #include "globe/version.hpp"
 #include "globe/zoom.hpp"
 #include "info_window.hpp"
+#include "model_state.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
 #include "retained_frame.hpp"
@@ -308,6 +309,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     static_cast<unsigned>(format_.red_mask),
                     static_cast<unsigned>(format_.green_mask),
                     static_cast<unsigned>(format_.blue_mask), format_.msb_first ? "true" : "false");
+        const ModelState state(model_);
+        std::printf("  \"state\": \"%.*s\",\n", static_cast<int>(state.text().size()),
+                    state.text().data());
         std::printf("  \"frames\": %zu,\n", t_.render_ms.size());
         std::printf("  \"wake_ticks\": %zu,\n  \"quality_stage\": %d,\n", wake_ticks_,
                     static_cast<int>(model_.stage));
