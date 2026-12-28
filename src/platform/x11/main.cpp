@@ -570,7 +570,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const int width = window_width_ - (wanted ? StyleWindow::kWidth : 0);
         const bool fits = width == model_.camera.width && window_height_ == model_.camera.height;
         const bool accepted = fits || make_buffers(width, window_height_);
-        apply(InformationSettled{wanted, accepted});
+        apply(InformationSettled{model_.information.request, wanted, accepted});
         if (!accepted)
             return;
         apply(Resize{width, window_height_});

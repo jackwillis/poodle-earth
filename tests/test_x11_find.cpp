@@ -270,7 +270,7 @@ int main() {
         CHECK(!app.model_.information.open && !app.model_.information.shown);
         CHECK(app.model_.camera.width == width + StyleWindow::kWidth);
         const auto hidden = app.model_.generation;
-        trace("settled information off accepted");
+        trace("settled information 1 off accepted");
         trace("resize " + std::to_string(width + StyleWindow::kWidth) + " 240");
         CHECK(app.model_.generation == hidden);
         // Choosing a result does not bring it back; the card is right when the reader does.

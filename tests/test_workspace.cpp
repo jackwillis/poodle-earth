@@ -92,8 +92,9 @@ bool same_find(const FindSession& a, const FindSession& b) {
            a.highlighted == b.highlighted && a.revision == b.revision;
 }
 bool same_information(const Information& a, const Information& b) {
-    return a.open == b.open && a.shown == b.shown && a.controls == b.controls &&
-           a.subject == b.subject && same_point(a.from, b.from) && same_point(a.to, b.to);
+    return a.open == b.open && a.shown == b.shown && a.request == b.request &&
+           a.controls == b.controls && a.subject == b.subject && same_point(a.from, b.from) &&
+           same_point(a.to, b.to);
 }
 // What the reader would call the same session. It says nothing about pixels.
 bool same_session(const Model& a, const Model& b) {
@@ -268,7 +269,7 @@ class Desk {
         if (model.information.shown == wanted)
             return;
         refusals += memory ? 0 : 1;
-        send(InformationSettled{wanted, memory});
+        send(InformationSettled{model.information.request, wanted, memory});
         if (memory)
             send(Resize{wanted ? kWide - kPane : kWide, kHigh});
     }
@@ -371,8 +372,10 @@ class Desk {
                                          (shown->which == Shown::Controls && shown->on))),
                "Information opened or closed unasked");
         expect(has.shown == pane_shown, "the model's layout is not the one on screen");
-        expect(!refused || settled->wanted != had.open || has.open == has.shown,
+        expect(!refused || settled->request != had.request || has.open == has.shown,
                "a refused layout is still wanted");
+        expect(!refused || settled->request == had.request || has.open == had.open,
+               "a refusal withdrew another request");
         expect(!has.controls || has.open, "the controls are up in a pane that is not wanted");
         expect(shown == nullptr || (had.subject == has.subject && same_point(had.from, has.from) &&
                                     same_point(had.to, has.to)),
@@ -639,14 +642,29 @@ void test_reports() {
     CHECK(!shown(Shown::Controls, false).information);
     // Answers that come late. A refusal of what is no longer wanted changes nothing; a layout that
     // was carried out is recorded, and asks for the one wanted now.
-    CHECK(!update(m, InformationSettled{false, false}).information && m.information.open);
-    CHECK(update(m, InformationSettled{false, true}).information);
-    CHECK(m.information.open && !m.information.shown);
-    CHECK(!update(m, InformationSettled{true, true}).information && m.information.shown);
-    CHECK(!update(m, InformationSettled{true, false}).information && m.information.open);
+    const auto settled = [&](std::uint32_t request, bool wanted, bool accepted) {
+        return update(m, InformationSettled{request, wanted, accepted}).information;
+    };
+    CHECK(m.information.request == 2); // hidden and shown again; asking twice is one request
+    CHECK(!settled(1, false, false) && m.information.open);
+    CHECK(settled(1, false, true) && m.information.open && !m.information.shown);
+    CHECK(!settled(2, true, true) && m.information.shown);
+    CHECK(!settled(2, true, false) && m.information.open);
     shown(Shown::Information, false); // still to be done when an older refusal arrives
-    CHECK(!update(m, InformationSettled{true, false}).information && !m.information.open);
+    CHECK(!settled(2, true, false) && !m.information.open);
+    // Hide, show, hide: the refusal of the first is not an answer to the third, though both asked
+    // for the same layout.
     shown(Shown::Information, true);
+    shown(Shown::Information, false);
+    CHECK(m.information.request == 5);
+    CHECK(!settled(3, false, false) && !m.information.open);
+    CHECK(!settled(5, false, true) && !m.information.open && !m.information.shown);
+    // Asking for the list of keys in a hidden pane is a request too. Its refusal withdraws it.
+    shown(Shown::Controls, true);
+    CHECK(m.information.request == 6 && m.information.open);
+    CHECK(settled(6, true, false) && !m.information.open && !m.information.controls);
+    shown(Shown::Information, true);
+    CHECK(!settled(7, true, true) && m.information.shown);
     // Hiding the pane puts the list of keys away.
     shown(Shown::Controls, true);
     shown(Shown::Information, false);
@@ -737,8 +755,9 @@ void test_trace_text() {
     CHECK(round(SetShown{Shown::Find, true}) == "show find on");
     CHECK(round(SetShown{Shown::Information, false}) == "show information off");
     CHECK(round(SetShown{Shown::Controls, true}) == "show controls on");
-    CHECK(round(InformationSettled{false, true}) == "settled information off accepted");
-    CHECK(round(InformationSettled{true, false}) == "settled information on refused");
+    CHECK(round(InformationSettled{0, false, true}) == "settled information 0 off accepted");
+    CHECK(round(InformationSettled{4294967295U, true, false}) ==
+          "settled information 4294967295 on refused");
     // The longest text, all of it escaped, still fits a line.
     const std::string longest(kFindQueryMax, ' ');
     CHECK(round(SetFindText{FindText(longest)}).size() <= kTraceMaxLine);
@@ -759,9 +778,11 @@ void test_trace_text() {
                             "highlight 1 place",
                             "highlight 1 sea 2",
                             "highlight 1 none 2",
-                            "settled information on",
-                            "settled information maybe refused",
-                            "settled information on done",
+                            "settled information 1 on",
+                            "settled information on refused",
+                            "settled information 4294967296 on refused",
+                            "settled information 1 maybe refused",
+                            "settled information 1 on done",
                             "settled find on accepted",
                             "show find",
                             "show find maybe",

@@ -102,6 +102,8 @@ struct Information {
     // SetShown until InformationSettled. The globe's size is a third fact: it changes with Resize.
     bool open = true;
     bool shown = true;
+    // Counts the changes of `open` the reader asked for, so that it names one request.
+    std::uint32_t request = 0;
     // The list of keys lies over the card. Putting it away shows the card again, whatever the card
     // is about. It is never up while the pane is not wanted.
     bool controls = false;
@@ -232,10 +234,12 @@ struct FindChosen {
     LatLon anchor;
 };
 
-// The front end has tried to show or hide the Information pane, as `wanted` said. `accepted`: it is
-// done, and the pane is as wanted. Otherwise nothing changed on screen, and the request is
-// withdrawn, unless the reader has asked for the opposite since.
+// The front end has tried to show or hide the Information pane, as `wanted` said. `request` is
+// Information::request as it was when the front end began. `accepted`: it is done, and the pane is
+// as wanted. Otherwise nothing changed on screen, and the request is withdrawn, unless the reader
+// has made another one since.
 struct InformationSettled {
+    std::uint32_t request;
     bool wanted;
     bool accepted;
 };
