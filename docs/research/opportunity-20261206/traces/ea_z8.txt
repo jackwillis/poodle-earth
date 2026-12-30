@@ -1,0 +1,16 @@
+expose
+key 100 left
+key 500 left
+key 900 left
+key 1300 left
+key 1700 left
+key 2100 left
+key 2500 left
+key 2900 left
+key 3300 left
+key 3700 left
+key 4100 left
+key 4500 left
+key 4900 down
+key 5300 down
+wheel 5700 8
