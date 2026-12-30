@@ -6,13 +6,18 @@ repository root with `python3 -m http.server 8000 --bind 127.0.0.1` and open
 <http://127.0.0.1:8000/site/>. The stylesheet, optional script and screenshot URLs are relative to the page. The site has no
 build step or app-build dependency.
 
-The images in `site/images/` are cropped copies of **bare Mac OS 9.2.2 captures** from the
-Power Mac G4 (2026-11-17, Command-Shift-3, 1280×960), converted from PICT to PNG without
-scaling. They are PNG, not JPEG: the app draws flat 16-bit colour, and lossless PNG is smaller than
-JPEG at quality 85-90 and keeps the text crisp. The full-screen masters, crop boxes and
-provenance are in [images/os9/README.md](images/os9/README.md). Captions identify Mac OS 9.2.2 and the November 2026 development build,
-which predates country labels and Find. Full build details live in that README. Do not mix in Tiger Classic
-captures or headless renders without saying so.
+The homepage uses three unmodified captures from the published v0.1.6 Classic
+PowerPC application running in Systemless 0.146.0: Tokyo selected, Find and Relief.
+They show released application behaviour; Systemless supplies its own Toolbox,
+fonts and window chrome. Captions name the runtime. Capture settings, build
+identity and image hashes are in [Systemless capture provenance](images/systemless-v016/README.md).
+
+One older **bare Mac OS 9.2.2 capture** remains beside the project account to show
+the native Macintosh appearance. It was captured on a Power Mac G4 on 2026-11-17
+with Command-Shift-3, then converted losslessly from PICT to PNG. The full-screen
+masters, crop boxes and provenance are in [images/os9/README.md](images/os9/README.md).
+Its caption identifies the November development build, before country labels and Find.
+Keep these environments distinct; Systemless is not native Mac OS.
 
 The page makes no font requests. Reading text uses a local stack led by Charter
 and Charis (including the older Charis SIL family name); headings and practical
@@ -51,11 +56,9 @@ corresponding source archive, tagged ReadMe/license/credits links, and tested
 compatibility and shipped features together. Use the asset URLs from the
 actual release. Check the live download and source archive as a visitor.
 
-To change a screenshot, keep the master in `docs/images/os9/`, record the crop in its README, and
+To change a screenshot, retain the original capture and record its runtime, build and any crop in the relevant provenance document. For native Mac OS images use `docs/images/os9/`. Then
 give each figure an intrinsic width and height, descriptive alt text and a caption naming the OS.
-Use additional figures only if they show distinct features. Current-release
-Classic and Unix captures, including Find, should replace or supplement the
-older views when available; keep each capture’s actual environment labelled.
+Use additional figures only if they show distinct features. Later native Mac OS and X11 captures can replace these views without changing the layout. Keep the selected-city, Find and Relief subjects, capture settled frames, and name the actual environment in each caption. Run an authorized local capture session separately; this website change requires no hardware access.
 
 
 The layout uses a shared spacing rhythm: 20px reading text on 30px leading and
