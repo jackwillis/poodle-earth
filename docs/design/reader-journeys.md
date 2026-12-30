@@ -28,7 +28,7 @@ step, part of the previous view was still on screen. Turning back restored the v
 is empty. The program is still running, and the reader could always tell where typing would go.
 
 **At the audit:** steps 1 and 3 work. The card scrolls only by pointer, nothing on the keyboard clears the
-selection, and Escape quits. Pull request #480 changes the last of these. An action that clears the
+selection, and Escape quits. Pull request #480, on `main` since 2026-12-30, changes the last of these. An action that clears the
 selection is proposed for the workspace
 ([#404](https://github.com/jackwillis/poodle-earth/issues/404)).
 

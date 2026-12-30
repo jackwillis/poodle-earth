@@ -29,7 +29,7 @@ How to read the labels:
   not mean the same widgets or the same keys.
 
 [Pull request #480](https://github.com/jackwillis/poodle-earth/pull/480) carries out the first three on
-X11, in Find as well as on the globe. Classic already never quits on a plain key. The rest belongs to the
+X11, in Find as well as on the globe, and is on `main` since 2026-12-30. Classic already never quits on a plain key. The rest belongs to the
 [workspace design](https://github.com/jackwillis/poodle-earth/issues/404).
 
 ## 1. Principles
