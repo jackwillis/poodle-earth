@@ -25,9 +25,9 @@ owning issue, accepted ADRs and release checklist still govern acceptance.
 
 | Change or risk | Useful verification and starting points | Evidence boundary |
 | --- | --- | --- |
-| Core state, selection, navigation | Unit and regression tests; generated message sequences with independently stated invariants; [trace replay tests](../tests/test_trace_replay.cpp). [Click contract](../tests/test_click_contract.cpp) shows generated clicks held to stated rules. Drafts: lifecycle and workspace sequences in [#418](https://github.com/jackwillis/poodle-earth/pull/418) and [#435](https://github.com/jackwillis/poodle-earth/pull/435), and [end states written by hand](#end-states-written-by-hand). | Simulated adapters cannot prove native input or painting behavior. Count whether generated sequences reach the risky state. |
-| Presenter, renderer, refactor | Match a trace and compare model state, render counters, approved-frame pixels and intermediate frames; [X11 lifecycle](../tests/test_x11_lifecycle.cpp), `x11_pixels_16`, `x11_pixels_24`, approved repaint and held-toggle tests. For experiments, see the [rendering protocol](research/rendering-experiment-program.md). Draft, for Classic: [the picture in the window](#the-picture-in-the-classic-window). | A settled image alone cannot detect an early upload, flicker or withheld frame. Equal output for a trace is not a general proof of equivalence. |
-| Native input, focus, event ordering | [X11 external acceptance](../tests/test_x11_acceptance.py), [Find typing](../tests/test_x11_find_typing.cpp); exercise queued input without draining after each event, rapid actions while busy, focus changes, and relevant window managers ([event order](../tests/test_x11_event_order.cpp)). Draft: [real key presses](#real-key-presses-on-x11). | A virtual display, synthetic input or simulated busy turn cannot establish how often a human encounters a defect on real hardware. |
+| Core state, selection, navigation | Unit and regression tests; generated message sequences with independently stated invariants; [trace replay tests](../tests/test_trace_replay.cpp). [Click contract](../tests/test_click_contract.cpp) shows generated clicks held to stated rules. Lifecycle sequences ([#418](https://github.com/jackwillis/poodle-earth/pull/418)) and [end states written by hand](#end-states-written-by-hand). Draft: workspace sequences in [#435](https://github.com/jackwillis/poodle-earth/pull/435). | Simulated adapters cannot prove native input or painting behavior. Count whether generated sequences reach the risky state. |
+| Presenter, renderer, refactor | Match a trace and compare model state, render counters, approved-frame pixels and intermediate frames; [X11 lifecycle](../tests/test_x11_lifecycle.cpp), `x11_pixels_16`, `x11_pixels_24`, approved repaint and held-toggle tests. For experiments, see the [rendering protocol](research/rendering-experiment-program.md). For Classic: [the picture in the window](#the-picture-in-the-classic-window). | A settled image alone cannot detect an early upload, flicker or withheld frame. Equal output for a trace is not a general proof of equivalence. |
+| Native input, focus, event ordering | [X11 external acceptance](../tests/test_x11_acceptance.py), [Find typing](../tests/test_x11_find_typing.cpp); exercise queued input without draining after each event, rapid actions while busy, focus changes, and relevant window managers ([event order](../tests/test_x11_event_order.cpp)). See also [real key presses](#real-key-presses-on-x11). | A virtual display, synthetic input or simulated busy turn cannot establish how often a human encounters a defect on real hardware. |
 | Allocation, resize, resource refusal | Inject failures at each relevant allocation; [X11 resize](../tests/test_x11_resize.cpp) uses linker wrapping when available. Exercise both recovery and genuine refusal, including during refinement. Record peak as well as steady-state memory; compare against [window sizing issue](https://github.com/jackwillis/poodle-earth/issues/103). | A host allocator or memory model is not the Classic Memory Manager. |
 | Performance, Classic and other targets | Matched `globe-bench` runs, [G4 benchmarks](g4-benchmark.md), [Classic replay and log judging](classic-trace-replay.md), [acceptance kit](../tools/classic-kit/README.md), [Retro68 probe](../tools/probe-retro68.sh), functional emulator runs where available. | Cross-builds prove compilation/linking as exercised; Systemless shows behavior under its Toolbox reimplementation, not Mac OS or G4 timing. Native speed, memory and legibility need owner-authorized target evidence. |
 | Atlas packs and cartography | [Atlas production](../atlas/README.md): pinned inputs, builder tests, repeat builds and hashes, malformed-pack checks, coverage and identity audits. Compare matched maps across regions, zooms and rotations for density, hierarchy and legibility. [Rebuild every shipped pack](../atlas/research/reproduce_packs.py). Draft: coverage and city-ranking audits in [#449](https://github.com/jackwillis/poodle-earth/pull/449). | Byte identity establishes reproducibility under tested inputs, not geographic truth, editorial quality, source rights or native rendering cost. |
@@ -49,10 +49,11 @@ Four different questions need different evidence. No tool below answers more tha
 | Is the right picture in the native window, at the right time? | [The picture in the Classic window](#the-picture-in-the-classic-window), X11 pixel tests |
 | Is it fast, readable and pleasant? | timing on the target machine; a person |
 
-**On main** means that it is in `main` at `5a0312b`. **Draft** means that on 2026-12-28 it was only on the
-branch of the named PR, and it may change or be declined. If the file is in your checkout, it has
-landed, whatever the label says. Update the label when you see that. Using any of them is a choice, not
-a gate.
+**On main** means that it is in `main`. The checks from #477, #480 and #483 described below were drafts
+on 2026-12-28 and were merged on 2026-12-30, at `8d64630`, through
+[#480](https://github.com/jackwillis/poodle-earth/pull/480) and
+[#484](https://github.com/jackwillis/poodle-earth/pull/484). Being on `main` is not native acceptance:
+none of them has been run on the G4. Using any of them is a choice, not a gate.
 
 The `ctest` commands need a host build with tests, which is the default
 ([build instructions](../CONTRIBUTING.md#build-and-test)), and not one configured with
@@ -72,7 +73,7 @@ the name in `ctest --test-dir build -N` first.
 
 #### Front end against host
 
-**Draft, [#477](https://github.com/jackwillis/poodle-earth/pull/477).** The program logs the view, selection, look and layers at each
+**On main, from [#477](https://github.com/jackwillis/poodle-earth/pull/477).** The program logs the view, selection, look and layers at each
 wait. `replay_outcome` works out the same facts from the same trace without a window.
 
 - **Use it** when a change touches how a front end passes on input, picks, or carries out effects, and
@@ -85,7 +86,7 @@ wait. `replay_outcome` works out the same facts from the same trace without a wi
 
 #### End states written by hand
 
-**Draft, #477.** Lines such as `#= selected Cairo` or `#= same view as wait 1` in a trace say what must
+**On main, from #477.** Lines such as `#= selected Cairo` or `#= same view as wait 1` in a trace say what must
 be true at that point. Every replay skips them as comments, so one trace serves all front ends.
 
 - **Use it** when a change alters what the reader's action should lead to: selection, Find, turning,
@@ -102,7 +103,7 @@ be true at that point. Every replay skips them as comments, so one trace serves 
 
 #### The picture in the Classic window
 
-**Draft and experimental, [#483](https://github.com/jackwillis/poodle-earth/pull/483).** With `check window`
+**On main and experimental, from [#483](https://github.com/jackwillis/poodle-earth/pull/483).** With `check window`
 in the trace, a timing build reads its own globe back from the window as checksums: at settled waits,
 around an uncover, and around a Find choice.
 
@@ -124,7 +125,7 @@ around an uncover, and around a Find choice.
 
 #### Classic without a Mac
 
-**Draft, #483.** `tools/replay-in-emulator.sh SYSTEMLESS SIT_PACK APPLICATION TRACE LOG` runs the real
+**On main, from #483.** `tools/replay-in-emulator.sh SYSTEMLESS SIT_PACK APPLICATION TRACE LOG` runs the real
 application in Systemless, a free re-implementation of the Mac Toolbox.
 
 - **Use it** first, before asking for time on a Mac.
@@ -146,7 +147,7 @@ application in Systemless, a free re-implementation of the Mac Toolbox.
 
 #### Real key presses on X11
 
-**Draft, [#480](https://github.com/jackwillis/poodle-earth/pull/480).** `x11_keys`, in CTest, sends key events to the windows,
+**On main, from [#480](https://github.com/jackwillis/poodle-earth/pull/480).** `x11_keys`, in CTest, sends key events to the windows,
 Find included. `tests/x11_live_keys.py`, run by hand, presses keys through the X server.
 
 - **Use it** when a change touches keys, shortcuts, focus or Escape. Use the live script when focus, a
@@ -158,7 +159,7 @@ Find included. `tests/x11_live_keys.py`, run by hand, presses keys through the X
 - **Shows** what a key does, and which window gets it, also with Ctrl, Alt or Super held.
   **Does not show** that the program is comfortable, or that it works with assistive technology.
 
-The accessibility reference and reader journeys proposed in [#482](https://github.com/jackwillis/poodle-earth/pull/482) say which
+The accessibility reference and reader journeys added in [#482](https://github.com/jackwillis/poodle-earth/pull/482) say which
 interaction rules to check. The journeys state end states as meaning, so parts of them can become
 hand-written end states above.
 

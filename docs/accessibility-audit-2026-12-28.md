@@ -10,6 +10,11 @@ reference](design/accessibility.md).
 **Source** means read in the code and not run. The rows marked * gave the same result on the published
 v0.1.6 Linux build (`fa5821a`).
 
+**Integrated since, 2026-12-30** (the table below is unchanged). [#480](https://github.com/jackwillis/poodle-earth/pull/480) is on `main`: the two
+key findings are corrected on X11. [#433](https://github.com/jackwillis/poodle-earth/pull/433)'s correction to closing the controls list arrived
+with [#484](https://github.com/jackwillis/poodle-earth/pull/484), on X11 only; Classic follows in
+[#486](https://github.com/jackwillis/poodle-earth/issues/486). Checked on Linux hosts only, not on the G4.
+
 ## Findings on X11 (seen)
 
 | Finding | Where | Status |
