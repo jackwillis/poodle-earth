@@ -15,6 +15,7 @@ replaces an earlier one. Open pull requests that name the issue show work alread
 | Improve which cities are shown | [Country and city labels](design/country-labels.md), [place format](place-format.md) (population tiers) | [#38](https://github.com/jackwillis/poodle-earth/issues/38), with its [experiment design](https://github.com/jackwillis/poodle-earth/issues/38#issuecomment-8080771956); [#88](https://github.com/jackwillis/poodle-earth/issues/88) symbols; [#153](https://github.com/jackwillis/poodle-earth/issues/153) which cities are in the pack | Choosing the rule from a visual comparison |
 | Implement Back and Forward | [Navigation contract](design/entity-navigation-contract.md), [Find's interim behaviour](design/find-index.md), [draft ADR 0005](adr/0005-entity-identity-and-navigation.md) | [#378](https://github.com/jackwillis/poodle-earth/issues/378), starting at the [decisions of 2026-12-25](https://github.com/jackwillis/poodle-earth/issues/378#issuecomment-8076474753) | The history rules; accepting ADR 0005 |
 | Investigate a Classic drawing defect | [Compositing order](architecture.md#compositing-order), [OS 9 scheduling](os9-scheduling.md), [trace replay](classic-trace-replay.md) | [#267](https://github.com/jackwillis/poodle-earth/issues/267) (repaint while held), [#381](https://github.com/jackwillis/poodle-earth/issues/381) (replay), [#256](https://github.com/jackwillis/poodle-earth/issues/256) | Every run on the G4. An emulator run is not Mac OS evidence |
+| Change what a reader sees, presses or reads | [Accessibility and interaction reference](design/accessibility.md), [reader journeys](design/reader-journeys.md) | [#404](https://github.com/jackwillis/poodle-earth/issues/404) (workspace) | New interaction rules; changing a platform's conventions |
 | Prepare a release | [Release checklist](release-checklist.md), [disc manifests](release-discs/README.md), [packaging notes](release-packaging-notes.md) | The integration issue in the milestone whose description starts `Status: current` | Scope, merges, tag, publication, hardware runs |
 | Add geographic data | [Licensing policy](licensing-policy.md), [data sources](../data/SOURCES.md), [atlas production](../atlas/README.md), [ADR 0003](adr/0003-atlas-production-boundary.md) | [#52](https://github.com/jackwillis/poodle-earth/issues/52); [#379](https://github.com/jackwillis/poodle-earth/issues/379) for states and provinces; [#137](https://github.com/jackwillis/poodle-earth/issues/137) for facts on cards | Every new source or licence |
 | Continue the application controller | [Architecture](architecture.md), [ADR 0002](adr/0002-rendering-shared-code-and-usability.md) D6 | The [direction on #114](https://github.com/jackwillis/poodle-earth/issues/114#issuecomment-8073138322), then the [integration checklist on #256](https://github.com/jackwillis/poodle-earth/issues/256#issuecomment-8069608061) and later comments | Merge order; changes to Classic |
@@ -55,6 +56,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 
 - [Architecture](architecture.md) · [backlog](backlog.md) · [toolchains](toolchain.md)
 - [Product direction](design/product-direction-2026-11-10.md) · [entity/navigation contract](design/entity-navigation-contract.md) · [Find and Index](design/find-index.md) · [draft ADR 0005](adr/0005-entity-identity-and-navigation.md) · [workstation and scripting ideas](design/geographic-workstation-and-scripting.md)
+- [Accessibility and interaction reference](design/accessibility.md) · [reader journeys](design/reader-journeys.md)
 - [Font inventory, 2026-11-28](design/font-inventory-2026-11-28.md) · [ADR 0007: font roles](adr/0007-font-roles.md)
 - [Classic Mac acceptance](ux-acceptance.md) · [OS 9 proof](os9-proof.md) · [X11 acceptance test](x11-acceptance.md) · [X11 resize contract](x11-resize.md)
 - [Release checklist](release-checklist.md) · [packaging notes](release-packaging-notes.md) · package notes for [Linux](../packaging/linux-x86_64/ACCEPTANCE.md), [NetBSD/amd64](../packaging/netbsd-amd64/README.md) and [NetBSD/macppc](../packaging/netbsd-macppc/PROVENANCE.md)
@@ -83,7 +85,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 ## Dated records (kept in place; may be superseded by code, ADRs and issues)
 
 - [v2 design specification](v2-design.md) (proposed 2026-11-01) · [prototype notes](prototype-notes.md)
-- [UI audit, 2026-11-09](ui-audit-2026-11-09.md) · [Classic Mac readiness audit, 2026-11-10](os9-readiness-audit-2026-11-10.md)
+- [Accessibility audit, 2026-12-28](accessibility-audit-2026-12-28.md) · [UI audit, 2026-11-09](ui-audit-2026-11-09.md) · [Classic Mac readiness audit, 2026-11-10](os9-readiness-audit-2026-11-10.md)
 
 ## Historical work records
 

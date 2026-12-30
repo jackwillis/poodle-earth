@@ -80,6 +80,26 @@ Apply each only when its trigger fits. None of these is a new gate.
 - After a surprising failure or success, record what happened before explaining why.
 - Before a costly investigation, say which decision its result could change.
 
+### Accessibility and humane interaction
+
+These are design and engineering principles, not a merge gate. They apply to the interaction a change adds
+or alters. A gap that was already there is not part of the change: name it in the handoff.
+
+- **Give that interaction a keyboard route** and predictable focus. Make it discoverable from a menu, a
+  visible control or the controls list. Hover alone does not count.
+- **Show its state.** The reader can tell the selection, the active tool and the keyboard focus apart.
+- **Let the reader back out.** Escape cancels or dismisses the nearest thing. It never quits, and an idle
+  Escape does not clear the selection. Quitting takes the platform's own deliberate command.
+- **Never rely on color alone**, and check text against the ground it is actually drawn on.
+- **Follow the platform's conventions.** Front ends offer the same capabilities with the same meaning, not
+  the same widgets or keys.
+- **Keep the meaning in the shared core** (selection, tool, card text), so that another front end, a test or
+  an assistive technology can use it.
+
+Verify in proportion to the change. In the handoff, say what you checked, on which platform, and what you
+did not. Automated checks and your own judgement are not evidence from people with disabilities; never
+report a change as "accessible" or "compliant". Details: `docs/design/accessibility.md`.
+
 ### Issue maintenance is part of the task
 
 The GitHub issue is the **live record and restart point**, not merely a pointer to a PR or
