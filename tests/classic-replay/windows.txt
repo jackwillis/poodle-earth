@@ -1,0 +1,49 @@
+# The picture in the window (#256, #267): what is covered comes back, Find shows nothing early, and
+# a resized window is drawn again. The program reads its own window back; judge the log with
+# tools/classic_window_check.py. Its times say nothing about performance.
+check window
+wait settled 120000
+#= north up
+#= nothing selected
+# Covered while nothing moves.
+expose
+wait settled 120000
+#= same as wait 1
+# A drag held still for 9 seconds, covered twice, while the finished picture is withheld.
+down 1000 200 200
+move 1040 222 202
+move 1080 250 205
+move 1120 280 209
+tick 5120
+expose
+tick 8120
+expose
+tick 10120
+up 10160
+wait settled 120000
+#= centered west of wait 1
+#= nothing selected
+# Two choices in Find, the second with the first still selected and in view.
+found 11000 place 80 -0.22 -78.5125
+wait settled 120000
+#= selected Quito
+#= centered on -0.22 -78.5125
+found 12000 country 82 28.0 2.6
+wait settled 120000
+#= selected Algeria
+#= centered on 28.0 2.6
+#= north up
+# Smaller, covered at that size, then larger.
+resize 500 400
+wait settled 120000
+#= same selection as wait 5
+#= centered on 28.0 2.6
+#= smaller than wait 5
+expose
+wait settled 120000
+#= same as wait 6
+resize 640 560
+wait settled 120000
+#= same selection as wait 5
+#= centered on 28.0 2.6
+#= larger than wait 6

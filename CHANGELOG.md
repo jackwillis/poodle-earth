@@ -5,6 +5,8 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- On X11, the globe and its names are drawn off screen and shown together, so
+  the window no longer shows a globe without names between two frames of a drag.
 - On X11, Escape and plain `Q` no longer quit. Escape closes Find, hides the controls
   list or stops measuring, one at a time, and otherwise does nothing. Ctrl-Q quits, as do
   the toolbar's Quit button and closing the globe window. Classic keeps Command-Q.

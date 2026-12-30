@@ -343,6 +343,110 @@ Model initial_model(int width, int height) {
 
 namespace {
 
+void set_shown(Model& model, SetShown message, Effects& fx) {
+    const auto set = [&](bool& flag) {
+        const bool changed = flag != message.on;
+        flag = message.on;
+        return changed;
+    };
+    View& view = model.view;
+    Information& info = model.information;
+    const bool was_open = info.open;
+    switch (message.which) {
+    case Shown::Night:
+        fx.recompose = set(view.night);
+        break;
+    case Shown::Measure:
+        fx.recompose = set(view.measuring);
+        if (fx.recompose && !message.on) {
+            view.measure_a.reset();
+            view.measure_b.reset();
+        }
+        if (message.on && info.controls) {
+            info.controls = false; // measuring needs the card next
+            fx.information = true;
+        }
+        break;
+    case Shown::CountryNames:
+        fx.relabel = set(view.country_names);
+        break;
+    case Shown::CityNames:
+        fx.relabel = set(view.city_names);
+        break;
+    case Shown::Find:
+        // Asked for again while open, it still reports: the front end brings it forward.
+        fx.find = set(model.find.open) || message.on;
+        break;
+    case Shown::Information:
+        fx.information = set(info.open);
+        info.controls = info.controls && info.open;
+        break;
+    case Shown::Controls:
+        fx.information = set(info.controls);
+        info.open = info.open || info.controls; // the reader asked for something in the pane
+        break;
+    }
+    info.request += info.open != was_open ? 1U : 0U;
+}
+// The layout the front end has now. A refusal withdraws the request it answers, so that what the
+// reader asked for and what they see agree again. A later request, also for the same layout,
+// stands.
+void settle_information(Information& info, InformationSettled message, Effects& fx) {
+    if (message.accepted) {
+        info.shown = message.wanted;
+        fx.information = info.open != info.shown; // asked for the opposite since: lay out again
+    } else if (message.request == info.request && info.open != info.shown) {
+        info.open = info.shown;
+        info.controls = info.controls && info.open;
+        fx.information = true;
+    }
+}
+// The one place the selection changes, so the card cannot name a place that is not selected. A
+// place's card replaces whatever was shown, also when the same place is picked again. Clearing
+// takes down the card of what was cleared; a distance card is not a city's card and stays (#394).
+void select(Model& model, Selection next, Effects& fx) {
+    const auto before = model.selection.kind;
+    model.selection = next;
+    Information& info = model.information;
+    const bool nothing = next.kind == Selection::Kind::Nothing;
+    if (nothing && before == Selection::Kind::Nothing)
+        return;
+    const bool keeps_distance =
+        nothing && before == Selection::Kind::Place && info.subject == InfoSubject::Distance;
+    fx.information = info.controls || !keeps_distance;
+    info.controls = false;
+    if (!keeps_distance)
+        info.subject = InfoSubject::Selected;
+}
+// A different search starts from its best match.
+void search_changed(FindSession& find, Effects& fx) {
+    find.highlighted = {};
+    ++find.revision;
+    fx.find = true;
+}
+// The card follows a measurement that was finished.
+void show_distance(Model& model, Effects& fx) {
+    const View& view = model.view;
+    if (fx.measured && view.measure_a && view.measure_b) {
+        model.information.subject = InfoSubject::Distance;
+        model.information.controls = false;
+        model.information.from = *view.measure_a;
+        model.information.to = *view.measure_b;
+        fx.information = true;
+    }
+}
+// The first click of a measurement starts it, the second ends it, a third starts another.
+void place_measure_point(View& view, const Camera& camera, ScreenPoint at) {
+    const Vec3 v = unproject_to_sphere(camera, at);
+    const LatLon p = from_unit_vector(camera.right * v.x + camera.up * v.y + camera.forward * v.z);
+    if (view.measure_a && !view.measure_b) {
+        view.measure_b = p;
+    } else {
+        view.measure_a = p;
+        view.measure_b.reset();
+    }
+}
+
 template <typename Message>
 void update_message(Model& model, const Message& message, Effects& fx, bool& input,
                     std::uint64_t& input_ms) {
@@ -489,8 +593,15 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
         if (model.pick_pending) {
             if (message.time_ms >= model.pick_due_ms) {
                 model.pick_pending = false;
-                fx.pick = true;
-                fx.pick_at = model.pick_pos;
+                if (!model.view.measuring) {
+                    fx.pick = true;
+                    fx.pick_at = model.pick_pos;
+                } else if (on_globe(model.camera, model.pick_pos)) {
+                    place_measure_point(model.view, model.camera, model.pick_pos);
+                    fx.recompose = true;
+                    fx.measured = model.view.measure_b.has_value();
+                    show_distance(model, fx);
+                }
             } else {
                 const auto left = static_cast<std::uint32_t>(model.pick_due_ms - message.time_ms);
                 fx.wake_after_ms = fx.wake_after_ms != 0 ? std::min(fx.wake_after_ms, left) : left;
@@ -527,11 +638,19 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
             fx.wake_after_ms = kSettleDelayMs;
         }
     } else if constexpr (std::is_same_v<Message, SetPreferences>) {
-        model.prefs = message.prefs; // only text and units change: no redraw, no new generation
+        // Only text and units change: no redraw, no new generation.
+        const bool units = message.prefs.units != model.prefs.units;
+        fx.measured = units && model.view.measure_b.has_value();
+        // A distance on the card is rewritten. Another card stays: units do not bring one back.
+        fx.information = units && model.information.subject == InfoSubject::Distance;
+        model.prefs = message.prefs;
+    } else if constexpr (std::is_same_v<Message, SetShown>) {
+        set_shown(model, message, fx);
+    } else if constexpr (std::is_same_v<Message, InformationSettled>) {
+        settle_information(model.information, message, fx);
     } else if constexpr (std::is_same_v<Message, PickResolved>) {
-        model.selection = message.selection; // no camera, generation or render change, no redraw
+        select(model, message.selection, fx); // no camera, generation or render change, no redraw
     } else if constexpr (std::is_same_v<Message, FindChosen>) {
-        model.selection = message.selection;
         model.pick_pending = false; // a click still waiting must not replace the chosen place
         const LatLon a = message.anchor;
         if (message.selection.kind != Selection::Kind::Nothing && std::isfinite(a.lat_deg) &&
@@ -541,6 +660,23 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
             input_ms = message.time_ms;
             if (input)
                 model.last_input_ms = message.time_ms;
+        }
+        select(model, message.selection, fx);
+    } else if constexpr (std::is_same_v<Message, SetFindText>) {
+        if (model.find.open && !(message.text == model.find.text)) {
+            model.find.text = message.text;
+            search_changed(model.find, fx);
+        }
+    } else if constexpr (std::is_same_v<Message, SetFindFilter>) {
+        if (model.find.open && message.filter != model.find.filter) {
+            model.find.filter = message.filter;
+            search_changed(model.find, fx);
+        }
+    } else if constexpr (std::is_same_v<Message, HighlightFound>) {
+        if (model.find.open && message.revision == model.find.revision &&
+            message.selection != model.find.highlighted) {
+            model.find.highlighted = message.selection;
+            fx.find = true;
         }
     } else if constexpr (std::is_same_v<Message, Repaint>) {
         fx.present_only = true; // the model is unchanged: show the existing pixels again
@@ -554,6 +690,8 @@ void update_message(Model& model, const Message& message, Effects& fx, bool& inp
 Effects update(Model& model, const Msg& msg) {
     Effects fx;
     const auto initial_generation = model.generation;
+    const auto initial_stage = model.stage;
+    const Selection initial_selection = model.selection;
     bool input = false;
     std::uint64_t input_ms = 0;
     detail::dispatch_message(
@@ -566,8 +704,12 @@ Effects update(Model& model, const Msg& msg) {
         model.stage_needs_time = false;
         fx.wake_after_ms = kSettleDelayMs;
     }
-    if (model.generation != initial_generation)
+    if (model.generation != initial_generation) {
         model.refine_active = false;
+        fx.cancel_refinement = true;
+        fx.redraw = fx.redraw || initial_stage == QualityStage::Refine;
+    }
+    fx.recompose = fx.recompose || model.selection != initial_selection;
     return fx;
 }
 

@@ -67,6 +67,7 @@
 #include "globe/zoom.hpp"
 #include "info_window.hpp"
 #include "keys.hpp"
+#include "model_state.hpp"
 #include "pixel_format.hpp"
 #include "prefs_pane.hpp"
 #include "retained_frame.hpp"
@@ -103,7 +104,7 @@ struct Timings {
     std::vector<double> pack_ms;
     std::vector<double> present_ms;
     // Held-drag frames only: render, then the whole upload (pack, label placement or reattach,
-    // XPutImage, label drawing and XSync).
+    // XPutImage, label drawing, the copy to the window and XSync).
     std::vector<double> drag_frame_ms;
 };
 
@@ -126,10 +127,11 @@ double ms_since(std::uint64_t t0) {
     return static_cast<double>(monotonic_ns() - t0) / 1.0e6;
 }
 
-// The X error code seen during a verification read-back (--verify-pixels only, single thread).
-static int g_readback_error = 0;
-static int trap_readback_error(Display*, XErrorEvent* error) {
-    g_readback_error = error->error_code;
+// The X error code seen while trap_error is installed: around a verification read-back
+// (--verify-pixels) and the off-screen pixmap's allocation. Single thread.
+static int g_trapped_error = 0;
+static int trap_error(Display*, XErrorEvent* error) {
+    g_trapped_error = error->error_code;
     return 0;
 }
 
@@ -173,6 +175,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (image_ != nullptr) {
             XDestroyImage(image_);
         }
+        if (canvas_ != 0)
+            XFreePixmap(dpy_, canvas_);
         if (label_gc_)
             XFreeGC(dpy_, label_gc_);
         if (label_small_gc_)
@@ -208,6 +212,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         wm_delete_ = XInternAtom(dpy_, "WM_DELETE_WINDOW", False);
         XSetWMProtocols(dpy_, win_, &wm_delete_, 1);
         gc_ = XCreateGC(dpy_, win_, 0, nullptr);
+        // Otherwise every copy from the pixmap queues a NoExpose event, which wakes the event loop.
+        XSetGraphicsExposures(dpy_, gc_, False);
         if (XFontStruct* chrome = fonts_.font(FontRole::chrome))
             XSetFont(dpy_, gc_, chrome->fid); // the toolbar's text
         if (!opt_.verify_pixels && (!country_labels_.empty() || !place_labels_.empty()))
@@ -309,6 +315,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     static_cast<unsigned>(format_.red_mask),
                     static_cast<unsigned>(format_.green_mask),
                     static_cast<unsigned>(format_.blue_mask), format_.msb_first ? "true" : "false");
+        const ModelState state(model_);
+        std::printf("  \"state\": \"%.*s\",\n", static_cast<int>(state.text().size()),
+                    state.text().data());
         std::printf("  \"frames\": %zu,\n", t_.render_ms.size());
         std::printf("  \"wake_ticks\": %zu,\n  \"quality_stage\": %d,\n", wake_ticks_,
                     static_cast<int>(model_.stage));
@@ -321,7 +330,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             refinement_jobs_, runner_.zoom().valid() ? 1 : 0, zoom_previews_);
         std::printf("  \"max_turn_ms\": %.3f,\n  \"max_refine_turn_ms\": %.3f,\n", max_turn_ms_,
                     max_refine_turn_ms_);
-        std::printf("  \"presentations\": %zu,\n", t_.present_ms.size());
+        std::printf("  \"presentations\": %zu,\n  \"offscreen_picture\": %s,\n",
+                    t_.present_ms.size(), canvas_ != 0 ? "true" : "false");
         std::printf("  \"elevation_pack_count\": %u,\n  \"terrain_cache_bytes\": %zu,\n",
                     packs_.count(), packs_.bytes());
         std::printf("  \"terrain_refusals\": %u,\n", terrain_refusals_);
@@ -368,7 +378,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                 opt_.idle_seconds, idle_cpu_ms_, idle_frames_);
         }
         std::printf(
-            "  \"limits\": \"present_ms is XPutImage plus an XSync round trip, which bounds "
+            "  \"limits\": \"present_ms is XPutImage, the names, the copy to the window and an "
+            "XSync round trip, which bounds "
             "submission to the X server but is not scanout or vsync; with Xvfb it times a "
             "software server\"\n}\n");
     }
@@ -421,7 +432,34 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         format_ = format;
         shown_frame_ = nullptr;
         frame_valid_ = false; // the new buffers are blank until the next render
+        make_canvas(w, h);
         return true;
+    }
+
+    // The off-screen pixmap where the globe and its names are put together (#457). It is the X
+    // server's memory, one window's worth. A server that refuses it costs only the off-screen step:
+    // pictures are then drawn on the window as before, names after the globe, so the size is still
+    // accepted. The next size asks again.
+    void make_canvas(int w, int h) {
+        if (canvas_ != 0)
+            XFreePixmap(dpy_, canvas_); // first, so the server never holds two
+        XSync(dpy_, False);             // earlier errors are not this request's
+        g_trapped_error = 0;
+        const auto previous = XSetErrorHandler(trap_error);
+        canvas_ = XCreatePixmap(dpy_, win_, static_cast<unsigned>(w), static_cast<unsigned>(h),
+                                static_cast<unsigned>(depth_));
+        XSync(dpy_, False); // a refusal arrives as an error event, not as a return value
+        XSetErrorHandler(previous);
+        if (g_trapped_error != 0)
+            canvas_ = 0;
+    }
+    // Where the globe and its names are drawn.
+    Drawable picture() const { return canvas_ != 0 ? canvas_ : win_; }
+    // Shows rows [first_row, end_row) of the finished picture, in one request.
+    void show_picture(int first_row, int end_row) {
+        if (canvas_ != 0)
+            XCopyArea(dpy_, canvas_, win_, gc_, 0, first_row, static_cast<unsigned>(image_->width),
+                      static_cast<unsigned>(end_row - first_row), 0, first_row);
     }
 
     bool load_script() {
@@ -443,37 +481,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     // The core decides when (a plain click that was not the first half of a double click).
     void pick_at(ScreenPoint at) {
-        const auto result = overlays_.click(model_.camera, at, model_.selection, info_.card());
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card);
-            // The selected card already uses the single release UI language.
-            ++info_cards_;
-        }
-        if (result.picked)
-            apply(PickResolved{*result.picked}); // shows the frame again when the selection changed
-        if (result.measured)
-            reshow();
-    }
-    void open_find() {
-        if (find_)
-            find_->open();
-    }
-    // A Find result (#393): its card, then FindChosen, which selects it and turns the globe to
-    // centre it at the current zoom. Interim: no Back history yet (docs/design/find-index.md).
-    bool choose_found(Selection chosen, std::uint64_t now) {
-        const Countries* countries = countries_ ? &*countries_ : nullptr;
-        const Places* places = places_ ? &*places_ : nullptr;
-        if (chosen.kind == Selection::Kind::Country && countries)
-            info_.show(country_card(*countries, chosen.index, find_card_lines_));
-        else if (chosen.kind == Selection::Kind::Place && places)
-            info_.show(place_card(*places, chosen.index, find_card_lines_));
-        else
-            return false;
-        help_shown_ = false;
-        ++info_cards_;
-        ++finds_chosen_;
-        return apply(FindChosen{now, chosen, find_anchor(chosen, countries, places)});
+        if (const auto picked = overlays_.pick(model_.camera, at))
+            apply(PickResolved{*picked}); // shows its card, and the frame if the selection changed
     }
     // Shows the current frame again (an overlay or the names changed); no render, no refine.
     // While a drag holds presentation the setting is kept and the frame marked ahead, so the
@@ -492,27 +501,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
     }
     bool apply(const Msg& msg) {
-        // Repaint is a presentation request. Keep the cached frame and any in-flight job. While a
-        // drag holds presentation, the frame being refined is not approved: show the packed image
-        // from the last upload again instead of converting the live frame over it.
-        if (std::holds_alternative<Repaint>(msg)) {
-            if (need_redraw_ || !fb_)
-                return false; // the pending render presents
-            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
-            case RetainedRepaint::Convert:
-                upload(0, fb_->height());
-                break;
-            case RetainedRepaint::Replay:
-                resend();
-                break;
-            case RetainedRepaint::LeaveBackground:
-                break;
-            }
-            return false;
-        }
-        const auto old_generation = model_.generation;
-        const auto old_stage = model_.stage;
-        const auto selection = model_.selection;
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
         const bool was_held = presentation_held(model_);
         const bool release_drag_labels =
@@ -521,12 +509,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             release_ns_ = monotonic_ns(); // for release_to_names_ms in --stats
             names_after_release_ = true;
         }
-        Effects fx = update(model_, msg);
-        if (model_.generation != old_generation) {
+        const Effects fx = update(model_, msg);
+        if (fx.cancel_refinement)
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
-            if (old_stage == QualityStage::Refine)
-                fx.redraw = true;
-        }
         if (fx.refine) {
             ++refinement_jobs_;
             next_upload_ms_ = 0;
@@ -540,16 +525,20 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                      "grid; terrain not refined (#266)\n");
             }
         }
-        if (fx.redraw && (std::holds_alternative<Resize>(msg) ||
-                          std::holds_alternative<RegisterElevation>(msg))) {
-            fx.wake_after_ms = update(model_, Tick{monotonic_ns() / 1000000ULL}).wake_after_ms;
-        }
         need_redraw_ |= fx.redraw;
-        // The highlight or pointer follows the Model's selection, also from a replayed pick. A Find
-        // choice can turn the globe too: then the working frame still shows the old view, and the
-        // render that is owed brings the highlight.
-        if (model_.selection != selection)
-            reshow();
+        if (fx.information) {
+            info_.show(overlays_.information_card(model_, Frontend::X11));
+            // A new card, not the old one in new units, and not the controls coming or going.
+            if (!std::holds_alternative<SetPreferences>(msg) &&
+                !std::holds_alternative<SetShown>(msg))
+                ++info_cards_;
+        }
+        if (fx.find && find_)
+            find_->follow(model_.find, std::holds_alternative<SetShown>(msg));
+        if (std::holds_alternative<FindChosen>(msg))
+            ++finds_chosen_;
+        if (fx.recompose || fx.relabel)
+            reshow(); // after the redraw is noted: see Effects::recompose
         if (pointer_up) {
             // The drag's country names stay up until the released view's labels are ready (#396).
             released_names_.released(model_, release_drag_labels && placement_.countries != 0);
@@ -562,18 +551,30 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                                    upload_dirty_, need_redraw_, frame_valid_))
                 upload(0, fb_->height());
         }
-        if (fx.present_only) {
-            // Expose or update: show the pixels we already have; render only if there are none.
-            if (frame_valid_)
+        if (fx.present_only && fb_ && !need_redraw_) { // else the pending render presents
+            // While a drag holds presentation, the frame being refined is not approved: show the
+            // packed image from the last upload again instead of converting the live frame over it.
+            switch (retained_repaint(presentation_held(model_), true, frame_valid_)) {
+            case RetainedRepaint::Convert:
+                upload(0, fb_->height());
+                break;
+            case RetainedRepaint::Replay:
                 resend();
-            else
-                need_redraw_ = true;
+                break;
+            case RetainedRepaint::LeaveBackground:
+                break;
+            }
         }
         if (fx.pick)
             pick_at(fx.pick_at);
-        if (fx.wake_after_ms != 0) {
+        if (fx.redraw && model_.stage_needs_time) {
+            // An accepted Resize or RegisterElevation carries no time: start the settle clock now.
+            apply(Tick{monotonic_ns() / 1000000ULL});
+        } else if (fx.wake_after_ms != 0) {
             wake_at_ms_ = monotonic_ns() / 1000000ULL + fx.wake_after_ms;
         }
+        if (model_.information.open != model_.information.shown) // it cannot be hidden here (#404)
+            apply(InformationSettled{model_.information.request, model_.information.open, false});
         styles_.set_current(model_.terrain_style == TerrainStyle::Map ? 0 : 1);
         follow_preferences();
         if (std::holds_alternative<Resize>(msg))
@@ -591,12 +592,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (model_.prefs == shown_prefs_)
             return;
         shown_prefs_ = model_.prefs;
-        overlays_.set_preferences(model_.prefs);
-        if (const auto card = overlays_.take_card()) {
-            help_shown_ = false;
-            info_.show(*card); // a finished measurement follows the units
-        }
-        reshow(); // and so does the scale on the map
+        reshow(); // the scale on the map follows the units
         prefs_pane_.sync(model_.prefs);
     }
     // The sidebar sits to the right of the globe pane and follows its size.
@@ -740,14 +736,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         XImage* actual = nullptr;
         {
             XSync(dpy_, False);
-            g_readback_error = 0;
-            const auto previous = XSetErrorHandler(trap_readback_error);
+            g_trapped_error = 0;
+            const auto previous = XSetErrorHandler(trap_error);
             actual = XGetImage(dpy_, win_, 0, 0, static_cast<unsigned>(fb.width()),
                                static_cast<unsigned>(fb.height()), AllPlanes, ZPixmap);
             XSync(dpy_, False);
             XSetErrorHandler(previous);
         }
-        if (actual == nullptr && g_readback_error == BadMatch) {
+        if (actual == nullptr && g_trapped_error == BadMatch) {
             ++verify_skipped_;
             return true;
         }
@@ -872,16 +868,16 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         return label_placement_key(model_, countries, cities, label_fonts_rev_);
     }
     bool country_labels_enabled() const {
-        return country_names_ && !country_labels_.empty() &&
+        return model_.view.country_names && !country_labels_.empty() &&
                (labels_ready(model_) || country_labels_during_drag(model_));
     }
     bool city_labels_enabled() const {
-        return city_names_ && !place_labels_.empty() && labels_ready(model_);
+        return model_.view.city_names && !place_labels_.empty() && labels_ready(model_);
     }
     // The cached placement is the released drag's country names, kept until the released view's
     // labels are ready (#396). It is drawn as it is, never placed again under the new generation.
     bool keeping_released_names() const {
-        return country_names_ && placement_.key && placement_.countries != 0 &&
+        return model_.view.country_names && placement_.key && placement_.countries != 0 &&
                placement_.key->fonts == label_fonts_rev_ && released_names_.keep(model_);
     }
     // Places the map labels for the current view into placed_labels_, unless the cached placement
@@ -972,7 +968,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     }
 
     // Draws the cached labels whose boxes meet rows [first_row, end_row), or all of them with
-    // `all`, straight on the window: countries, then large cities, then the rest.
+    // `all`, over the globe in picture(): countries, then large cities, then the rest.
     void draw_map_labels(int first_row, int end_row, bool all) {
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t draw_start = dragging ? monotonic_ns() : 0;
@@ -992,12 +988,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                     XSetForeground(dpy_, gc, WhitePixel(dpy_, screen));
                     // XDrawString consumes the explicit length; string_view need not be
                     // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, win_, gc, run.x + 1, run.y + 1, run.text.data(), length);
+                    XDrawString(dpy_, picture(), gc, run.x + 1, run.y + 1, run.text.data(), length);
                     // NOLINTEND(bugprone-suspicious-stringview-data-usage)
                     XSetForeground(dpy_, gc, BlackPixel(dpy_, screen));
                     // XDrawString consumes the explicit length; string_view need not be
                     // NUL-terminated. NOLINTBEGIN(bugprone-suspicious-stringview-data-usage)
-                    XDrawString(dpy_, win_, gc, run.x, run.y, run.text.data(), length);
+                    XDrawString(dpy_, picture(), gc, run.x, run.y, run.text.data(), length);
                     // NOLINTEND(bugprone-suspicious-stringview-data-usage)
                 }
             }
@@ -1020,7 +1016,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             release_to_names_ms_ = ms_since(release_ns_);
         }
     }
-    // Counts the labels on the window that a pixel copy of rows [first_row, end_row) covers.
+    // Counts the labels in the picture that new globe pixels in rows [first_row, end_row) cover.
     void count_label_erasures(int first_row, int end_row) {
         if (!labels_shown_ || !placement_.key)
             return;
@@ -1067,9 +1063,9 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const Framebuffer& fb = *fb_;
         const std::uint64_t t = monotonic_ns();
         count_label_erasures(0, fb.height());
-        XPutImage(dpy_, win_, gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
+        XPutImage(dpy_, picture(), gc_, image_, 0, 0, 0, 0, static_cast<unsigned>(fb.width()),
                   static_cast<unsigned>(fb.height()));
-        // The whole window was replaced: every cached label goes back on, none is placed again.
+        // The whole picture was replaced: every cached label goes back on, none is placed again.
         // While a drag holds presentation the packed image is the approved one, so the names that
         // went up with it come back as they were, whatever the toggles say now; release
         // publishes the requested set (#346 with #263).
@@ -1080,6 +1076,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         }
         if (labels_shown_)
             draw_map_labels(0, fb.height(), true);
+        show_picture(0, fb.height());
         if (tip_visible_)
             draw_tip(); // the same pixels again, over the repainted window
         XSync(dpy_, False);
@@ -1122,7 +1119,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_.set_scale_units(model_.prefs.units);
         const Framebuffer* shown = &shown_.begin(overlays_, fb, model_.camera,
                                                  static_cast<std::int64_t>(std::time(nullptr)),
-                                                 settled, progress, model_.selection);
+                                                 settled, progress, model_.selection, model_.view);
         // make_buffers() validated the format and sized the image and the frame together, so this
         // cannot fail for the buffers it built. If it ever does, the image keeps the last approved
         // frame (a failed conversion writes nothing), nothing is put on the window, and the work
@@ -1146,11 +1143,14 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         shown_frame_ = shown;
         t_.pack_ms.push_back(ms_since(t));
         t = monotonic_ns();
-        XPutImage(dpy_, win_, gc_, image_, 0, first_row, 0, first_row,
+        XPutImage(dpy_, picture(), gc_, image_, 0, first_row, 0, first_row,
                   static_cast<unsigned>(fb.width()), static_cast<unsigned>(end_row - first_row));
         labels_shown_ = show_labels;
         if (show_labels)
             draw_map_labels(first_row, end_row, draw_all);
+        // Names that were not up yet were drawn in every row, not only in these.
+        const bool new_names = show_labels && draw_all;
+        show_picture(new_names ? 0 : first_row, new_names ? fb.height() : end_row);
         XSync(dpy_, False);
         t_.present_ms.push_back(ms_since(t));
         if (opt_.verify_pixels) {
@@ -1160,11 +1160,11 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     }
 
     // --- Hover names (#220): a stationary pointer on a dot whose name is not drawn. ---
-    // The tooltip is drawn straight on the window like the labels, so showing or clearing it never
-    // renders; clearing puts the packed image back with `resend`.
+    // The tooltip is drawn straight on the window, over the finished picture, so showing or
+    // clearing it never renders; clearing puts the packed image back with `resend`.
     bool hover_possible() const {
         return has_focus_ && !button_down_ && label_gc_ && label_font_ && image_ && frame_valid_ &&
-               !overlays_.measuring() && frame_settled(model_, runner_.unfinished()) &&
+               !model_.view.measuring && frame_settled(model_, runner_.unfinished()) &&
                !presentation_held(model_);
     }
     void update_hover() {
@@ -1250,7 +1250,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
 
     CursorTarget cursor_target() const {
         return {focused_country(model_.selection).has_value(),
-                overlays_.clickable_at(model_.camera, pointer_)};
+                overlays_.clickable_at(model_.camera, pointer_, model_.view.measuring)};
     }
     void update_cursor() {
         const auto intent = cursor_for(model_, pointer_, cursor_target());
@@ -1286,11 +1286,12 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         if (label_gc_) {
             XSetForeground(dpy_, gc_, black);
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight, 122, 22);
-            const char* label = country_names_ ? "[x] Country Names" : "[ ] Country Names";
+            const char* label =
+                model_.view.country_names ? "[x] Country Names" : "[ ] Country Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 15, label,
                         static_cast<int>(std::strlen(label)));
             XDrawRectangle(dpy_, toolbar_, gc_, 8, kToolbarHeight + 28, 122, 22);
-            const char* city_label = city_names_ ? "[x] City Names" : "[ ] City Names";
+            const char* city_label = model_.view.city_names ? "[x] City Names" : "[ ] City Names";
             XDrawString(dpy_, toolbar_, gc_, 13, kToolbarHeight + 43, city_label,
                         static_cast<int>(std::strlen(city_label)));
         }
@@ -1314,8 +1315,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             return apply(CommandIssued{now, Command::Quit});
         // Before the globe window's cases: closing Find closes Find, not the program.
         if (find_) {
-            if (const auto r = find_->handle(ev); r.handled)
-                return r.chosen ? choose_found(*r.chosen, now) : false;
+            if (const auto r = find_->handle(ev, now); r.handled)
+                return r.msg ? apply(*r.msg) : false;
         }
         if (ev.xany.window == toolbar_) {
             if (ev.type == Expose && ev.xexpose.count == 0)
@@ -1327,15 +1328,13 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             if (ev.type == ButtonPress && ev.xbutton.button == Button1) {
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight && ev.xbutton.y <= kToolbarHeight + 22) {
-                    country_names_ = !country_names_;
-                    reshow();
+                    apply(SetShown{Shown::CountryNames, !model_.view.country_names});
                     draw_toolbar();
                     return false;
                 }
                 if (label_gc_ && ev.xbutton.x >= 8 && ev.xbutton.x <= 130 &&
                     ev.xbutton.y >= kToolbarHeight + 28 && ev.xbutton.y <= kToolbarHeight + 50) {
-                    city_names_ = !city_names_;
-                    reshow();
+                    apply(SetShown{Shown::CityNames, !model_.view.city_names});
                     draw_toolbar();
                     return false;
                 }
@@ -1526,49 +1525,37 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
             break;
         }
         if (!command && (ch == 'f' || ch == 'F' || ch == '/')) { // Find (#393)
-            open_find();
-            return false;
+            return apply(SetShown{Shown::Find, true});
         }
         const auto binding = binding_for_char(ch);
         if (!command)
             command = binding.command;
         // Escape backs out of one thing at a time: Help, then measuring. With neither it does
         // nothing; it never quits and never clears the selection.
+        const bool controls = model_.information.controls;
         if (ch == 27) {
-            if (help_shown_) {
-                toggle_help(false);
-            } else if (overlays_.measuring()) {
-                overlays_.toggle_measure();
-                reshow();
-            }
+            if (controls)
+                return apply(SetShown{Shown::Controls, false});
+            if (model_.view.measuring)
+                return apply(SetShown{Shown::Measure, false});
             return false;
         }
         if (command)
             return apply(CommandIssued{now, *command});
         switch (binding.overlay) {
         case KeyBinding::Overlay::Night:
-            overlays_.toggle_night();
-            reshow();
+            apply(SetShown{Shown::Night, !model_.view.night});
             break;
         case KeyBinding::Overlay::Measure:
-            overlays_.toggle_measure();
-            if (help_shown_ && measure_replaces_help(binding.overlay, overlays_.measuring()))
-                toggle_help(false);
-            reshow();
+            apply(SetShown{Shown::Measure, !model_.view.measuring});
             break;
         case KeyBinding::Overlay::Help:
-            toggle_help(!help_shown_);
+            apply(SetShown{Shown::Controls, !controls});
             break;
         case KeyBinding::Overlay::Nothing:
             break;
         }
         return false;
-    }
-    // The controls list takes the information pane as a card; hiding it, or any new card, puts the
-    // blank card back.
-    void toggle_help(bool show) {
-        help_shown_ = show;
-        info_.show(show ? help_card(Frontend::X11) : nothing_selected_card());
     }
 
     Display* dpy_;
@@ -1578,7 +1565,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     Model model_;
     RoleFonts fonts_; // the sans fonts for every role; owns label_font_ and the other label fonts
     InfoWindow info_;
-    CardLines find_card_lines_{}; // lines of the Find result card shown in info_ (#137, #393)
     StyleWindow styles_;
     PrefsPane prefs_pane_;
     std::string copied_; // the text offered for the selections
@@ -1591,8 +1577,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t finds_chosen_ = 0;
     std::optional<CountryScene> country_scene_;
     std::vector<LabelCandidate> country_labels_;
-    bool country_names_ = true;
-    bool city_names_ = true;
     std::vector<LabelCandidate> place_labels_;
     std::vector<LabelCandidate> city_candidates_;
     std::vector<PlacedLabel> dot_boxes_;
@@ -1648,6 +1632,7 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     int depth_ = 0;
     Atom wm_delete_ = 0;
     XImage* image_ = nullptr;
+    Pixmap canvas_ = 0; // the globe with its names, off screen; 0 if the server refused it (#457)
     PixelFormat format_{};
     std::optional<Framebuffer> fb_;
     std::size_t wake_ticks_ = 0;
@@ -1672,7 +1657,6 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
     std::size_t verify_skipped_ = 0; // frames not read back because the window was smaller (#358)
     bool need_redraw_ = true;
     bool first_expose_ = false;
-    bool help_shown_ = false;
     bool frame_valid_ = false; // fb_ and image_ hold a rendered frame
     bool script_active_ = false;
     bool script_started_ = false;

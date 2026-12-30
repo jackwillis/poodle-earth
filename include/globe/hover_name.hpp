@@ -63,6 +63,7 @@ void note_drawn_cities(std::span<const LabelCandidate> candidates,
 // pick, so hover and click agree), unless its name is among `drawn`. Empty off the globe, while
 // measuring, and where no dot is.
 std::optional<std::uint32_t> hover_city(const Overlays& overlays, const Camera& camera,
-                                        ScreenPoint pointer, std::span<const std::uint32_t> drawn);
+                                        ScreenPoint pointer, std::span<const std::uint32_t> drawn,
+                                        bool measuring = false);
 
 } // namespace globe

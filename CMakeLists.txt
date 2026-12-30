@@ -233,7 +233,43 @@ if(GLOBE_BUILD_TESTS)
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_acceptance_harness.py)
     set_tests_properties(x11_acceptance_harness PROPERTIES TIMEOUT 30)
   endif()
-  foreach(name scene_ledger bytes framebuffer projection trackball atlas render app elevation toolbar countries places place_selection shaded highlight daynight measure overlays scale_overlay compass_overlay looks menus controls wrap strings card_text label_layout label_cache font_roles hover_name steady_alloc find click_contract)
+  # One name a line, in alphabetical order, so that two branches can each add a test.
+  foreach(name
+      app
+      atlas
+      bytes
+      card_text
+      click_contract
+      compass_overlay
+      controls
+      countries
+      daynight
+      elevation
+      find
+      font_roles
+      framebuffer
+      highlight
+      hover_name
+      label_cache
+      label_layout
+      looks
+      measure
+      menus
+      overlays
+      place_selection
+      places
+      projection
+      render
+      scale_overlay
+      scene_ledger
+      shaded
+      steady_alloc
+      strings
+      toolbar
+      trackball
+      workspace
+      wrap
+  )
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_core)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -262,7 +298,24 @@ if(GLOBE_BUILD_TESTS)
   add_test(NAME version COMMAND test_version "${PROJECT_VERSION}")
   target_include_directories(test_terrain PRIVATE src/render)
   # Tests of the platform-neutral helpers (frame_stats also needs the POSIX clock).
-  foreach(name pixel_format frame_stats cli elevation_packs classic_wait classic_present classic_window_fit pascal_title retained_frame wall_clock trace_script timing_log timing_title trace_replay)
+  foreach(name
+      classic_present
+      classic_wait
+      classic_window_fit
+      cli
+      elevation_packs
+      frame_stats
+      lifecycle
+      pascal_title
+      pixel_format
+      retained_frame
+      timing_log
+      timing_title
+      trace_replay
+      trace_script
+      wall_clock
+      window_check
+  )
     add_executable(test_${name} tests/test_${name}.cpp)
     target_link_libraries(test_${name} PRIVATE globe_platform_common globe_clock_posix)
     target_compile_options(test_${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -273,8 +326,18 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME classic_timing_report COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_SOURCE_DIR}/tests/test_classic_timing_report.py $<TARGET_FILE:test_timing_log>
       $<TARGET_FILE:test_trace_replay>)
+    add_test(NAME classic_window_check COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_SOURCE_DIR}/tests/test_classic_window_check.py)
     add_test(NAME classic_names_cost COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_SOURCE_DIR}/tests/test_classic_names_cost.py $<TARGET_FILE:test_trace_replay>)
+    # One trace has one outcome, whichever front end replays it (#381).
+    add_executable(replay_outcome tests/replay_outcome.cpp)
+    target_link_libraries(replay_outcome PRIVATE globe_platform_common globe_embedded_countries
+      globe_embedded_elevation globe_embedded_places)
+    target_compile_options(replay_outcome PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME replay_outcome COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_SOURCE_DIR}/tests/test_replay_outcome.py $<TARGET_FILE:replay_outcome> host
+      $<TARGET_FILE:test_trace_replay>)
     if(Git_FOUND)
       add_test(NAME classic_kit COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_SOURCE_DIR}/tests/test_classic_kit.py $<TARGET_FILE:test_trace_replay>)
@@ -450,6 +513,26 @@ if(GLOBE_BUILD_TESTS)
           $<TARGET_FILE:test_x11_resize>)
         set_tests_properties(x11_resize PROPERTIES TIMEOUT 30)
       endif()
+      # The window goes from one complete picture to the next (#457). XCreatePixmap is wrapped to
+      # make the server refuse the off-screen pixmap, and time to hold night shading still.
+      check_linker_flag(CXX "LINKER:--wrap=XCreatePixmap,--wrap=XFreePixmap,--wrap=time" GLOBE_LINKER_WRAP_PIXMAP)
+      if(GLOBE_LINKER_WRAP_PIXMAP)
+        add_executable(test_x11_presentation tests/test_x11_presentation.cpp
+          src/platform/x11/info_window.cpp src/platform/x11/find_window.cpp src/platform/x11/style_window.cpp src/platform/x11/prefs_pane.cpp
+          src/platform/x11/role_fonts.cpp)
+        add_dependencies(test_x11_presentation x11_build_revision)
+        target_include_directories(test_x11_presentation PRIVATE ${X11_INCLUDE_DIR} "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(test_x11_presentation PRIVATE globe_embedded_places
+          globe_embedded_countries globe_embedded_atlas globe_embedded_elevation globe_platform_common
+          globe_clock_posix ${X11_LIBRARIES})
+        target_link_options(test_x11_presentation PRIVATE "LINKER:--wrap=XCreatePixmap,--wrap=XFreePixmap,--wrap=time")
+        target_compile_options(test_x11_presentation PRIVATE -Wall -Wextra -Wpedantic)
+        foreach(depth 24 16)
+          add_test(NAME x11_presentation_${depth}
+                   COMMAND ${XVFB_COMMAND} --screen 1024x768x${depth} -- $<TARGET_FILE:test_x11_presentation>)
+          set_tests_properties(x11_presentation_${depth} PROPERTIES TIMEOUT 120)
+        endforeach()
+      endif()
       add_executable(test_x11_toolbar tests/test_x11_toolbar.cpp)
       target_include_directories(test_x11_toolbar PRIVATE ${X11_INCLUDE_DIR})
       target_link_libraries(test_x11_toolbar PRIVATE globe_core ${X11_LIBRARIES})
@@ -512,6 +595,10 @@ if(GLOBE_BUILD_TESTS)
         ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_x11_progressive.py $<TARGET_FILE:poodle-earth-x11>
         ${CMAKE_SOURCE_DIR}/data/elevation-0.5deg.gelv)
       set_tests_properties(x11_progressive PROPERTIES TIMEOUT 120)
+      add_test(NAME x11_outcome COMMAND ${XVFB_COMMAND} --screen 800x600x24 --
+        ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_replay_outcome.py $<TARGET_FILE:replay_outcome>
+        x11 $<TARGET_FILE:poodle-earth-x11>)
+      set_tests_properties(x11_outcome PROPERTIES TIMEOUT 180)
       # Nothing may be drawn while the window sits idle.
       add_test(NAME x11_idle
                COMMAND ${XVFB_COMMAND} --screen 800x600x24 --

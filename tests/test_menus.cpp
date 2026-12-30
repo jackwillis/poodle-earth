@@ -54,7 +54,10 @@ int main() {
     // State follows the model, through update().
     auto model = initial_model(640, 480);
     auto state = [&](short item, bool night = false, bool measuring = false) {
-        return view_item_state(model, night, measuring, item);
+        Model shown = model;
+        shown.view.night = night;
+        shown.view.measuring = measuring;
+        return view_item_state(shown, item);
     };
     CHECK(state(kMapItem).checked && !state(kReliefItem).checked);
     CHECK(!state(kGraticuleItem).checked == !model.layers.graticule);

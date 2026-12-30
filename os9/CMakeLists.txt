@@ -73,7 +73,8 @@ target_compile_definitions(${APP} PRIVATE GLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_
 if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
   target_sources(${APP} PRIVATE ${ROOT}/src/platform/os9/timing_log_file.cpp
-    ${ROOT}/src/platform/os9/trace_replay_file.cpp ${ROOT}/src/core/trace.cpp)
+    ${ROOT}/src/platform/os9/trace_replay_file.cpp ${ROOT}/src/platform/os9/window_reader.cpp
+    ${ROOT}/src/core/trace.cpp)
 endif()
 target_include_directories(${APP} PRIVATE ${ROOT}/include ${ROOT}/src/platform/common)
 target_compile_options(${APP} PRIVATE -Os -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti)

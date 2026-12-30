@@ -13,6 +13,7 @@
 #include "trace_replay.hpp"
 #include "trace_script.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -93,7 +94,9 @@ struct Session {
         if (fx.wake_after_ms)
             wake = now + fx.wake_after_ms;
         redraw |= fx.redraw;
-        if (fx.pick)
+        // Nothing is on this globe to pick; a click off it is not reported at all (app.hpp).
+        if (fx.pick && std::hypot(fx.pick_at.x - model.camera.center_x,
+                                  fx.pick_at.y - model.camera.center_y) <= model.camera.radius_px)
             apply(PickResolved{});
     }
     ReplayPresentation facts() const {
@@ -137,7 +140,7 @@ struct Session {
             waits.push_back(*step.wait);
             screen_whole.push_back(
                 std::all_of(screen.begin(), screen.end(), [&](auto v) { return v == frame; }));
-            log_wait_record(log, since(), *step.wait, model.generation);
+            log_wait_record(log, since(), *step.wait, model);
             if (!replay.active())
                 log_replay_end_record(log, since(), replay);
             flush();
@@ -288,8 +291,14 @@ void test_lines() {
     CHECK(kind("") == K::Ignored && kind("# wait settled 5") == K::Ignored);
     CHECK(kind("down 0 1 2") == K::Message && kind("expose") == K::Message);
     CHECK(kind("down 0 1") == K::Invalid && kind("hello") == K::Invalid);
-    for (const char* fact : {"refined 3 0", "elevation 0 360 180", "resize 200 100", "key 5 quit"})
+    for (const char* fact : {"refined 3 0", "elevation 0 360 180", "key 5 quit"})
         CHECK(kind(fact) == K::Unsupported);
+    for (const char* size : {"resize 159 400", "resize 400 119", "resize 1201 400"})
+        CHECK(kind(size) == K::Unsupported); // past the size box
+    CHECK(kind("resize 400 300") == K::Resize && kind("check window") == K::CheckWindow);
+    for (const char* bad : {"check", "check windows", "check window now", "Check window"})
+        CHECK(kind(bad) == K::Invalid);
+    CHECK(!parse_message("check window"));
     // The wait stays out of the trace grammar: both existing loaders treat it as they always did.
     CHECK(!parse_message("wait settled 30000"));
     std::vector<Msg> out;
@@ -317,6 +326,15 @@ void test_check() {
     // wait does.
     CHECK(is("wait settled 5\n# c\nnames country off\n\nwait settled 5\ntick 1\n", S::Ready, 0));
     CHECK(is("wait settled 5\nnames country off\n", S::Ready, 0));
+    // Only a trace that checks the window may resize it, and it says so before its first step.
+    CHECK(is("resize 400 300\n", S::Unsupported, 1));
+    CHECK(is("# c\ncheck window\nresize 400 300\n", S::Ready, 0));
+    CHECK(is("tick 1\ncheck window\n", S::Misplaced, 2));
+    CHECK(is("wait settled 5\nresize 400 300\ncheck window\n", S::Unsupported, 2));
+    CHECK(is("check window\n", S::Empty, 0));
+    CHECK(check_replay("check window\ntick 1\nresize 400 300\n").window);
+    CHECK(check_replay("check window\ntick 1\nresize 400 300\n").messages == 2);
+    CHECK(!check_replay("tick 1\n").window);
     CHECK(check_replay("wait settled 5\nnames country off\n").messages == 1);
     CHECK(is("names country off\nwait settled 5\n", S::Misplaced, 1));
     CHECK(is("tick 1\nnames country off\nwait settled 5\n", S::Misplaced, 2));
@@ -357,6 +375,7 @@ void test_timing() {
                 if (const auto* time = message_time(*step.msg))
                     CHECK(*time == now);
                 at.push_back(now);
+                CHECK(step.line == at.size()); // the window check names its scenario by it
                 now += slow;
             }
         }
@@ -519,6 +538,27 @@ void test_names_cost(const std::string& root) {
     std::vector<Msg> out;
     CHECK(!load_trace(text, out, true).ok); // X11 --strict-script refuses it
 }
+// Where a wait says the program has got to: the model's own state, whole and in fixed form.
+void test_state() {
+    Model model = initial_model(160, 120);
+    CHECK(ModelState(model).text() ==
+          "facing 0.000000 0.342020 0.939693 up 0.000000 0.939693 -0.342020 radius 48.000000 "
+          "selected none look map graticule on borders on");
+    update(model, PickResolved{{Selection::Kind::Place, 4294967295U}});
+    update(model, CommandIssued{1, Command::CycleStyle});
+    update(model, CommandIssued{2, Command::ToggleBorders});
+    // The longest there can be: nothing is cut off, and it fits in a log record.
+    model.camera.forward = model.camera.up = {-1, -1, -1};
+    model.camera.radius_px = 1e12;
+    const ModelState longest(model);
+    CHECK(longest.text().ends_with(" radius 1000000000000.000000 selected place 4294967295 look "
+                                   "relief graticule on borders off"));
+    TimingLog log;
+    log.start(1797163200, 1);
+    constexpr std::uint32_t kMost = UINT32_MAX;
+    CHECK(log_wait_record(log, kMost, {kMost, kMost, false, kMost, kMost}, model));
+    CHECK(log.pending().find(longest.text()) != std::string_view::npos);
+}
 // The other two traces of the acceptance kit (tools/classic-kit) also run to the end, and the held
 // one gets both of its uncovers and publishes nothing until the release.
 void test_kit_traces(const std::string& root) {
@@ -566,6 +606,7 @@ int main(int argc, char** argv) {
     test_complete();
     test_settled_facts();
     test_endings();
+    test_state();
     if (argc > 1) {
         test_fixtures(argv[1]);
         test_names_cost(argv[1]);

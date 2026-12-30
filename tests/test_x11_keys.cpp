@@ -108,14 +108,14 @@ int main() {
     App app(dpy, *scene, packs, opt);
     CHECK(app.init());
     const Window globe = app.win_, toolbar = app.toolbar_, find = app.find_->window();
-    CHECK(!press(app, globe, XK_h) && app.help_shown_); // control: keys arrive
-    CHECK(!press(app, globe, XK_h) && !app.help_shown_);
+    CHECK(!press(app, globe, XK_h) && app.model_.information.controls); // control: keys arrive
+    CHECK(!press(app, globe, XK_h) && !app.model_.information.controls);
 
     for (const Window w : {globe, toolbar}) {
         // `?` is Help and `/` is Find, though they share a key here.
         CHECK(!press(app, w, XK_slash, ShiftMask));
-        CHECK(app.help_shown_ && !app.find_->is_open());
-        CHECK(!press(app, w, XK_Escape) && !app.help_shown_);
+        CHECK(app.model_.information.controls && !app.find_->is_open());
+        CHECK(!press(app, w, XK_Escape) && !app.model_.information.controls);
         // Plain q is no key, and an idle Escape does nothing.
         const Camera camera = app.model_.camera;
         CHECK(!press(app, w, XK_q) && !press(app, w, XK_q, ShiftMask));
@@ -125,7 +125,7 @@ int main() {
         for (const unsigned modifier : {ControlMask, Mod1Mask, Mod4Mask}) {
             CHECK(!press(app, w, XK_b, modifier) && app.model_.layers.borders == borders);
             CHECK(!press(app, w, XK_f, modifier) && !app.find_->is_open());
-            CHECK(!press(app, w, XK_m, modifier) && !app.overlays_.measuring());
+            CHECK(!press(app, w, XK_m, modifier) && !app.model_.view.measuring);
             CHECK(!press(app, w, XK_Left, modifier) && same_view(app.model_.camera, camera));
             if (modifier != ControlMask)
                 CHECK(!press(app, w, XK_q, modifier));
@@ -135,10 +135,11 @@ int main() {
         CHECK(!press(app, w, XK_Left) && !(same_view(app.model_.camera, camera)));
         CHECK(!press(app, w, XK_Right));
         // Escape hides Help first and stops measuring second.
-        CHECK(!press(app, w, XK_m) && app.overlays_.measuring());
-        CHECK(!press(app, w, XK_h) && app.help_shown_);
-        CHECK(!press(app, w, XK_Escape) && !app.help_shown_ && app.overlays_.measuring());
-        CHECK(!press(app, w, XK_Escape) && !app.overlays_.measuring());
+        CHECK(!press(app, w, XK_m) && app.model_.view.measuring);
+        CHECK(!press(app, w, XK_h) && app.model_.information.controls);
+        CHECK(!press(app, w, XK_Escape) && !app.model_.information.controls &&
+              app.model_.view.measuring);
+        CHECK(!press(app, w, XK_Escape) && !app.model_.view.measuring);
     }
 
     // In Find, letters are text, Escape closes Find only, and modified letters type nothing.

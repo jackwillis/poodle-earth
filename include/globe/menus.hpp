@@ -103,7 +103,7 @@ struct MenuItemState {
 };
 // The state of a View item, from the model and the two front-end overlays. Dividers and items
 // without a state are enabled and unchecked.
-inline MenuItemState view_item_state(const Model& model, bool night, bool measuring, short item) {
+inline MenuItemState view_item_state(const Model& model, short item) {
     const auto state = toolbar_state(model);
     const auto of = [&](Command command) { return state[static_cast<std::size_t>(command)]; };
     MenuItemState s;
@@ -133,10 +133,10 @@ inline MenuItemState view_item_state(const Model& model, bool night, bool measur
         s.checked = model.terrain_style == TerrainStyle::Relief;
         break;
     case kNightItem:
-        s.checked = night;
+        s.checked = model.view.night;
         break;
     case kMeasureItem:
-        s.checked = measuring;
+        s.checked = model.view.measuring;
         break;
     default:
         break;
