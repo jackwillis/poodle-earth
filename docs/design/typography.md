@@ -430,7 +430,7 @@ What this shows:
 | # | Experiment | Done when |
 | --- | --- | --- |
 | E1 | Which Helvetica and Palatino sizes exist as bitmaps or outlines on the G4, and how they read at 9 to 12 px | Size list and screenshots recorded for bare OS 9 and Classic on Tiger |
-| E2 | Halo method (offset draws or other) on Relief and Map | Choice recorded; no label unreadable on the standard views |
+| E2 | Halo method (offset draws or other) on Relief and Map | Choice recorded; no label unreadable on the standard views (X11 comparison: [label halos](../research/label-halos.md)) |
 | E3 | Cost of a screenful of labels | Milliseconds on bare OS 9 within the turn budget |
 | E4 | Font inventory on the G4 (names, sizes) | List recorded for both OS states; fallbacks confirmed |
 | E5 | `xlsfonts` and fontconfig on the G4 for the Unix stack | List recorded; Unix stack chosen |
