@@ -1,85 +1,172 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Release values (version, date, asset names, tag) are marked data-release so they can be templated. -->
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Download Poodle Earth, a free offline globe for Classic Mac OS, Linux and NetBSD.">
-  <title>Poodle Earth — Offline globe for Classic Mac OS, Linux and NetBSD</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700&amp;family=Leckerli+One&amp;display=swap">
-  <link rel="stylesheet" href="./poodle-earth.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Poodle Earth is a free offline geographic atlas for Classic Mac OS, Linux and NetBSD.">
+<title>Poodle Earth — An offline geographic atlas</title>
+<link rel="stylesheet" href="./poodle-earth.css">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <main id="main" tabindex="-1">
-    <div class="wrap hero">
-      <h1>Poodle Earth</h1>
-      <p class="intro">An offline globe for Classic Mac OS, Linux and NetBSD.</p>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a-OneDisc.iso" data-release="asset:iso">
-          <svg class="download-icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>
-          </svg>
-          <span>Download the multi-system CD image</span>
-        </a>
-        <a href="#downloads">Standalone downloads</a>
-      </div>
-      <p class="release">Version <span data-release="version">0.1.6</span> · Released <span data-release="date">27 December 2026</span> · <a href="https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.6" data-release="notes">Release notes</a> · <a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/SHA256SUMS" data-release="asset:sums">Checksums</a></p>
-      <figure class="hero-shot">
-        <img src="./images/os9-hero-map.png" width="1012" height="912" decoding="async" alt="Poodle Earth window: a globe in the Map look, centred on Asia, beside an information pane.">
-        <figcaption>On a Power Mac G4.</figcaption>
-      </figure>
-    </div>
+<a class="skip" href="#atlas">Skip to the atlas</a>
+<div class="page">
+<header>
+<div class="masthead">
+<h1>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wordmark-title" viewBox="48 -793 5960 821" width="400" height="55.101">
+<title id="wordmark-title">Poodle Earth</title>
+<metadata>Outlined from Leckerli One Regular by Gesine Todt. Shaped with HarfBuzz; source font Google Fonts blob 2295d297a1f67a18872ec7e9810379d764c2df60. This SVG contains paths, not a font.</metadata>
+<path fill="currentColor" transform="scale(1,-1)" d="M229 44Q229 -15 114 -15Q89 -15 84.5 10.5Q80 36 80 82Q80 179 119 322Q184 558 258 600Q268 606 280.0 606.0Q292 606 292.0 567.0Q292 528 288 498Q280 438 259.5 343.0Q239 248 239 231ZM297 313Q297 326 311.5 330.0Q326 334 348.0 337.5Q370 341 396.0 348.0Q422 355 444 374Q495 418 495 521Q495 587 450.5 622.0Q406 657 322.5 657.0Q239 657 166 622Q139 609 117.5 598.0Q96 587 78.0 587.0Q60 587 60 598Q60 615 93 654Q126 690 197.5 721.0Q269 752 348 752Q497 753 580 682Q652 620 652.0 521.5Q652 423 581.0 345.5Q510 268 403.5 268.0Q297 268 297 313ZM1046 85Q967 -8 856.5 -8.0Q746 -8 691.0 48.5Q636 105 637 189Q636 308 712.0 394.0Q788 480 911 480Q967 480 1001 466Q1060 442 1060 421Q1060 405 977.5 404.5Q895 404 839.5 347.5Q784 291 784 205Q784 160 810.5 129.5Q837 99 885.5 99.0Q934 99 966 119Q895 167 895 258Q894 306 929.5 345.5Q965 385 1020.5 385.5Q1076 386 1100.0 355.0Q1124 324 1124.0 275.5Q1124 227 1101 173H1107Q1151 174 1183 204Q1195 216 1203.5 225.0Q1212 234 1221 234Q1235 234 1235 201Q1235 140 1199.0 109.5Q1163 79 1119.5 79.0Q1076 79 1046 85ZM1037 201Q1054 237 1054.0 271.0Q1054 305 1032 305Q1023 305 1017.0 292.0Q1011 279 1011 267Q1011 227 1037 201ZM1589 85Q1510 -8 1399.5 -8.0Q1289 -8 1234.0 48.5Q1179 105 1180 189Q1179 308 1255.0 394.0Q1331 480 1454 480Q1510 480 1544 466Q1603 442 1603 421Q1603 405 1520.5 404.5Q1438 404 1382.5 347.5Q1327 291 1327 205Q1327 160 1353.5 129.5Q1380 99 1428.5 99.0Q1477 99 1509 119Q1438 167 1438 258Q1437 306 1472.5 345.5Q1508 385 1563.5 385.5Q1619 386 1643.0 355.0Q1667 324 1667.0 275.5Q1667 227 1644 173H1650Q1694 174 1726 204Q1738 216 1746.5 225.0Q1755 234 1764 234Q1778 234 1778 201Q1778 140 1742.0 109.5Q1706 79 1662.5 79.0Q1619 79 1589 85ZM1580 201Q1597 237 1597.0 271.0Q1597 305 1575 305Q1566 305 1560.0 292.0Q1554 279 1554 267Q1554 227 1580 201ZM2342 236Q2360 236 2360 190Q2360 165 2339.0 129.5Q2318 94 2284.5 64.5Q2251 35 2210.0 16.0Q2169 -3 2130 -3Q2075 -3 2058 87Q1998 -8 1880 -8Q1808 -8 1765.0 36.0Q1722 80 1723 143Q1723 313 1836 411Q1914 478 1998 478Q2036 478 2058 472L2081 466Q2122 659 2176 724Q2194 746 2212 746Q2241 746 2266 706Q2288 673 2288.0 649.0Q2288 625 2281.0 602.0Q2274 579 2263.5 559.5Q2253 540 2240.0 521.5Q2227 503 2214 484Q2185 376 2171 242Q2167 204 2167 181Q2167 112 2190 112Q2216 112 2316 216Q2334 236 2342 236ZM1870 176Q1870 99 1927 99Q1961 99 1995.5 125.0Q2030 151 2049 212Q2051 302 2070 410Q1990 394 1930.0 332.0Q1870 270 1870 176ZM2533 -3Q2390 -4 2338 104Q2320 142 2320.0 199.5Q2320 257 2330 322Q2350 452 2407 562Q2436 618 2472 658Q2551 746 2648 745Q2691 745 2715.5 721.5Q2740 698 2740.0 654.0Q2740 610 2714.0 565.5Q2688 521 2647.5 473.5Q2607 426 2558.0 374.0Q2509 322 2462 261V221Q2462 165 2486.0 139.0Q2510 113 2542 113Q2628 113 2694 198Q2721 233 2735 233Q2749 233 2749.0 199.0Q2749 165 2730.5 129.5Q2712 94 2682.0 64.5Q2652 35 2613.0 16.0Q2574 -3 2533 -3ZM2616 647Q2581 647 2538.5 575.0Q2496 503 2475 386Q2509 438 2537.5 473.0Q2566 508 2587.0 534.0Q2608 560 2620.0 581.0Q2632 602 2632.0 624.5Q2632 647 2616 647ZM2923 109Q3001 109 3074 171Q3101 194 3118.0 213.5Q3135 233 3144 233Q3158 233 3158.0 205.0Q3158 177 3143.0 142.5Q3128 108 3093 75Q3007 -6 2857 -6Q2738 -6 2695 80Q2680 110 2680.0 166.0Q2680 222 2702.0 282.5Q2724 343 2760.5 387.0Q2797 431 2845.0 455.5Q2893 480 2947.5 480.0Q3002 480 3031.5 453.0Q3061 426 3061.0 383.0Q3061 340 3039.5 312.5Q3018 285 2984.0 266.5Q2950 248 2908.5 233.5Q2867 219 2827 201V176Q2828 140 2857.0 125.0Q2886 110 2923 109ZM2906 391Q2854 391 2834 270Q2855 284 2873.5 295.0Q2892 306 2906 316Q2936 338 2937 366Q2937 391 2906 391ZM3806 446Q3893 446 3893 402Q3893 351 3793 351Q3771 351 3745 359Q3716 339 3700.5 309.0Q3685 279 3685.0 222.5Q3685 166 3729.5 139.0Q3774 112 3834.5 112.0Q3895 112 3932.5 131.5Q3970 151 3998.0 174.0Q4026 197 4043.5 216.5Q4061 236 4069 236Q4077 236 4082.0 225.5Q4087 215 4087 198Q4087 118 3998.5 57.5Q3910 -3 3787 -3Q3595 -3 3538 108Q3518 147 3518 202Q3518 345 3661 402Q3588 453 3588 556Q3588 605 3615 647Q3590 675 3574.5 706.0Q3559 737 3559 753Q3559 781 3579 781Q3593 781 3613.5 759.5Q3634 738 3647.0 725.0Q3660 712 3674 704Q3759 756 3874.0 756.0Q3989 756 4027 692Q4041 668 4041 633Q4041 580 3995.0 544.0Q3949 508 3874.0 508.0Q3799 508 3734 556Q3733 552 3733 548V526Q3733 508 3744.5 483.5Q3756 459 3773 443Q3788 446 3806 446ZM3930 618Q3930 657 3866.0 657.0Q3802 657 3763 618Q3817 585 3873.5 585.0Q3930 585 3930 618ZM4651 236Q4669 236 4669 190Q4669 165 4648.0 129.5Q4627 94 4593.5 64.5Q4560 35 4519.0 16.0Q4478 -3 4439 -3Q4386 -3 4368 90Q4342 47 4300.0 19.5Q4258 -8 4187.5 -8.0Q4117 -8 4074.0 36.0Q4031 80 4032 143Q4032 313 4145 411Q4193 452 4234.5 465.0Q4276 478 4322.0 478.0Q4368 478 4397 462Q4411 491 4429 491Q4464 491 4495.5 460.5Q4527 430 4527 403Q4513 370 4486 324Q4478 278 4478.0 195.0Q4478 112 4499 112Q4525 112 4625 216Q4643 236 4651 236ZM4179 176Q4179 99 4236 99Q4297 100 4337 164Q4351 186 4360 218Q4360 330 4380 410Q4299 394 4239.0 332.0Q4179 270 4179 176ZM4765 168 4771 46Q4771 22 4746.0 3.0Q4721 -16 4678 -16Q4653 -16 4643.5 10.0Q4634 36 4634 86Q4634 191 4644.5 250.5Q4655 310 4686 371Q4640 415 4640 447Q4640 514 4712 514Q4749 514 4777 475Q4797 448 4806 412Q4820 407 4841 407Q4870 407 4908 426L4934 439Q4946 445 4955 445Q4984 445 5013 360Q5004 321 4993.5 285.0Q4983 249 4969.0 198.0Q4955 147 4954.5 129.5Q4954 112 4965 112Q4980 112 5002.0 131.0Q5024 150 5046.0 172.5Q5068 195 5086.5 214.0Q5105 233 5112 233Q5126 233 5126 199Q5126 130 5065.5 63.0Q5005 -4 4927 -3Q4881 -3 4858.0 34.0Q4835 71 4834 124Q4834 229 4881 323Q4859 314 4831.5 314.0Q4804 314 4792 316Q4783 278 4774.0 239.5Q4765 201 4765 168ZM5123 389H5078Q5066 389 5066 399Q5066 423 5070.5 438.5Q5075 454 5092 474H5116Q5130 474 5146 475Q5194 629 5244 629Q5284 628 5300 578Q5304 564 5309 548L5268 476Q5338 474 5356.5 474.0Q5375 474 5376.5 470.5Q5378 467 5378 460Q5378 442 5369.5 415.0Q5361 388 5350 389L5250 394Q5229 272 5229.0 192.0Q5229 112 5252 112Q5271 112 5321.0 143.5Q5371 175 5393.0 204.0Q5415 233 5429 233Q5443 233 5443.0 199.0Q5443 165 5419.0 129.5Q5395 94 5358.5 64.5Q5322 35 5277.5 16.0Q5233 -3 5200.0 -3.0Q5167 -3 5149.5 12.5Q5132 28 5120.5 54.5Q5109 81 5104.0 116.5Q5099 152 5099.0 216.0Q5099 280 5123 389ZM5726 336Q5726 372 5683.5 372.0Q5641 372 5600.0 306.5Q5559 241 5549 173Q5551 150 5553.0 127.0Q5555 104 5555 82Q5555 29 5520 10Q5504 1 5489.5 -7.0Q5475 -15 5456.0 -15.0Q5437 -15 5422.5 10.5Q5408 36 5408 90Q5408 241 5430 352Q5464 524 5565 720Q5579 747 5606.0 746.5Q5633 746 5650.0 709.0Q5667 672 5666.5 647.0Q5666 622 5658.5 598.5Q5651 575 5639.5 552.5Q5628 530 5613.5 506.5Q5599 483 5585 456L5570 384Q5609 449 5675 471Q5699 479 5728 479Q5796 479 5831.0 448.5Q5866 418 5866.0 362.5Q5866 307 5851.5 250.0Q5837 193 5830.5 168.5Q5824 144 5824.0 128.0Q5824 112 5835 112Q5850 112 5872.0 131.0Q5894 150 5916.0 172.5Q5938 195 5956.5 214.0Q5975 233 5982 233Q5996 233 5996 199Q5996 129 5927 64Q5811 -4 5779 -4Q5776 -4 5775 -3Q5695 -3 5695 125Q5695 180 5705.5 226.0Q5716 272 5721.0 293.0Q5726 314 5726 336Z"/>
+</svg>
+</h1>
+<nav aria-label="Main navigation">
+<a href="#downloads">Downloads</a>
+<a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/user-guide.md">User guide</a>
+<a href="#geography">The data</a>
+<a href="#project">Project</a>
+</nav>
+</div>
+<p class="intro">An offline geographic atlas for Classic Mac OS, Linux and NetBSD.</p>
+<p class="release">Version <span data-release="version">0.1.6</span> — Find and Explore · <a href="https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.6" data-release="notes">Release notes</a>
+</p>
+<div class="rule">
+</div>
+</header>
+<main id="atlas" tabindex="-1">
+<div class="opening">
+<figure>
+<img class="screen" src="./images/os9-hero-map.png" width="1012" height="912" alt="Poodle Earth in Map, with Asia centered on a biome-colored globe and an information pane beside it.">
+<figcaption>Map on a Power Mac G4, Mac OS 9.2.2. November 2026 build, before country labels and Find. <a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/images/os9/README.md">Capture details</a>.</figcaption>
+</figure>
+<aside class="side-note" aria-labelledby="in-the-atlas">
+<h2 id="in-the-atlas">In the atlas</h2>
+<p>Turn and zoom the globe, find a country or city, and open its information card.</p>
+<p>A compass, scale and distance measurement help with orientation. Night shows the day/night boundary.</p>
+<p class="count">177 countries and territories and 323 cities, stored on your computer. No account or internet connection is needed.</p>
+</aside>
+</div>
 
-    <div class="wrap content">
-      <section aria-labelledby="downloads">
-        <h2 id="downloads">Standalone downloads</h2>
-        <ul>
-          <li><strong>Classic Mac OS, PowerPC:</strong> <a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a.sit" data-release="asset:sit">StuffIt archive (.sit)</a>. Expand with StuffIt Expander.</li>
-          <li><strong>Linux x86-64:</strong> <a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-fa5821a-linux-x86_64.tar.gz" data-release="asset:linux">Linux archive (.tar.gz)</a>. Requires X11 and glibc 2.34 or newer. Follow <code>INSTALL.txt</code> inside.</li>
-          <li><strong>NetBSD 11.1:</strong> <a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-amd64-linux-assembled.tgz" data-release="asset:netbsd-amd64">amd64 (.tgz)</a> or <a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-macppc-linux-assembled.tgz" data-release="asset:netbsd-macppc">macppc (.tgz)</a>. Requires X11. Install with <code>pkg_add</code>.</li>
-        </ul>
-        <p><a href="https://github.com/jackwillis/poodle-earth/blob/main/README.md#build-and-contribute">Build from source</a>.</p>
-      </section>
+<section class="chapter" aria-labelledby="finding">
+<div class="prose">
+<h2 id="finding">Finding places</h2>
+<p>Browse the alphabetical index or type part of a name in Find. Choose a result to turn the globe toward it and open its card.</p>
+<p>You can also select places on the globe. Country names follow it while you turn; city names return when you let go.</p>
+<p>The <a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/user-guide.md">user guide</a> covers controls and search limitations.</p>
+</div>
+</section>
 
-      <section aria-labelledby="install">
-        <h2 id="install">Get it onto your Mac</h2>
-        <p>A Mac running Classic Mac OS cannot open this page or download from GitHub, so download on another computer and move the file across. There are two ways.</p>
-        <ul>
-          <li><strong>Burn a CD.</strong> Write the <code>.iso</code> to a blank CD-R as a disc image, then put the disc in the Mac.</li>
-          <li><strong>Send it over FTP.</strong> Download the <code>.sit</code> archive, copy it to the Mac with an FTP program (FTP is a way to copy files between computers on a network), then open it with StuffIt Expander.</li>
-        </ul>
-        <p>From the disc, copy the Poodle Earth application and ReadMe from the HFS volume to a writable folder with Finder. Open the copy. It prefers 24 MB of application memory (12 MB minimum). The <a href="https://github.com/jackwillis/poodle-earth/blob/v0.1.6/os9/ReadMe.txt" data-release="readme">Classic ReadMe</a> has controls and troubleshooting.</p>
-        <p>Finder also shows files for Linux and NetBSD. Some disc-wide text and archives open incorrectly on Classic Mac OS. <a href="https://github.com/jackwillis/poodle-earth/issues/384">Classic disc view limitation</a>.</p>
-        <p>No Mac? <a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/install-emulators.md">Try it in an emulator or in your browser</a>.</p>
-        <figure class="select-shot">
-          <img src="./images/os9-country-selected.png" width="972" height="878" loading="lazy" decoding="async" alt="Laos outlined in orange on the Relief globe, with its information in the pane at right.">
-          <figcaption>Click a country to read about it.</figcaption>
-        </figure>
-      </section>
+<section class="chapter spread" aria-labelledby="looks">
+<div class="prose">
+<h2 id="looks">Map and Relief</h2>
+<p>Map colors the land by biome. Relief uses elevation and bathymetry to show mountain ranges and ocean basins.</p>
+<p>Borders and latitude/longitude lines can be switched on or off. Measurement gives the great-circle distance and bearing between two points.</p>
+</div>
+<figure>
+<img class="screen" src="./images/os9-country-selected.png" width="972" height="878" loading="lazy" alt="Laos outlined in orange on the Relief globe, with its country information at right.">
+<figcaption>Laos selected in Relief. Mac OS 9.2.2, November 2026 build.</figcaption>
+</figure>
+</section>
 
-      <section aria-labelledby="map">
-        <h2 id="map">About the map</h2>
-        <p>This preview uses simplified coastlines and borders and a limited set of cities. Some places, including San Marino and Dublin, are missing.</p>
-        <p>Borders and selectable areas come from the bundled data. They do not imply a position on sovereignty or recognition.</p>
-      </section>
-    </div>
-  </main>
+<section class="chapter" aria-labelledby="downloads">
+<h2 id="downloads">Downloads</h2>
+<p class="section-label" style="margin-bottom:22px">v<span data-release="version">0.1.6</span> · Sizes are compressed downloads.</p>
+<div class="downloads">
+<div class="download-row">
+<h3>Classic Mac OS<br>
+<small>PowerPC</small>
+</h3>
+<div>
+<p>
+<a class="file" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a.sit" data-release="asset:sit">StuffIt archive</a> <small>· 426 KiB</small>
+</p>
+<p>Expand with StuffIt Expander on the Mac. Preferred application memory: 24 MB; minimum: 12 MB.</p>
+</div>
+</div>
+<div class="download-row">
+<h3>Linux<br>
+<small>x86-64 · X11</small>
+</h3>
+<div>
+<p>
+<a class="file" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-fa5821a-linux-x86_64.tar.gz" data-release="asset:linux">Linux archive</a> <small>· 326 KiB</small>
+</p>
+<p>Requires glibc 2.34 or newer and X11. Follow <code>INSTALL.txt</code> inside the archive.</p>
+</div>
+</div>
+<div class="download-row">
+<h3>NetBSD 11.1<br>
+<small>amd64 · X11</small>
+</h3>
+<div>
+<p>
+<a class="file" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-amd64-linux-assembled.tgz" data-release="asset:netbsd-amd64">amd64 package</a> <small>· 293 KiB</small>
+</p>
+<p>Install with <code>pkg_add</code>. Requires the NetBSD X11 libraries.</p>
+</div>
+</div>
+<div class="download-row">
+<h3>NetBSD 11.1<br>
+<small>macppc · X11</small>
+</h3>
+<div>
+<p>
+<a class="file" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/poodle-earth-0.1.6-NetBSD-11.1-macppc-linux-assembled.tgz" data-release="asset:netbsd-macppc">macppc package</a> <small>· 322 KiB</small>
+</p>
+<p>Install with <code>pkg_add</code>. Requires the NetBSD X11 libraries.</p>
+</div>
+</div>
+<div class="disc">
+<h3>Multi-system CD image</h3>
+<p>
+<a class="file" href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/PoodleEarth-0.1.6-fa5821a-OneDisc.iso" data-release="asset:iso">Hybrid ISO</a> <small>· 13.1 MiB</small>
+</p>
+<p>Contains all four editions above. Mount the image or burn it to a CD-R as a disc image. The disc is not bootable.</p>
+</div>
+<div class="download-links">
+<a href="https://github.com/jackwillis/poodle-earth/releases/download/v0.1.6/SHA256SUMS" data-release="asset:sums">SHA-256 checksums</a>
+<a href="https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.6" data-release="release">All release files and source</a>
+<a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/install-emulators.md">Emulator guide</a>
+</div>
+</div>
+<details class="install">
+<summary>Installing on a Classic Mac</summary>
+<p>Download on a modern computer, then transfer the intact <code>.sit</code> archive to the Mac and expand it there. This preserves the application’s resource fork and Finder information. Keep the ReadMe, license files and data credits with the application.</p>
+<p>From the CD, use Finder to copy Poodle Earth and the accompanying files from the HFS volume to a writable folder. Run the copy. Finder also shows files for other systems, and some disc-wide files open incorrectly in Classic Mac editors; see the <a href="https://github.com/jackwillis/poodle-earth/issues/384">disc-view limitation</a>.</p>
+</details>
+</section>
 
-  <footer class="footer">
-    <div class="wrap">
-      <nav aria-label="Project links">
-        <ul>
-          <li><a href="https://github.com/jackwillis/poodle-earth">Source</a></li>
-          <li><a href="https://github.com/jackwillis/poodle-earth/blob/v0.1.6/LICENSE" data-release="license">License (GPLv3 or later)</a></li>
-          <li><a href="https://github.com/jackwillis/poodle-earth/blob/v0.1.6/data/DATA-CREDITS.txt" data-release="credits">Data credits</a></li>
-          <li><a href="https://github.com/jackwillis/poodle-earth/blob/main/CONTRIBUTING.md">Contributing</a></li>
-          <li><a href="https://github.com/jackwillis/poodle-earth/issues">Report an issue</a></li>
-          <li><a href="https://github.com/jackwillis/poodle-earth/releases/tag/v0.1.6" data-release="release">All release files</a></li>
-        </ul>
-      </nav>
-    </div>
-  </footer>
+<section class="chapter" aria-labelledby="geography">
+<div class="prose">
+<h2 id="geography">The geographic data</h2>
+<p>Poodle Earth combines Natural Earth coastlines and boundaries, ETOPO 2022 elevation and bathymetry, Wikidata places, and adapted RESOLVE Ecoregions biome classes.</p>
+<p>The data is simplified for older computers. Small islands, some countries and many cities are missing; there are no street maps. Boundaries are cartographic references, not statements about political status.</p>
+<p class="sources">
+<a href="https://github.com/jackwillis/poodle-earth/blob/v0.1.6/data/DATA-CREDITS.txt" data-release="credits">Data credits and license notices</a> · <a href="https://github.com/jackwillis/poodle-earth/blob/main/data/SOURCES.md">Source provenance</a>
+</p>
+</div>
+</section>
+
+<section class="chapter" aria-labelledby="project">
+<div class="prose">
+<h2 id="project">About the project</h2>
+<p>Poodle Earth is an independent free-software project by Jack Willis. It draws on printed atlases, Classic Macintosh software and offline CD-ROM reference works.</p>
+<p>Built for older computers first, it uses a software renderer and native Classic Mac and Unix/X11 interfaces. Geographic corrections, bug reports and contributions are welcome.</p>
+<p class="sources">
+<a href="https://github.com/jackwillis/poodle-earth">Source repository</a> · <a href="https://github.com/jackwillis/poodle-earth/blob/main/CONTRIBUTING.md">Contributing</a> · <a href="https://github.com/jackwillis/poodle-earth/issues">Report an issue</a>
+</p>
+</div>
+</section>
+</main>
+<footer class="utility">
+<div class="links">
+<a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/user-guide.md">User guide</a>
+<a href="https://github.com/jackwillis/poodle-earth/blob/main/docs/README.md">Technical documentation</a>
+<a href="https://github.com/jackwillis/poodle-earth/blob/v0.1.6/LICENSE" data-release="license">GPL, version 3 or later</a>
+</div>
+<p>The code and geographic datasets have separate licenses; the data notices above describe the bundled sources.</p>
+</footer>
+
+</div>
 </body>
 </html>
