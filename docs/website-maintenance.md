@@ -3,7 +3,7 @@
 From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`
 and open <http://127.0.0.1:8000/>. To exercise a project subpath, serve the
 repository root with `python3 -m http.server 8000 --bind 127.0.0.1` and open
-<http://127.0.0.1:8000/site/>. The stylesheet and screenshot URLs are relative to the page. The site has no
+<http://127.0.0.1:8000/site/>. The stylesheet, optional script and screenshot URLs are relative to the page. The site has no
 build step or app-build dependency.
 
 The images in `site/images/` are cropped copies of **bare Mac OS 9.2.2 captures** from the
@@ -56,3 +56,23 @@ give each figure an intrinsic width and height, descriptive alt text and a capti
 Use additional figures only if they show distinct features. Current-release
 Classic and Unix captures, including Find, should replace or supplement the
 older views when available; keep each capture’s actual environment labelled.
+
+
+The layout uses a shared spacing rhythm: 20px reading text on 30px leading and
+15px steps at the default root size; below 620px it uses 18/27 with 13.5px steps.
+The broad page is capped at 76rem; longer prose has a 32em reading measure.
+Italic captions follow the natural image edge without reserved empty figure space.
+Allow line wrapping and image dimensions to take precedence over strict grid alignment.
+
+Atlas figures are ordinary links to the original PNGs. `site/lightbox.js` adds a
+native modal dialog only when supported. It uses the image alt text and caption,
+moves focus to a Close button, supports Escape and restores focus to the image
+link. Modified clicks retain ordinary link behaviour. Without JavaScript or
+`showModal`, the original image opens normally. Do not replace the links with
+script-only controls. Keep visible focus, the labelled dialog and its Close button;
+keep animations absent and honour reduced-motion and forced-colour preferences.
+
+Before publication, check keyboard opening/closing and focus return, normal image
+links without JavaScript, narrow-page reflow, image aspect ratios and unchanged
+release links. Browser accessibility-tree checks are useful evidence but do not
+replace assistive-technology and cross-browser testing.
