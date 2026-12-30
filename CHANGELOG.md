@@ -5,6 +5,14 @@ remain under **Unreleased** until the release is published.
 
 ## Unreleased
 
+- On X11, Escape and plain `Q` no longer quit. Escape closes Find, hides the controls
+  list or stops measuring, one at a time, and otherwise does nothing. Ctrl-Q quits, as do
+  the toolbar's Quit button and closing the globe window. Classic keeps Command-Q.
+- On X11, `?` shows the controls list instead of opening Find, on any keyboard layout
+  that has the character. A letter or arrow pressed with Ctrl, Alt or Super no longer
+  acts as the plain key. In Find, no key does with them what it does alone: Alt-Return
+  does not choose a place and Ctrl-Escape does not close Find.
+
 ## 0.1.6 — 2026-12-27
 
 - **Find and Explore.** Find a country or city by name, or browse every place in the atlas: `F` or `/`
