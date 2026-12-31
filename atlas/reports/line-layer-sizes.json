@@ -1,0 +1,47 @@
+{
+ "110m coastline": {
+  "lines": 134,
+  "points": 5127,
+  "gatl_bytes": 21068
+ },
+ "110m admin_0_boundary_lines_land": {
+  "lines": 333,
+  "points": 2993,
+  "gatl_bytes": 13328
+ },
+ "50m coastline": {
+  "lines": 1429,
+  "points": 60412,
+  "gatl_bytes": 247388
+ },
+ "50m admin_0_boundary_lines_land": {
+  "lines": 393,
+  "points": 19746,
+  "gatl_bytes": 80580
+ },
+ "10m coastline": {
+  "lines": 4117,
+  "points": 405065,
+  "gatl_bytes": 1636752
+ },
+ "10m admin_0_boundary_lines_land": {
+  "lines": 7909,
+  "points": 75761,
+  "gatl_bytes": 334704
+ },
+ "50m rivers, rank 2 or less": {
+  "lines": 129,
+  "points": 5087,
+  "gatl_bytes": 20888
+ },
+ "50m rivers, rank 5 or less": {
+  "lines": 553,
+  "points": 16939,
+  "gatl_bytes": 69992
+ },
+ "10m rivers, rank 99 or less": {
+  "lines": 2269,
+  "points": 255343,
+  "gatl_bytes": 1030472
+ }
+}
