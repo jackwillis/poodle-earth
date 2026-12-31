@@ -8,6 +8,11 @@ Research documents that are on `main` are listed in the [documentation index](..
 Rendering and presentation experiments (EXP-01 to EXP-09, X0, X1a, X1b, X-AF1) have their own
 [registry](rendering-experiment-program.md), and are not repeated here.
 
+## Reading and historical research
+
+- [Electronic atlas history and geographic hypermedia, 2026-12-31](electronic-atlas-history-2026-12-31.md): historical precedents, optical-media evidence and candidate experiments for #392, #72 and #48; no implementation authorized.
+- [Annotated research references](references.md): stable citation keys, source links, relevance and reading limits. This is a bibliography, not the issue tracker or data-source approval list.
+
 ## Finished research kept on closed pull requests
 
 Each pull request was closed without merging. The links go to the exact commit. "Synthetic" means
