@@ -215,6 +215,8 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME place_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_place_builder.py)
     add_test(NAME geographic_delta COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_geographic_delta.py)
     add_test(NAME country_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_country_builder.py)
+    add_test(NAME atlas_enrichment_tools
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/atlas/research/test_enrichment_tools.py)
     add_test(NAME landclass_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_landclass_builder.py)
     add_test(NAME lakes_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_lakes_builder.py)
     add_test(NAME elevation_builder COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_elevation_builder.py)
