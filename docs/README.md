@@ -76,6 +76,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 - [Typography](design/typography.md) · [text layout](design/text-layout.md) · [country labels](design/country-labels.md) · [English-first UI](design/english-first-ui.md) · [menu bar](design/menu-bar.md)
 - [Application controller: who decides what](design/application-controller.md) · [application state: Find, Information and what stays native](design/application-state.md) (prototype) · [canvas front end experiment](research/canvas-frontend/README.md) (research, nonbinding)
 - [Shared presentation](design/shared-presentation-architecture.md) · [rendering backends and execution](research/rendering-backends-and-execution.md) (exploratory, nonbinding)
+- [Electronic atlas history and geographic hypermedia](research/electronic-atlas-history-2026-12-31.md) (research, nonbinding) · [annotated research references](research/references.md)
 - [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [evidence for progressive detail](research/progressive-detail-evidence.md) · [Classic Mac memory](research/classic-mac-memory.md)
 - [Cross-platform frontends and distribution](research/cross-platform-frontends-and-distribution.md) (exploratory, nonbinding)
 - [November 2026 platform RICE methodology, scenario and package-channel snapshots](research/platform-rice-2026-11.md) (hypothetical, not adoption forecasts)
