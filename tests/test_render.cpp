@@ -658,7 +658,7 @@ void test_scene_matches_reference(const std::string& root) {
     }
     // Atlas vertices plus 605 parallel and 732 meridian samples, 24 bytes each.
     CHECK(scene->bytes() ==
-          (8120U + 605U + 732U) * sizeof(Vec3) + atlas.polyline_count() * sizeof(PolylineCap));
+          (9406U + 605U + 732U) * sizeof(Vec3) + atlas.polyline_count() * sizeof(PolylineCap));
     Framebuffer a = make_fb(80, 60);
     Framebuffer b = make_fb(80, 60);
     Framebuffer unculled = make_fb(80, 60);
@@ -853,11 +853,11 @@ void test_extreme_cameras(const std::string& root) {
     render_globe(fb, cam(10, 20, 0, 1e6, 64, 48), atlas, kDefaultPalette, Layers{});
     render_globe(fb, cam(-80, 170, 45, 1e9, 64, 48), atlas, kDefaultPalette, Layers{});
 
-    // A normal view: every atlas segment (7653) and graticule segment (1320) is considered.
+    // A normal view: every atlas segment (8875) and graticule segment (1320) is considered.
     const Camera normal = cam(20, 10, 0, 22, 64, 48);
     const RenderStats s = render_globe(fb, normal, atlas, kDefaultPalette, Layers{});
-    CHECK(s.segments == 7653U + 1320U);
-    CHECK(s.segments_visible > 2000 && s.segments_visible < 7000);
+    CHECK(s.segments == 8875U + 1320U);
+    CHECK(s.segments_visible > 2000 && s.segments_visible < 7500);
     CHECK(s.lines_drawn >= s.segments_visible);
     CHECK(count(fb, kDefaultPalette.coastline) > 50);
     CHECK(count(fb, kDefaultPalette.border) > 20);

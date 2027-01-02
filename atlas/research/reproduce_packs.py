@@ -75,9 +75,11 @@ ETOPO = 'ETOPO_2022_v1_60s_N90W180_surface.nc'
 CITIES = 'data/wikidata-cities-large-20261102.json'
 RUNS = [
     {'builder': 'atlas-builder/build_atlas.py',
-     'inputs': ['ne_110m_coastline.zip', 'ne_110m_admin_0_boundary_lines_land.zip'],
+     'inputs': ['ne_110m_coastline.zip', 'ne_110m_admin_0_boundary_lines_land.zip',
+                'ne_50m_lakes.zip'],
      'outputs': {'data/atlas.gatl': 'atlas.gatl'},
-     'args': ['{ne_110m_coastline.zip}', '{ne_110m_admin_0_boundary_lines_land.zip}', '{atlas.gatl}']},
+     'args': ['{ne_110m_coastline.zip}', '{ne_110m_admin_0_boundary_lines_land.zip}', '{atlas.gatl}',
+              '--lakes', '{ne_50m_lakes.zip}']},
     {'builder': 'country-builder/build_countries.py',
      'inputs': [COUNTRIES],
      'outputs': {'data/countries.gpol': 'countries.gpol',

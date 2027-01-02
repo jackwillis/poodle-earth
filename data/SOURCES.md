@@ -6,10 +6,12 @@ embedded in the file itself.
 | Layer | Dataset | Version | Source ZIP SHA-256 |
 | --- | --- | --- | --- |
 | Coastline | Natural Earth 1:110m coastline | 4.1.0 | `664449b39070027e882abb295974d182afec18ca21107273d17e9e8bf6f64817` |
+| Lake shores (in the coastline layer) | Natural Earth 1:50m lakes | 5.0.0 | `f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3` |
 | Borders | Natural Earth 1:110m admin-0 boundary lines (land) | 5.1.0 | `bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d` |
 
 - Coastline ZIP: https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_coastline.zip
 - Borders ZIP: https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_admin_0_boundary_lines_land.zip
+- Lakes ZIP: https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_lakes.zip
 - Terms (public domain): https://www.naturalearthdata.com/about/terms-of-use/
 - Retrieved 2026-11-01. The hashes match those recorded for the v1 prototype, retrieved the same
   day. The ZIPs are not committed (about 140 KB); the builder verifies them.
@@ -20,11 +22,12 @@ Regenerate (needs only Python 3's standard library):
 
 ```
 python3 tools/atlas-builder/build_atlas.py ne_110m_coastline.zip \
-    ne_110m_admin_0_boundary_lines_land.zip data/atlas.gatl
+    ne_110m_admin_0_boundary_lines_land.zip data/atlas.gatl --lakes ne_50m_lakes.zip
 ```
 
 The output is byte-identical for the same inputs (SHA-256 of `atlas.gatl` as built on
-2026-11-01: `ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773`).
+2027-01-02: `15f9707ea65c95a1afe589fc53d373e80550152126ab504e15f0e423ff1a57bc`; without `--lakes` it
+is the file of 2026-11-01, `ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773`).
 
 ## Elevation source check — 2026-11-01 (stop before builder)
 

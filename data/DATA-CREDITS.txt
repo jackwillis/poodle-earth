@@ -7,7 +7,7 @@ and keeps its own terms.
 
 COASTLINES, BORDERS, COUNTRIES, LAKES
 Made with Natural Earth, 1:110m coastline, boundary lines and Admin 0
-Countries, and 1:50m lakes (used only to mark water in the elevation grid).
+Countries, and 1:50m lakes (lake shores, and water in the elevation grid).
 Public domain. https://www.naturalearthdata.com/about/terms-of-use/
 Natural Earth draws de facto boundaries. Borders and country shapes are
 cartographic references, not statements about sovereignty or status.

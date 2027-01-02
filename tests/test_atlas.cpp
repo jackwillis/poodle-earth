@@ -144,7 +144,7 @@ void test_real_atlas(const std::string& root) {
         return;
     }
     // Expected values come from the independent Python decoder (tests/test_atlas_builder.py).
-    CHECK(a->polyline_count() == 467 && a->point_count() == 8120);
+    CHECK(a->polyline_count() == 531 && a->point_count() == 9406);
     std::uint64_t sum_lon_q = 0;
     std::uint64_t sum_lat_q = 0;
     int coast = 0;
@@ -164,8 +164,8 @@ void test_real_atlas(const std::string& root) {
             first = false;
         }
     }
-    CHECK(coast == 134 && borders == 333);
-    CHECK(sum_lon_q == 280833220U && sum_lat_q == 159366554U);
+    CHECK(coast == 198 && borders == 333);
+    CHECK(sum_lon_q == 314972930U && sum_lat_q == 190231759U);
     // Last polyline's last point.
     AtlasCursor c2;
     AtlasPolyline last{};

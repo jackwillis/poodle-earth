@@ -17,5 +17,5 @@ for raw in [b'',bytes(1000),b'\xff'*1000,bytes(range(256))*150,bytes(rng.randran
 raw=bytes(rng.randrange(256) for _ in range(128*20))
 assert m.unpredict(m.predict(raw,128),128)==raw
 atlas=m.atlas_delta((ROOT/'data/atlas.gatl').read_bytes())
-assert atlas['delta_varint_point_bytes']==26706 and atlas['roundtrip']
+assert atlas['delta_varint_point_bytes']==29967 and atlas['roundtrip']
 print('ok')

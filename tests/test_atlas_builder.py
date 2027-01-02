@@ -200,6 +200,50 @@ class Build(unittest.TestCase):
             self.assertIn(actual, text)  # the actual hash is recorded
             self.assertIn("9.9.9", text)
 
+    def test_lakes_are_chosen_and_follow_the_coast(self):
+        def square(lon, lat, size):
+            return [(lon, lat), (lon, lat + size), (lon + size, lat + size), (lon + size, lat), (lon, lat)]
+
+        wanted = [square(0, 0, 2), square(0.5, 0.5, 1), square(1.7, 1.7, 0.05)]  # lake, island, islet
+        shp = bytearray(shapefile([wanted, [square(20, 0, 2)]]))
+        struct.pack_into("<I", shp, 32, 5)  # the same layout, as polygons
+        at = 100
+        while at < len(shp):
+            struct.pack_into("<I", shp, at + 8, 5)
+            at += 8 + 2 * struct.unpack_from(">I", shp, at + 4)[0]
+        fields = ((b"name", 4), (b"min_zoom", 5))
+        dbf = struct.pack("<B3xIHH20x", 3, 2, 32 + 32 * len(fields) + 1, 1 + 9)
+        for name, size in fields:
+            dbf += name.ljust(11, b"\0") + b"N" + bytes(4) + bytes([size]) + bytes(15)
+        dbf += b"\r" + b" big   2.0" + b" wee   2.1"
+        self.assertEqual(b.read_numbers(dbf, "MIN_ZOOM"), [2.0, 2.1])
+        self.assertRaises(ValueError, b.read_numbers, dbf[:-1], "min_zoom")
+        self.assertRaises(ValueError, b.read_numbers, dbf, "absent")
+        rings = b.lake_shores(bytes(shp), dbf)
+        self.assertEqual(rings, [[b.quantize(*p) for p in ring] for ring in wanted[:2]])
+        self.assertRaises(ValueError, b.read_polylines, bytes(shp))  # a polygon is not a polyline
+
+        with tempfile.TemporaryDirectory() as d:
+            coast, borders = self.make_zips(d)
+            lakes = os.path.join(d, "lakes.zip")
+            member = b.SOURCES["lakes"]["member"]
+            with zipfile.ZipFile(lakes, "w") as z:
+                z.writestr(member + ".shp", bytes(shp))
+                z.writestr(member + ".dbf", dbf)
+                z.writestr(member + ".VERSION.txt", "9.9.9")
+            self.assertRaises(SystemExit, b.build, coast, borders, False, lakes)
+            decoded, text = decode(b.build(coast, borders, True, lakes)[0])
+            self.assertEqual([layer for layer, _ in decoded], [1, 1, 1, 2])
+            self.assertEqual([line for _, line in decoded][1:3], rings)
+            self.assertIn("Lake shores", text)
+
+    def test_a_ring_keeps_its_shape_when_simplified(self):
+        ring = [(0, 0), (0, 1), (0.001, 2), (1, 2), (1, 0), (0, 0)]
+        slim = b.simplified(ring, 0.05)
+        self.assertEqual((slim[0], slim[-1]), (ring[0], ring[-1]))
+        self.assertNotIn((0, 1), slim)
+        self.assertIn((1, 0), slim)
+
     def test_build_is_deterministic(self):
         with tempfile.TemporaryDirectory() as d:
             coast, borders = self.make_zips(d)
@@ -222,6 +266,10 @@ class CommittedAtlas(unittest.TestCase):
         self.assertIn("public domain", text)
         self.assertIn(b.SOURCES["coastline"]["sha256"], text)
         self.assertIn(b.SOURCES["borders"]["sha256"], text)
+        self.assertIn(b.SOURCES["lakes"]["sha256"], text)
+        # Every lake shore is closed; the lakes come last in the coastline layer.
+        self.assertEqual(len(coast), 134 + 64)
+        self.assertTrue(all(line[0] == line[-1] for line in coast[134:]))
         self.assertLess(len(blob), 64 * 1024)  # size budget; tighten as the format matures
 
 
