@@ -13,8 +13,8 @@ Coordinates are within +/-180 / +/-90 degrees. Names partition the text table co
 each is 1..95 printable ASCII bytes, without a terminator. Labels are transliterated for classic
 fonts. Decoder validation is bounded, zero-copy and allocation-free.
 
-The bundled pack is v2 and contains 323 world cities (10,234 bytes; tiers 0 to 3 hold 26, 42, 69 and 186; the cap is 4,096 places). 302 come
-from the selection rule and 21 are reviewed additions. Selection rule: Wikidata instances of city or big city with coordinates, an English label and a largest population
+The bundled pack is v2 and contains 384 world cities (12,192 bytes; tiers 0 to 3 hold 27, 45, 81 and 231; the cap is 4,096 places). 302 come
+from the selection rule 21 are reviewed large cities and 61 are national capitals. Selection rule: Wikidata instances of city or big city with coordinates, an English label and a largest population
 statement of at least 1,000,000, at most 30 per country (by population, ties by lower Q number) so that
 China's 252 qualifying prefecture-level cities do not supply half the pack. Population itself is not stored
 in the pack, and does not choose the tier: definitions differ between city proper, prefecture and urban area.
@@ -26,6 +26,8 @@ character it cannot map. The reviewed additions
 (`data/wikidata-cities-reviewed-20261225.json`, query `tools/places-builder/cities-reviewed.sparql`) are large
 cities the rule misses, such as Paris and Delhi. They pass the same floor but not the per-country cap, so
 they displace none of the 302; the builder refuses one that is dropped, already selected or repeats a name.
+The capitals (`data/wikidata-capitals-20270102.json`, query `tools/places-builder/capitals.sparql`, #151) are added
+the same way but need no population. San Jose in Costa Rica repeats a name; its entry says so (`shares_name`).
 Every entry in the curation file states the label and country its response gives. The build stops if that no
 longer matches, if the item is missing, or if the entry has no effect on the pack. The earlier 19-city starter is kept as a test fixture
 (`tests/data/cities-starter19.gplc`). Multiple coordinates for one Q number are resolved

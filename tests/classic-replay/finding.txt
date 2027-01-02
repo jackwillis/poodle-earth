@@ -3,7 +3,7 @@
 # A line with #= says what a reader should see at that wait: tools/replay_expectations.py.
 wait settled 120000
 # Quito, on the equator and across the sea from the opening view.
-found 1000 place 80 -0.22 -78.5125
+found 1000 place 102 -0.22 -78.5125
 wait settled 120000
 #= selected Quito
 #= centered on -0.22 -78.5125
@@ -17,7 +17,7 @@ up 2120
 wait settled 120000
 #= selected Quito
 #= centered west of wait 2
-found 3000 place 80 -0.22 -78.5125
+found 3000 place 102 -0.22 -78.5125
 wait settled 120000
 #= same as wait 2
 # Turned with the trackball, the globe may lean. Find brings north back up.
@@ -29,7 +29,7 @@ move 4220 220 280
 up 4260
 wait settled 120000
 #= selected Quito
-found 5000 place 80 -0.22 -78.5125
+found 5000 place 102 -0.22 -78.5125
 wait settled 120000
 #= same as wait 2
 key 6000 toggle_drag_mode
@@ -38,7 +38,7 @@ wheel 7000 3
 wait settled 120000
 #= larger than wait 6
 #= selected Quito
-found 8000 place 47 35.689722 139.692222
+found 8000 place 57 35.689722 139.692222
 wait settled 120000
 #= selected Tokyo
 #= centered on 35.690 139.692
@@ -62,7 +62,7 @@ wait settled 120000
 #= centered east of wait 9
 # Cairo, then as close as the globe goes, and a little south. The window now holds only Egypt, at
 # any size, so a click means the same in all of them. It takes the country and turns nothing.
-found 15000 place 4 30.044444 31.235833
+found 15000 place 6 30.044444 31.235833
 wait settled 120000
 #= selected Cairo
 #= centered on 30.044 31.236

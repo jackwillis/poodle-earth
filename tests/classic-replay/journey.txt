@@ -28,7 +28,7 @@ wait settled 120000
 #= same size as wait 3
 #= same selection as wait 3
 # Find chooses Cairo: selected, north up, centred.
-found 3000 place 4 30.044444 31.235833
+found 3000 place 6 30.044444 31.235833
 wait settled 120000
 #= centered on 30.044 31.236
 #= north up

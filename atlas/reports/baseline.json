@@ -36,11 +36,11 @@
     {
       "path": "data/cities.gplc",
       "format": "GPLC",
-      "packed_bytes": 10234,
-      "sha256": "532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1",
-      "records": 323,
+      "packed_bytes": 12192,
+      "sha256": "1f2fd3df07bb1b77f12e05b7ca16d148178a0c245e4a562f431d0f5a10b28fed",
+      "records": 384,
       "decoded_additional_bytes": 0,
-      "scene_vector_payload_bytes": 7752,
+      "scene_vector_payload_bytes": 9216,
       "sources": [
         "Wikidata retained responses 2026-11-02, 2026-12-06 and 2026-12-25"
       ],
@@ -49,7 +49,7 @@
       "selection": "largest population >=1000000; maximum 30 per country; lower QID tie; direct P31 query limits; reviewed exclusions, additions and display name; 21 reviewed cities outside the country limit",
       "decoder": "strict bounds/CRC/QID order/ASCII; zero-copy; PlaceScene derives unit vectors",
       "source_hash_ledger": "data/SOURCES.md and source hash constants in the cited builder; not reacquired for NOAA/RESOLVE in this audit",
-      "persistent_payload_lower_bound_bytes": 17986,
+      "persistent_payload_lower_bound_bytes": 21408,
       "temporary_load_basis": "Embedded views allocate no input copy; file imports retain a full input buffer. Scene allocations coexist with source bytes; allocator/object overhead excluded."
     },
     {

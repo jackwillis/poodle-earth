@@ -24,7 +24,7 @@ wait settled 120000
 #= centered west of wait 1
 #= nothing selected
 # Two choices in Find, the second with the first still selected and in view.
-found 11000 place 80 -0.22 -78.5125
+found 11000 place 102 -0.22 -78.5125
 wait settled 120000
 #= selected Quito
 #= centered on -0.22 -78.5125

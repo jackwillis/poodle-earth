@@ -22,6 +22,10 @@ INCLUDE_SHA='b654153da4582deaf125b8d3c3c78ef51eb8e8dc5f7371a2a2d98e61a450f663'
 # so they displace no city. A response whose items are not all added is refused.
 REVIEWED_NAME='wikidata-cities-reviewed-20261225.json'
 REVIEWED_SHA='787539c5220ab53d2eff7ec47633b9770c035077962ee3193305c363b289cdb5'
+# National capitals reviewed one by one and approved on 2027-01-02 (query: capitals.sparql, #151). They are
+# added like the large cities above, but need no population: most are under the floor.
+CAPITALS_NAME='wikidata-capitals-20270102.json'
+CAPITALS_SHA='f1582e3d3be58f7702be9072b449d4c4cf9c43ff2e672c1bb5abd3ea1ef0d472'
 # Selection rule for the large snapshot (query: cities-large.sparql, population >= 1,000,000 there).
 MIN_POPULATION=1000000
 PER_COUNTRY=30
@@ -77,8 +81,8 @@ def ascii_name(name):
 # add, and what the retained response says about each. Every entry must fit its response and take
 # effect in the pack; one that does neither stops the build.
 CURATION_NAME='city-curation.json'
-ENTRY_FIELDS={'exclude':{'instead'},'rename':{'name','rank_as'},'add':{'rank_as'}}
-ADDITION_RESPONSES={'include','reviewed'}
+ENTRY_FIELDS={'exclude':{'instead'},'rename':{'name','rank_as'},'add':{'rank_as','shares_name'}}
+ADDITION_RESPONSES={'include','reviewed','capitals'}
 def qid_of(text):
     if not isinstance(text,str) or not re.fullmatch(r'Q[1-9][0-9]*',text):raise ValueError('curation: item %r'%(text,))
     return int(text[1:])
@@ -117,6 +121,7 @@ def read_curation(raw):
             source=entry['rank_as']
             if not isinstance(source,dict) or set(source)!={'item','name','min_zoom'} or qid_of(source['item'])==qid:raise bad('rank_as')
             if not isinstance(source['name'],str) or not source['name'] or type(source['min_zoom']) not in (int,float) or not 0<=source['min_zoom']<=20:raise bad('rank_as')
+        if 'shares_name' in entry and qid_of(entry['shares_name'])==qid:raise bad('shares_name')
         entries[qid]=entry
     for qid,entry in entries.items():
         other=entries.get(qid_of(entry['instead'])) if 'instead' in entry else None
@@ -194,19 +199,24 @@ def large_source(path):
     with open(os.path.join(os.path.dirname(path),CLASSES_NAME),'rb') as file:return with_classes(cities,read_classes(file.read()),CURATION)
 def bundled_cities(path):
     """Which cities the bundled pack holds: the capped selection, then the reviewed additions."""
-    raw=open(os.path.join(os.path.dirname(path),REVIEWED_NAME),'rb').read()
-    if hashlib.sha256(raw).hexdigest()!=REVIEWED_SHA:raise ValueError('reviewed hash')
-    bindings=json.loads(raw)['results']['bindings']
-    check_response(CURATION,'reviewed',bindings)
-    pack=add_reviewed(capped_source(path),bindings)
+    pack=capped_source(path)
+    for response,name,sha,floor in (('reviewed',REVIEWED_NAME,REVIEWED_SHA,MIN_POPULATION),('capitals',CAPITALS_NAME,CAPITALS_SHA,0)):
+        raw=open(os.path.join(os.path.dirname(path),name),'rb').read()
+        if hashlib.sha256(raw).hexdigest()!=sha:raise ValueError('%s hash'%response)
+        bindings=json.loads(raw)['results']['bindings']
+        check_response(CURATION,response,bindings)
+        pack=add_reviewed(pack,bindings,floor)
     check_effect(CURATION,pack)
     return pack
-def add_reviewed(selected,bindings):
-    added=select_large(bindings,None)
+def add_reviewed(selected,bindings,floor=MIN_POPULATION):
+    added=select_large(bindings,None,floor=floor)
     if len(added)!=len({b['item']['value'] for b in bindings}):raise ValueError('reviewed city not added')
     if {r[0] for r in added}&{r[0] for r in selected}:raise ValueError('reviewed city already selected')
-    names=[ascii_name(r[1]) for r in selected+added]
-    if any(names.count(ascii_name(r[1]))>1 for r in added):raise ValueError('reviewed city repeats a name')
+    # A repeated name needs a decision: the entry says which city it shares the name with.
+    for r in added:
+        same={o[0] for o in selected+added if o[0]!=r[0] and ascii_name(o[1])==ascii_name(r[1])}
+        allowed=CURATION.get(r[0],{}).get('shares_name')
+        if same!=({qid_of(allowed)} if allowed else set()):raise ValueError('reviewed city repeats a name' if same else 'shares_name had no effect')
     return selected+added
 def capped_source(path):
     """Cities with population >= MIN_POPULATION, at most PER_COUNTRY per country by population, from
@@ -220,7 +230,7 @@ def capped_source(path):
     check_response(CURATION,'large',bindings);check_response(CURATION,'include',added)
     check_exclusions(CURATION,'large',lambda excluded:select_large(bindings+added,excluded=excluded))
     return select_large(bindings+added)
-def select_large(bindings,per_country=PER_COUNTRY,excluded=None):
+def select_large(bindings,per_country=PER_COUNTRY,excluded=None,floor=MIN_POPULATION):
     """per_country None: no cap. excluded None: the items the curation file excludes."""
     if excluded is None:excluded=EXCLUDED
     rows={}
@@ -235,7 +245,7 @@ def select_large(bindings,per_country=PER_COUNTRY,excluded=None):
         if qid not in rows or item<rows[qid]:rows[qid]=item
     taken={};chosen=[]
     for negative,qid,name,lon,lat,country in sorted(rows.values()):
-        if -negative<MIN_POPULATION or per_country is not None and taken.get(country,0)>=per_country:continue
+        if -negative<floor or per_country is not None and taken.get(country,0)>=per_country:continue
         if qid in DISPLAY_NAMES:
             if name!=DISPLAY_NAMES[qid][0]:raise ValueError('display name source label %r'%name)
             name=DISPLAY_NAMES[qid][1]

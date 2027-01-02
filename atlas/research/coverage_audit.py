@@ -23,7 +23,8 @@ from sources import locked_sources, read_source
 ROOT = Path(__file__).resolve().parents[2]
 LARGE = 'data/wikidata-cities-large-20261102.json'
 RESPONSES = (LARGE, 'data/wikidata-cities-include-20261206.json',
-             'data/wikidata-cities-reviewed-20261225.json')
+             'data/wikidata-cities-reviewed-20261225.json',
+             'data/wikidata-capitals-20270102.json')
 EARTH_KM = 6371.0088
 SAME_PLACE_KM = 30
 

@@ -39,7 +39,7 @@ import classic_timing_report as timing  # noqa: E402
 
 # tests/classic-replay/windows.txt with LF line ends. A change to the trace is a change to what an
 # accepted build has shown, so it needs a new value here and a look at test_classic_window_check.py.
-TRACE_SHA256 = 'a739869fe1700a376c373f0dc877c657dca662ab71bad5f0a7437cda7633ff0e'
+TRACE_SHA256 = '8006df8d5e76d9a1af4b34a0c40a6f97364dc2bca41c89922472cf3992db3740'
 SIZE_BOX_ROW = 15  # from the bottom
 FIELDS = {'line': int, 'read': bool, 'held': bool, 'owed': bool, 'width': int, 'rows': int,
           'sum': int, 'read_us': int}

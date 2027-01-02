@@ -115,7 +115,7 @@ int main() {
         CHECK(attributes.map_state == IsViewable);
         // Typing goes there without a click: on the globe the same letters are shortcuts.
         CHECK(focused(app) == find);
-        CHECK(app.find_->list().results().size() == 500);
+        CHECK(app.find_->list().results().size() == 561);
         const auto index_ink = inked(app);
         CHECK(index_ink > 0);
 

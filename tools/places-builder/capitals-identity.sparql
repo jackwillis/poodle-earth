@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Jack Willis
+# The second-source check for capitals.sparql: which countries name each item as their capital now (P36, no end
+# date, not deprecated), and every other capital those countries name the same way. Wikidata splits Managua:
+# Q3274 is the municipality, which has the population and is the item Natural Earth gives; Q131546626 is the city.
+SELECT ?item ?country ?iso ?countryLabel ?capital ?capitalLabel ?rank WHERE {
+  VALUES ?item {
+    wd:Q61 wd:Q70 wd:Q216 wd:Q239 wd:Q384 wd:Q437 wd:Q472 wd:Q585 wd:Q597 wd:Q1435 wd:Q1524
+    wd:Q1555 wd:Q1748 wd:Q1754 wd:Q1757 wd:Q1761 wd:Q1764 wd:Q1770 wd:Q1773 wd:Q1780 wd:Q1842 wd:Q2467
+    wd:Q2933 wd:Q3001 wd:Q3037 wd:Q3043 wd:Q3070 wd:Q3110 wd:Q3114 wd:Q3274 wd:Q3572 wd:Q3604 wd:Q3642
+    wd:Q3726 wd:Q3739 wd:Q3780 wd:Q3825 wd:Q3832 wd:Q3861 wd:Q3876 wd:Q3909 wd:Q3919 wd:Q3935 wd:Q9270
+    wd:Q9279 wd:Q9310 wd:Q9326 wd:Q9365 wd:Q10717 wd:Q11194 wd:Q19689 wd:Q21197 wd:Q23564 wd:Q23661 wd:Q34261
+    wd:Q34692 wd:Q36526 wd:Q37806 wd:Q38807 wd:Q39178 wd:Q40921
+    wd:Q131546626
+  }
+  ?country wdt:P36 ?item; wdt:P297 ?iso.
+  ?country p:P36 ?statement.
+  ?statement ps:P36 ?capital; wikibase:rank ?rank.
+  FILTER(?rank != wikibase:DeprecatedRank)
+  FILTER NOT EXISTS { ?statement pq:P582 ?end. }
+  OPTIONAL { ?country rdfs:label ?countryLabel. FILTER(LANG(?countryLabel) = "en") }
+  OPTIONAL { ?capital rdfs:label ?capitalLabel. FILTER(LANG(?capitalLabel) = "en") }
+} ORDER BY ?item ?country ?capital

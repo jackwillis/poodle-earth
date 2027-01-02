@@ -291,13 +291,36 @@ are not comparable with each other:
   Jakarta and Kinshasa (provinces), Vienna (a state), Hong Kong (a special administrative region).
 
 The pack and the cards name no country for a city, so the additions make no administrative claim. Left
-out: Hyderabad in India (Q1361) would repeat the shipped name of Hyderabad in Pakistan. Dublin,
-Amsterdam, Athens, Lisbon, Washington and San Francisco are under the floor.
+out: Hyderabad in India (Q1361) would repeat the shipped name of Hyderabad in Pakistan. Amsterdam and
+San Francisco are under the floor.
+
+## National capitals (retrieved 2027-01-02)
+
+Wikidata Query Service, structured data under CC0, as above. The 61 ordinary capitals in the review of 2026-12-26
+(#452), approved by the owner on 2027-01-02 on the condition of a check against a second source (#151).
+
+| Retained response, unmodified | Query in `tools/places-builder/` | Bytes | Rows | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `data/wikidata-capitals-20270102.json` | `capitals.sparql` | 40,453 | 61 | `f1582e3d3be58f7702be9072b449d4c4cf9c43ff2e672c1bb5abd3ea1ef0d472` |
+| `data/wikidata-capitals-identity-20270102.json` | `capitals-identity.sparql` | 46,947 | 62 | `0c4438cfd7ebd4104b7579fb902146fe24bac52e171d0c595b245222597f3cc3` |
+
+**The check.** The list came from the capital flags of Natural Earth. The second response asks Wikidata which country
+names each item as its capital now. All 61 are confirmed: one country each, and no second capital (Greece names Athens in two statements). Managua is confirmed
+through Q131546626, the city, which Wikidata separates from Q3274, the municipality; the atlas uses Q3274, which has the
+population. The two sources place each capital within 5 km of each other. They are not fully independent: Natural
+Earth gives the Wikidata item that joins them.
+
+59 of the 61 are under one million, so they skip the floor. Like the large cities above they are outside the
+cap and displace none. Each takes its class from Natural Earth: 1, 3, 12 and 45. San José is shown as San Jose, as is the
+city in California; Find tells them apart by their coordinates. Generated `data/cities.gplc`: 384 cities, tiers 27, 45, 81
+and 231, 12,192 bytes, SHA-256 `1f2fd3df07bb1b77f12e05b7ca16d148178a0c245e4a562f431d0f5a10b28fed`. The command is the one above.
+
+The other 15 proposed places, in 13 countries with a special case, are not added. They include Amsterdam and The Hague.
 
 ## Reviewed decisions about single cities (2026-12-26)
 
 `data/city-curation.json` lists every exclusion, display name and addition described in the sections above,
-27 entries, each with its reason, where it was decided, and the label and country that the retained response
+27 entries then and 88 since the capitals, each with its reason, where it was decided, and the label and country that the retained response
 gives. They were constants in the builder before; the pack is unchanged, byte for byte. The population
 floor, the limit per country and the cuts between classes are rules, not decisions about one city, and stay
 in the builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and

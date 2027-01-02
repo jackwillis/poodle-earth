@@ -106,11 +106,24 @@ int main(int argc, char** argv) {
                         return 1;
                     const std::uint8_t first = large ? 0 : kLastLargeCityTier + 1;
                     const std::uint8_t last = large ? kLastLargeCityTier : kLastPlaceTier;
-                    std::vector<LabelCandidate> unfiltered;
+                    // Every city of these classes in view, and as many hidden ones as a batch
+                    // holds.
+                    const auto wanted = [&](std::uint32_t i) {
+                        return cities->tier(i) >= first &&
+                               cities->tier(i) <= std::min(last, max_place_tier(*camera));
+                    };
+                    std::size_t room = kMaxLabelCandidates;
                     for (std::uint32_t i = 0; i < cities->count(); ++i)
-                        if (cities->tier(i) >= first &&
-                            cities->tier(i) <= std::min(last, max_place_tier(*camera)))
+                        room -= wanted(i) && label_point(*camera, all[i].anchor) ? 1 : 0;
+                    std::vector<LabelCandidate> unfiltered;
+                    for (std::uint32_t i = 0; i < cities->count(); ++i) {
+                        if (!wanted(i))
+                            continue;
+                        const bool shown = label_point(*camera, all[i].anchor).has_value();
+                        if (shown || room > 0)
                             unfiltered.push_back(all[i]);
+                        room -= !shown && room > 0 ? 1 : 0;
+                    }
                     CHECK(unfiltered.size() <= kMaxLabelCandidates);
                     CHECK(select_place_labels(*cities, all, *camera, picked, first, last) == 0);
                     std::vector<PlacedLabel> a(kMaxPlacedLabels), b(kMaxPlacedLabels);

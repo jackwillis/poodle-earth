@@ -12,11 +12,11 @@ assert len(records)==19 and all(r[0]!=3139 for r in records)
 assert m.encode([(1,'Front',0,0,0),(2,'Back',150,0,3)],2)==(ROOT/'tests/data/places-v2.gplc').read_bytes()
 assert m.encode(records)==(ROOT/'tests/data/cities-starter19.gplc').read_bytes()
 import hashlib,json
-# The bundled pack: the capped selection below, plus the reviewed additions (#429).
+# The bundled pack: the capped selection below, plus the reviewed additions (#429) and capitals (#151).
 pack=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert m.encode(pack,2)==(ROOT/'data/cities.gplc').read_bytes()
-assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[26,42,69,186]
-assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1'
+assert len(pack)==384 and [sum(r[4]==t for r in pack) for t in range(4)]==[27,45,81,231]
+assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='1f2fd3df07bb1b77f12e05b7ca16d148178a0c245e4a562f431d0f5a10b28fed'
 # The capped selection: population >= 1,000,000, at most 30 per country, from the pinned large
 # snapshot. It is byte for byte the pack that shipped before the additions, so none was displaced.
 large=m.capped_source(ROOT/'data/wikidata-cities-large-20261102.json')
@@ -80,7 +80,7 @@ approved={65:'Los Angeles',90:'Paris',340:'Montreal',1335:'Montevideo',1348:'Kol
     1353:'Delhi',1354:'Dhaka',1486:'Buenos Aires',1741:'Vienna',1781:'Budapest',1899:'Kyiv',3616:'Tehran',
     3624:'Addis Ababa',3630:'Jakarta',3692:'Riyadh',3838:'Kinshasa',5806:'Mecca',8646:'Hong Kong',
     23430:'Ulaanbaatar',35765:'Osaka'}
-added=pack[302:]
+added=pack[302:323];capitals=pack[323:]
 assert {r[0]:r[1] for r in added}==approved and len(added)==21
 # What the additions repeat in the pack: nothing. (Names already shared by shipped cities may stay.)
 shown=[m.ascii_name(r[1]) for r in pack]
@@ -110,7 +110,7 @@ def refused(message,bindings,selected=large):
     except ValueError as e:assert message in str(e),e
     else:raise AssertionError('accepted: '+message)
 def changed(**values):return [dict(reviewed[0],**{k:{'value':v} for k,v in values.items()})]+reviewed[1:]
-assert [r[:4] for r in m.add_reviewed(large,reviewed)]==[r[:4] for r in pack]
+assert [r[:4] for r in m.add_reviewed(large,reviewed)]==[r[:4] for r in pack[:323]]
 refused('not added',changed(pop='999999'))                 # under the floor
 refused('not added',changed(item='http://www.wikidata.org/entity/Q3139')) # an excluded item
 refused('already selected',[b for b in lr if q(b)==large[0][0]])
@@ -122,6 +122,36 @@ with tempfile.TemporaryDirectory() as d:
     try:m.large_source(Path(d)/'wikidata-cities-large-20261102.json')
     except ValueError as e:assert 'reviewed hash' in str(e)
     else:raise AssertionError('changed reviewed response accepted')
+# The national capitals (#151): exactly the approved items. Wikidata names each as the only current capital of
+# one country, the one in the entry. For Managua that is the item of the city, not of the municipality.
+capital_rows=rows(m.CAPITALS_NAME)
+assert {q(b) for b in capital_rows}=={r[0] for r in capitals}=={q_ for q_,e in m.CURATION.items() if e['response']=='capitals'}
+assert len(capitals)==len(capital_rows)==61
+names_capital={}
+capital_identity_raw=(ROOT/'data/wikidata-capitals-identity-20270102.json').read_bytes()
+assert hashlib.sha256(capital_identity_raw).hexdigest()=='0c4438cfd7ebd4104b7579fb902146fe24bac52e171d0c595b245222597f3cc3'
+for b in rows('wikidata-capitals-identity-20270102.json'):
+    assert b['capital']['value']==b['item']['value']                             # no second capital
+    names_capital.setdefault(q(b),set()).add(b['country']['value'].rsplit('/',1)[1]) # Athens has two statements
+names_capital[3274]=names_capital.pop(131546626)
+assert names_capital=={q_:{e['expect']['country']} for q_,e in m.CURATION.items() if e['response']=='capitals'}
+assert len({c for (c,) in names_capital.values()})==61
+# They need no population, unlike the large cities, but a repeated name still needs a decision.
+assert sum(float(b['pop']['value'])<m.MIN_POPULATION for b in capital_rows)==59
+before=pack[:323]
+assert [r[:4] for r in m.add_reviewed(before,capital_rows,0)]==[r[:4] for r in pack]
+refused('not added',capital_rows,before)
+def repeat(change,message):
+    kept=m.CURATION;m.CURATION={**kept,3070:dict(kept[3070])};change(m.CURATION[3070])
+    try:m.add_reviewed(before,capital_rows,0)
+    except ValueError as e:assert message in str(e),e
+    else:raise AssertionError('accepted: '+message)
+    finally:m.CURATION=kept
+repeat(lambda e:e.pop('shares_name'),'repeats a name')
+repeat(lambda e:e.update(shares_name='Q60'),'repeats a name')
+try:m.add_reviewed([r for r in before if r[0]!=16553],capital_rows,0)
+except ValueError as e:assert 'shares_name had no effect' in str(e),e
+else:raise AssertionError('a useless shares_name accepted')
 # A display-name override changes the shown text of its own record and nothing else.
 bindings=__import__('json').loads((ROOT/'data/wikidata-cities-large-20261102.json').read_bytes())['results']['bindings']
 label={int(b['item']['value'].rsplit('/Q',1)[1]):b['itemLabel']['value'] for b in bindings}
@@ -198,9 +228,9 @@ assert len(loose)==m.PER_COUNTRY+3
 import copy
 curation_raw=(ROOT/'data/city-curation.json').read_bytes()
 document=json.loads(curation_raw);entries=m.read_curation(curation_raw)
-assert entries==m.CURATION and len(entries)==27
+assert entries==m.CURATION and len(entries)==88
 assert m.EXCLUDED=={3139,7473516,23696223,56037}
-assert {q for q,e in entries.items() if e['action']=='add'}==set(approved)|{64}
+assert {q for q,e in entries.items() if e['action']=='add'}==set(approved)|{64}|{r[0] for r in capitals}
 assert {q:e['instead'] for q,e in entries.items() if 'instead' in e}=={7473516:'Q1490',23696223:'Q51103',56037:'Q64'}
 def stops(message,call,*args):
     try:call(*args)
@@ -228,11 +258,13 @@ file_stops('instead',lambda d:at(d,'Q56037').update(instead='Q56037'))
 file_stops('fields',lambda d:at(d,'Q56037').update(rank_as=at(d,'Q1353')['rank_as']))
 for bad_rank in (None,{'item':'Q987','name':'New Delhi'},{'item':'Q1353','name':'Delhi','min_zoom':2.1},{'item':'Q987','name':'New Delhi','min_zoom':'2'}):
     file_stops('rank_as',lambda d:at(d,'Q1353').update(rank_as=bad_rank))
+file_stops('shares_name',lambda d:at(d,'Q3070').update(shares_name='Q3070'))
+file_stops('fields',lambda d:at(d,'Q56037').update(shares_name='Q64'))
 file_stops('instead is excluded too',lambda d:at(d,'Q56037').update(instead='Q7473516'))
 for name in ('',' Madrid','Madrid city','x'*96,7):file_stops('name',lambda d:at(d,'Q116170766').update(name=name))
 file_stops('untransliterated',lambda d:at(d,'Q116170766').update(name='\u5317\u4eac'))
 # A file that is well formed but does not fit the responses.
-responses={'starter':rows('wikidata-cities-20261101.json'),'large':lr,'include':inc,'reviewed':reviewed}
+responses={'starter':rows('wikidata-cities-20261101.json'),'large':lr,'include':inc,'reviewed':reviewed,'capitals':capital_rows}
 for response,bindings_ in responses.items():m.check_response(entries,response,bindings_)
 def entry(which,**changes):
     d=copy.deepcopy(document);at(d,which).update(changes);return m.read_curation(json.dumps(d).encode())
