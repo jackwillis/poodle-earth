@@ -1,0 +1,6258 @@
+{
+ "schema": 1,
+ "status": "proposed for owner review; no entry is approved",
+ "source_sha256": "cd149186f03d2603e0410da399b980a4357d0ac32d3a2305a49ed3dffcc41d7b",
+ "summary": {
+  "mapped_countries": 177,
+  "kinds": {
+   "ordinary": 146,
+   "special": 31
+  },
+  "proposed": 76,
+  "proposed_countries": 74,
+  "proposed_under_one_million": 54,
+  "roles": {
+   "multiple-function": 6,
+   "national": 70
+  },
+  "held": 20,
+  "countries_without_a_shown_or_proposed_place": [
+   "Western Sahara",
+   "Falkland Islands",
+   "Greenland",
+   "French Southern and Antarctic Lands",
+   "Puerto Rico",
+   "Equatorial Guinea",
+   "Palestine",
+   "New Caledonia",
+   "Antarctica",
+   "Northern Cyprus"
+  ]
+ },
+ "countries": [
+  {
+   "country": "Afghanistan",
+   "code": "AFG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kabul"
+   ],
+   "places": [
+    {
+     "name": "Kabul",
+     "item": "Q5838",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151561",
+     "basis_sha256": "ab62e35d342a11c628da934ad586038f89dcea5236a6af62c5fd321e22133763",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3277000,
+     "under_one_million": false,
+     "position": [
+      69.1813,
+      34.5186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Albania",
+   "code": "ALB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Tirana",
+     "item": "Q19689",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151117",
+     "basis_sha256": "ab865dce50bc8c4d424420085327b8815da60bc2a4d582b8b5027529b009b177",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 895350,
+     "under_one_million": true,
+     "position": [
+      19.8189,
+      41.3275
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Algeria",
+   "code": "DZA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Algiers"
+   ],
+   "places": [
+    {
+     "name": "Algiers",
+     "item": "Q3561",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151471",
+     "basis_sha256": "ada7f7b498f33a31fd72057fbe3b2957fefea4edbfb29b38e07e0bd3561d94c6",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3354000,
+     "under_one_million": false,
+     "position": [
+      3.0486,
+      36.765
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Angola",
+   "code": "AGO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Luanda"
+   ],
+   "places": [
+    {
+     "name": "Luanda",
+     "item": "Q3897",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151469",
+     "basis_sha256": "55396229151060b49668eb12517df0c0e08521efa7cc92663c358afb6902adfb",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 5172900,
+     "under_one_million": false,
+     "position": [
+      13.2325,
+      -8.8363
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Antarctica",
+   "code": "ATA",
+   "kind": "special",
+   "note": "Research stations only.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": []
+  },
+  {
+   "country": "Argentina",
+   "code": "ARG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Buenos Aires"
+   ],
+   "places": [
+    {
+     "name": "Buenos Aires",
+     "item": "Q1486",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151559",
+     "basis_sha256": "73842047e88f6408c9e6b633308d796c179c57f4e4d2ba90d20a96ce2ecd7afa",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 12795000,
+     "under_one_million": false,
+     "position": [
+      -58.4325,
+      -34.6107
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Armenia",
+   "code": "ARM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Yerevan"
+   ],
+   "places": [
+    {
+     "name": "Yerevan",
+     "item": "Q1953",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151119",
+     "basis_sha256": "627b0438a8badb04dcce9ec92f4fee2c5b9537bb4946d7df80a6dd9819171731",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1102000,
+     "under_one_million": false,
+     "position": [
+      44.5116,
+      40.1831
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Australia",
+   "code": "AUS",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Canberra",
+     "item": "Q3114",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151161",
+     "basis_sha256": "35fd8123ab7fac06b4c18dc89c4fac7b1311ee8132cc76453fdd1a3b863e893c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 327700,
+     "under_one_million": true,
+     "position": [
+      149.129,
+      -35.283
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Austria",
+   "code": "AUT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Vienna"
+   ],
+   "places": [
+    {
+     "name": "Vienna",
+     "item": "Q1741",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151563",
+     "basis_sha256": "97091f6d35a7e669e19696dedf98365aef35aae609eb08142cb391df335cd40b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2400000,
+     "under_one_million": false,
+     "position": [
+      16.3647,
+      48.202
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Azerbaijan",
+   "code": "AZE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Baku"
+   ],
+   "places": [
+    {
+     "name": "Baku",
+     "item": "Q9248",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151123",
+     "basis_sha256": "bac641d05799c6cfcfa6e605529f4aa83c8fff68b20f72488c6c3be7d1b45d7d",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2122300,
+     "under_one_million": false,
+     "position": [
+      49.8603,
+      40.3972
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Bangladesh",
+   "code": "BGD",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Dhaka"
+   ],
+   "places": [
+    {
+     "name": "Dhaka",
+     "item": "Q1354",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151467",
+     "basis_sha256": "1a9f2a4636a7bb58ccc1f55beb0cae98e1c91ebf0d178750fd14da88e1f31ed8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 12797394,
+     "under_one_million": false,
+     "position": [
+      90.4066,
+      23.725
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Belarus",
+   "code": "BLR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Minsk"
+   ],
+   "places": [
+    {
+     "name": "Minsk",
+     "item": "Q2280",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151149",
+     "basis_sha256": "4cd2e0e420253c0a9baf481582d51758a2064e3291c624118efddf88838abec5",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1805000,
+     "under_one_million": false,
+     "position": [
+      27.5647,
+      53.9019
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Belgium",
+   "code": "BEL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Brussels",
+     "item": "Q239",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151465",
+     "basis_sha256": "ccc4b14675bcee1edbf2e5dd8fcc7bb21a0e481024df5abcb715c041afe00e06",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1743000,
+     "under_one_million": false,
+     "position": [
+      4.3314,
+      50.8353
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Belize",
+   "code": "BLZ",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Belmopan",
+     "item": "Q3043",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151109",
+     "basis_sha256": "faabe000b9548f5b38b62893d309fd98b576e8bf1f4d35f2875e1999fe6ab9ca",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 15220,
+     "under_one_million": true,
+     "position": [
+      -88.7671,
+      17.252
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Benin",
+   "code": "BEN",
+   "kind": "special",
+   "note": "Porto-Novo is the official capital; Cotonou, within 30 km and larger, is the seat of government. The source flags only Cotonou. Which one to show is an editorial choice.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Cotonou",
+     "item": "Q43595",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159151141",
+     "basis_sha256": "a103a4dfc4fdfcd2d0be734f40276e8d8ee8c4dc361a0d12686044bba10a519a",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "De facto, admin"
+     },
+     "natural_earth_population": 762000,
+     "under_one_million": true,
+     "position": [
+      2.4044,
+      6.363
+     ],
+     "checks": []
+    },
+    {
+     "name": "Porto-Novo",
+     "item": "Q3799",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150345",
+     "basis_sha256": "6890bbee270f555013749614c6ef13661dd0e639f563c1348b946b25155df644",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Official capita"
+     },
+     "natural_earth_population": 300000,
+     "under_one_million": true,
+     "position": [
+      2.6166,
+      6.4833
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Bhutan",
+   "code": "BTN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Thimphu",
+     "item": "Q9270",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151151",
+     "basis_sha256": "462dcbb6a7491657756d527b573ad072ef54ff37f29548fb4e63a6daacf18295",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 98676,
+     "under_one_million": true,
+     "position": [
+      89.639,
+      27.473
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Bolivia",
+   "code": "BOL",
+   "kind": "special",
+   "note": "Sucre is the constitutional capital; La Paz is the seat of government.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Sucre",
+     "item": "Q2907",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151095",
+     "basis_sha256": "04c8a9359bbcecac1b664671fac8067c2300aa9b08d1d1142f5c81425331d372",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Official (const"
+     },
+     "natural_earth_population": 224838,
+     "under_one_million": true,
+     "position": [
+      -65.2595,
+      -19.041
+     ],
+     "checks": []
+    },
+    {
+     "name": "La Paz",
+     "item": "Q1491",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159151133",
+     "basis_sha256": "f2cecba7726a4dff47d5e84182ff75807f276f7070298728ec9bc2d305904e45",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Administrative"
+     },
+     "natural_earth_population": 1590000,
+     "under_one_million": false,
+     "position": [
+      -68.1519,
+      -16.496
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Bosnia and Herzegovina",
+   "code": "BIH",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Sarajevo",
+     "item": "Q11194",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151177",
+     "basis_sha256": "296f445489b1bb10d64a0456940ca89e9ba6b99f0d13945d844ee36c980e00c3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 696731,
+     "under_one_million": true,
+     "position": [
+      18.383,
+      43.85
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Botswana",
+   "code": "BWA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Gaborone",
+     "item": "Q3919",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151153",
+     "basis_sha256": "eba70e47a69123a2a385ce3777fdfe2afafee958c5eaae1f70354f1b12cf1e87",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 208411,
+     "under_one_million": true,
+     "position": [
+      25.9119,
+      -24.6463
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Brazil",
+   "code": "BRA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Brasilia"
+   ],
+   "places": [
+    {
+     "name": "Brasília",
+     "item": "Q2844",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151443",
+     "basis_sha256": "4835f84561fa0a0f3665cc426e35afc07d2e8ffd970f7e581a6ccef8198d418f",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3716996,
+     "under_one_million": false,
+     "position": [
+      -47.918,
+      -15.7814
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Brunei",
+   "code": "BRN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bandar Seri Begawan",
+     "item": "Q9279",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151083",
+     "basis_sha256": "8a194ac07b743e0e7f2cc43c1f1c1c015d99f0c4fa7edb1e2077e92737803b5c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 296500,
+     "under_one_million": true,
+     "position": [
+      114.9333,
+      4.8833
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Bulgaria",
+   "code": "BGR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Sofia",
+     "item": "Q472",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151147",
+     "basis_sha256": "74d4bc5abb65257ed56795e24b3aace7c0b7fda8b85d1bc4096931732a2c9803",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1185000,
+     "under_one_million": false,
+     "position": [
+      23.3147,
+      42.6853
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Burkina Faso",
+   "code": "BFA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Ouagadougou"
+   ],
+   "places": [
+    {
+     "name": "Ouagadougou",
+     "item": "Q3777",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151173",
+     "basis_sha256": "402b0e6b7bc8a1a26ed7a99b2068ddb377d2756f975676036985195bfad52720",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1149000,
+     "under_one_million": false,
+     "position": [
+      -1.5267,
+      12.3723
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Burundi",
+   "code": "BDI",
+   "kind": "special",
+   "note": "The source flags Bujumbura and gives Gitega no flag. Parliament made Gitega the political capital on 2019-01-16. Bujumbura is the economic capital and the larger city: include it as a city, if wanted, not as the capital.",
+   "evidence": [
+    "https://en.wikipedia.org/wiki/Gitega",
+    "https://www.theeastafrican.co.ke/tea/news/east-africa/burundi-names-gitega-as-new-capital-1409084"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Gitega",
+     "item": "Q167551",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159146001",
+     "basis_sha256": "dc306548d565f59c19f7e87c16a3273485cfef6ec993fbb1914f6f72415c731a",
+     "source_claim": {
+      "FEATURECLA": "Admin-1 capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 23167,
+     "under_one_million": true,
+     "position": [
+      29.8436,
+      -3.426
+     ],
+     "checks": []
+    },
+    {
+     "name": "Bujumbura",
+     "item": "Q3854",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150427",
+     "basis_sha256": "6cfebd5cd1a430603e92c13b36bd28db9434248d0979121e1ab56aab70ad61cf",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 331700,
+     "under_one_million": true,
+     "position": [
+      29.36,
+      -3.3761
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Cambodia",
+   "code": "KHM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Phnom Penh"
+   ],
+   "places": [
+    {
+     "name": "Phnom Penh",
+     "item": "Q1850",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151127",
+     "basis_sha256": "31da3974e8652e461c9df320be750fbac30ebfc932fb4f2593a0de8575748b17",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1466000,
+     "under_one_million": false,
+     "position": [
+      104.9147,
+      11.552
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Cameroon",
+   "code": "CMR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Yaounde"
+   ],
+   "places": [
+    {
+     "name": "Yaoundé",
+     "item": "Q3808",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151115",
+     "basis_sha256": "13a399ca93040662746dcb3d70dd28c7bf4b5e10e0337d1a41ceb8a7dc93bc9a",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1611000,
+     "under_one_million": false,
+     "position": [
+      11.5147,
+      3.8686
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Canada",
+   "code": "CAN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Ottawa"
+   ],
+   "places": [
+    {
+     "name": "Ottawa",
+     "item": "Q1930",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151059",
+     "basis_sha256": "bf2b60ecb08b19a9437883c90fb7ae52fc23a0a1a1fb0b65f74ee9f0e2e004de",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1145000,
+     "under_one_million": false,
+     "position": [
+      -75.702,
+      45.4186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Central African Republic",
+   "code": "CAF",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bangui",
+     "item": "Q3832",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151111",
+     "basis_sha256": "2e9998b01bd5df80bbc6f888952e81048b698bbbb809b40e82745319780d80c4",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 831925,
+     "under_one_million": true,
+     "position": [
+      18.5583,
+      4.3666
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Chad",
+   "code": "TCD",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "N'Djamena"
+   ],
+   "places": [
+    {
+     "name": "N'Djamena",
+     "item": "Q3659",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150863",
+     "basis_sha256": "882f6636cbe672aa461794f40333741a8b8369281ca9b5586f17a7a959fb0153",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 989000,
+     "under_one_million": true,
+     "position": [
+      15.0472,
+      12.115
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Chile",
+   "code": "CHL",
+   "kind": "special",
+   "note": "Valparaíso is the seat of the legislature only. Santiago is already shown.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Santiago"
+   ],
+   "places": [
+    {
+     "name": "Valparaíso",
+     "item": "Q33986",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150931",
+     "basis_sha256": "07505f05c08a3c9beb3d0e158167ffb0e0ffd28f0cd9836d90fc3801326ce704",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Legislative cap"
+     },
+     "natural_earth_population": 854000,
+     "under_one_million": true,
+     "position": [
+      -71.617,
+      -33.0477
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "China",
+   "code": "CHN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Beijing"
+   ],
+   "places": [
+    {
+     "name": "Beijing",
+     "item": "Q956",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151595",
+     "basis_sha256": "b00595c9e0a2045b7f99cdb9e651e20701bdc5ba5a409a6c1b7358de8cd76983",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 11106000,
+     "under_one_million": false,
+     "position": [
+      116.3942,
+      39.9017
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Colombia",
+   "code": "COL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Bogota"
+   ],
+   "places": [
+    {
+     "name": "Bogotá",
+     "item": "Q2841",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151601",
+     "basis_sha256": "ace0cc2bf5e960b254bcf5be0dc0804f4647e80d3ddc5948ecb9a8732d8dd25e",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 7772000,
+     "under_one_million": false,
+     "position": [
+      -74.0853,
+      4.5984
+     ],
+     "checks": [
+      "names differ: 'Bogota', English 'Bogotá'"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Costa Rica",
+   "code": "CRI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "San José",
+     "item": "Q3070",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150849",
+     "basis_sha256": "2f3f6ba9820d497fa7d3789b189d59476b8c8413d5cf5c5c6abc41e40b79e4bd",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1284000,
+     "under_one_million": false,
+     "position": [
+      -84.0788,
+      9.9304
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Croatia",
+   "code": "HRV",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Zagreb",
+     "item": "Q1435",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150875",
+     "basis_sha256": "1c7ed4e6e6c917197fcc4b9bff00f647f9613da8fc857e29ed4bca779b5acf99",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 722526,
+     "under_one_million": true,
+     "position": [
+      16.0,
+      45.8
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Cuba",
+   "code": "CUB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Havana"
+   ],
+   "places": [
+    {
+     "name": "Havana",
+     "item": "Q1563",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151347",
+     "basis_sha256": "c65a42915d959c14beb2db1b9132549e35b10a2ee0aa78253df395e4260bc30b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2174000,
+     "under_one_million": false,
+     "position": [
+      -82.3661,
+      23.1339
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Cyprus",
+   "code": "CYP",
+   "kind": "special",
+   "note": "The source calls Nicosia the capital of both sides. On the coarse map its dot falls inside the shape drawn for Northern Cyprus, so a reader who clicks beside it gets that name.",
+   "evidence": [
+    "source field CAPIN",
+    "source position"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Nicosia",
+     "item": "Q3856",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151209",
+     "basis_sha256": "1dda7093624f87f43d68e397401377d888a26d509ad0fdb6866a123613129231",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Capital of both"
+     },
+     "natural_earth_population": 224300,
+     "under_one_million": true,
+     "position": [
+      33.3666,
+      35.1667
+     ],
+     "checks": [
+      "the dot falls inside CYN"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Czechia",
+   "code": "CZE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Prague"
+   ],
+   "places": [
+    {
+     "name": "Prague",
+     "item": "Q1085",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151359",
+     "basis_sha256": "65db56c0a2205b7ff76a5a7aedefe03b8f3cfbf9def452542df3476ea6f04eba",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1162000,
+     "under_one_million": false,
+     "position": [
+      14.4229,
+      50.087
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Democratic Republic of the Congo",
+   "code": "COD",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kinshasa"
+   ],
+   "places": [
+    {
+     "name": "Kinshasa",
+     "item": "Q3838",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151539",
+     "basis_sha256": "6111fd8265a7a39d70ace59685c86705fbb0627c00ba41a31cac5cdd6d8e4928",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 7843000,
+     "under_one_million": false,
+     "position": [
+      15.313,
+      -4.3278
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Denmark",
+   "code": "DNK",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Copenhagen",
+     "item": "Q1748",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151437",
+     "basis_sha256": "a1c939c54a3c3cd7b3b2b2cee40aa41caf65920c246c343b0e9775b30692baa2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1085000,
+     "under_one_million": false,
+     "position": [
+      12.5615,
+      55.6805
+     ],
+     "checks": [
+      "names differ: 'København', English 'Copenhagen'"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Djibouti",
+   "code": "DJI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Djibouti",
+     "item": "Q3604",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149869",
+     "basis_sha256": "de785cf5b54e7507480459ba91f3eab7be8b9157d76557d03a4d1d0eaf2f4421",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 923000,
+     "under_one_million": true,
+     "position": [
+      43.148,
+      11.595
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Dominican Republic",
+   "code": "DOM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Santo Domingo"
+   ],
+   "places": [
+    {
+     "name": "Santo Domingo",
+     "item": "Q34820",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151401",
+     "basis_sha256": "c27e9da728656d80df8c37b71d7e68b796a2121ab2bc3e47436a42a134cdfc33",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2154000,
+     "under_one_million": false,
+     "position": [
+      -69.9297,
+      18.4707
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "East Timor",
+   "code": "TLS",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Dili",
+     "item": "Q9310",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150577",
+     "basis_sha256": "c300ef9130374df94e38aef94257ef6d286b41949ffb9b41ead5961097d48c3b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 234331,
+     "under_one_million": true,
+     "position": [
+      125.5795,
+      -8.5594
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ecuador",
+   "code": "ECU",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Quito"
+   ],
+   "places": [
+    {
+     "name": "Quito",
+     "item": "Q2900",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150847",
+     "basis_sha256": "50ecce217ae4bedb7df80cc63ded65f54bbfae970719c8d71215f006ef03d2ae",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1701000,
+     "under_one_million": false,
+     "position": [
+      -78.502,
+      -0.213
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Egypt",
+   "code": "EGY",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Cairo"
+   ],
+   "places": [
+    {
+     "name": "Cairo",
+     "item": "Q85",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151603",
+     "basis_sha256": "8a0dfaa5493008657a1d7abe761cfd500f14a35261a617cea4c592061f890b0b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 11893000,
+     "under_one_million": false,
+     "position": [
+      31.248,
+      30.0519
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "El Salvador",
+   "code": "SLV",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "San Salvador",
+     "item": "Q3110",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150853",
+     "basis_sha256": "049a789bd5aa12b7df4a97150f043f6378b748059d083a86e04ec1ef4147d152",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1433000,
+     "under_one_million": false,
+     "position": [
+      -89.2156,
+      13.7033
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Equatorial Guinea",
+   "code": "GNQ",
+   "kind": "special",
+   "note": "A decree of 2026-01-02 declares Ciudad de la Paz the capital in place of Malabo. The pinned source does not have that city, and the government's move was still under way in the reports found. Needs current evidence and a new source record.",
+   "evidence": [
+    "https://www.africanews.com/2026/01/05/equatorial-guinea-relocates-capital/",
+    "https://en.wikipedia.org/wiki/Ciudad_de_la_Paz"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Malabo",
+     "item": "Q3818",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150867",
+     "basis_sha256": "97526416b8390184736a90ad5bb63db5a22a1b3190b627cdd4bad12adc34d250",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 155963,
+     "under_one_million": true,
+     "position": [
+      8.7833,
+      3.75
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Eritrea",
+   "code": "ERI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Asmara",
+     "item": "Q3642",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150873",
+     "basis_sha256": "ee3900f47bf90ab76bcc7921e35ffd4572b775776c7ad17b74ab24dba0756642",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 620802,
+     "under_one_million": true,
+     "position": [
+      38.9333,
+      15.3333
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Estonia",
+   "code": "EST",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Tallinn",
+     "item": "Q1770",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150877",
+     "basis_sha256": "a20303600eb3c0c8cb204122ad28582af75141696d67e7acf96f9365c264b744",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 394024,
+     "under_one_million": true,
+     "position": [
+      24.728,
+      59.4339
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ethiopia",
+   "code": "ETH",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Addis Ababa"
+   ],
+   "places": [
+    {
+     "name": "Addis Ababa",
+     "item": "Q3624",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151549",
+     "basis_sha256": "b2d58e63e4f947f98cf53c9c4b52e11d5f63ead257a7146e660f5dc545e6aaf4",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3100000,
+     "under_one_million": false,
+     "position": [
+      38.6981,
+      9.0353
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Falkland Islands",
+   "code": "FLK",
+   "kind": "special",
+   "note": "Seat of a disputed territory.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Stanley",
+     "item": "Q12245",
+     "decision": "hold",
+     "role": "territorial",
+     "source_id": "1159151183",
+     "basis_sha256": "01d55c2f900b35d1541bf2321d7869dc760b61b7a95c47ad1969951e4fc00d98",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 region capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2213,
+     "under_one_million": true,
+     "position": [
+      -57.85,
+      -51.7
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Fiji",
+   "code": "FJI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Suva",
+     "item": "Q38807",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150917",
+     "basis_sha256": "db6b7c48f46c5eec677689644b6fddfc5ec478b81fafe2b2d6a5d38c884a0538",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 175399,
+     "under_one_million": true,
+     "position": [
+      178.4417,
+      -18.133
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Finland",
+   "code": "FIN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Helsinki",
+     "item": "Q1757",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151419",
+     "basis_sha256": "3c399a869ba79139c5e6dfd57cd8865000f467d22cbda7660bb56a9549e58fd6",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1115000,
+     "under_one_million": false,
+     "position": [
+      24.9325,
+      60.1638
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "France",
+   "code": "FRA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Paris"
+   ],
+   "places": [
+    {
+     "name": "Paris",
+     "item": "Q90",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151613",
+     "basis_sha256": "f4f15d37b25e9928d29da78197c9426000854ba27d525f5590c0595af69da775",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 9904000,
+     "under_one_million": false,
+     "position": [
+      2.353,
+      48.8581
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "French Southern and Antarctic Lands",
+   "code": "ATF",
+   "kind": "special",
+   "note": "No permanent settlement in the source.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": []
+  },
+  {
+   "country": "Gabon",
+   "code": "GAB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Libreville",
+     "item": "Q3825",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150913",
+     "basis_sha256": "e53b72aa9d62c298ec7776e0d2585ec7a6cfbd360de3b7717b2d77fcc5d93b01",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 578156,
+     "under_one_million": true,
+     "position": [
+      9.458,
+      0.3854
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Gambia",
+   "code": "GMB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Banjul",
+     "item": "Q3726",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149997",
+     "basis_sha256": "6e0d392463c445f5ce8c84680c4f4864390a405315df0ea5f086ff6223d29788",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 43094,
+     "under_one_million": true,
+     "position": [
+      -16.5917,
+      13.4539
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Georgia",
+   "code": "GEO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Tbilisi"
+   ],
+   "places": [
+    {
+     "name": "Tbilisi",
+     "item": "Q994",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150961",
+     "basis_sha256": "907fb62f8c4d056fc1897077bb44b0e459e1ab5a7587a7fe2dbc2f8739b6e4ea",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1100000,
+     "under_one_million": false,
+     "position": [
+      44.7888,
+      41.727
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Germany",
+   "code": "DEU",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Berlin"
+   ],
+   "places": [
+    {
+     "name": "Berlin",
+     "item": "Q64",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151529",
+     "basis_sha256": "4c3294aed75df8355e97daed2d19c5c43e8665b59a740beff047d56f2dcc5049",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3406000,
+     "under_one_million": false,
+     "position": [
+      13.3996,
+      52.5238
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ghana",
+   "code": "GHA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Accra"
+   ],
+   "places": [
+    {
+     "name": "Accra",
+     "item": "Q3761",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151403",
+     "basis_sha256": "c17f1554ee0cd0ace792af7e3c48dd3a16e6e1716941111d25d22c9540f54651",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2121000,
+     "under_one_million": false,
+     "position": [
+      -0.2187,
+      5.552
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Greece",
+   "code": "GRC",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Athens",
+     "item": "Q1524",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151545",
+     "basis_sha256": "abd09cd730f3811b0a3a102fca4e7b4c760c5b9f03f71552d061422a86ed0bdc",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3242000,
+     "under_one_million": false,
+     "position": [
+      23.7314,
+      37.9853
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Greenland",
+   "code": "GRL",
+   "kind": "special",
+   "note": "Seat of a self-governing territory. It would put a city on the largest empty area of the map.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Nuuk",
+     "item": "Q226",
+     "decision": "hold",
+     "role": "territorial",
+     "source_id": "1159150939",
+     "basis_sha256": "982c83f31283ea2772d78515588b461957b6ae7ab4faaf8ad46115779451c0ef",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 region capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 14798,
+     "under_one_million": true,
+     "position": [
+      -51.7327,
+      64.1983
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Guatemala",
+   "code": "GTM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Guatemala City",
+     "item": "Q1555",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150909",
+     "basis_sha256": "b87d9d22d1dff360d6c853a38037c3ee8790ddb4e2b0f0671edd732aab6d56f3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1024000,
+     "under_one_million": false,
+     "position": [
+      -90.5289,
+      14.6231
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Guinea",
+   "code": "GIN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Conakry"
+   ],
+   "places": [
+    {
+     "name": "Conakry",
+     "item": "Q3733",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150997",
+     "basis_sha256": "5f871991c5890369d5924418a8309479d5953e1a11d752e218a1d99a7ddbaceb",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1494000,
+     "under_one_million": false,
+     "position": [
+      -13.6822,
+      9.5335
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Guinea-Bissau",
+   "code": "GNB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bissau",
+     "item": "Q3739",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150803",
+     "basis_sha256": "89b3e108c9eb59723fdf820dee653371ad1198352fa74403f0d301f6847d5d03",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 403339,
+     "under_one_million": true,
+     "position": [
+      -15.5984,
+      11.865
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Guyana",
+   "code": "GUY",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Georgetown",
+     "item": "Q10717",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150585",
+     "basis_sha256": "75f30282e681e81ab6b7e60980b6a4e3030530e9775482a4dd7fd99787e19bd8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 264350,
+     "under_one_million": true,
+     "position": [
+      -58.167,
+      6.802
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Haiti",
+   "code": "HTI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Port-au-Prince",
+     "item": "Q34261",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150589",
+     "basis_sha256": "457f60ad09cfe2fa06c7da4dc21664f941d6b9ed45785e2cbd05d23444d66571",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1998000,
+     "under_one_million": false,
+     "position": [
+      -72.338,
+      18.543
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Honduras",
+   "code": "HND",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Tegucigalpa"
+   ],
+   "places": [
+    {
+     "name": "Tegucigalpa",
+     "item": "Q3238",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150583",
+     "basis_sha256": "589717be7df75613de93265cfb5af2046bb755636620baf3c4e49c20b9cd84dd",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 946000,
+     "under_one_million": true,
+     "position": [
+      -87.2195,
+      14.104
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Hungary",
+   "code": "HUN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Budapest"
+   ],
+   "places": [
+    {
+     "name": "Budapest",
+     "item": "Q1781",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151257",
+     "basis_sha256": "65701b5a60a9cb3d0042ab6f6978784769f2709439a25c5ce344d1ac7ffdd3e0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1679000,
+     "under_one_million": false,
+     "position": [
+      19.0814,
+      47.502
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Iceland",
+   "code": "ISL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Reykjavík",
+     "item": "Q1764",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150587",
+     "basis_sha256": "1261d2c44d0fe484df73fcd2b45edfa558eb2d86f2cfdea04e7a12d8ddc48ef2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 166212,
+     "under_one_million": true,
+     "position": [
+      -21.9365,
+      64.1435
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "India",
+   "code": "IND",
+   "kind": "special",
+   "note": "New Delhi is a district of Delhi, which is already shown 8 km away. A second dot would show one settlement twice.",
+   "evidence": [
+    "source position"
+   ],
+   "already_shown": [
+    "Delhi"
+   ],
+   "places": [
+    {
+     "name": "New Delhi",
+     "item": "Q987",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159151541",
+     "basis_sha256": "97577fc63a3cf43df88989971317b32c294f04f23d2c3f2f0c87c286cba6de34",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 317797,
+     "under_one_million": true,
+     "position": [
+      77.2,
+      28.6
+     ],
+     "checks": [
+      "8 km from Delhi, already shown"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Indonesia",
+   "code": "IDN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Jakarta"
+   ],
+   "places": [
+    {
+     "name": "Jakarta",
+     "item": "Q3630",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151599",
+     "basis_sha256": "28c1a47b7c4e0a1bfc89d74775b969c7778f50061b94eaf4873e12beff1f2be5",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 9125000,
+     "under_one_million": false,
+     "position": [
+      106.8275,
+      -6.1725
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Iran",
+   "code": "IRN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Tehran"
+   ],
+   "places": [
+    {
+     "name": "Tehran",
+     "item": "Q3616",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151551",
+     "basis_sha256": "e9487d2a9d7b6ef50d9e5c0cdd1657df6b71cc87eb12f7a3116e45db345f6cb6",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 7873000,
+     "under_one_million": false,
+     "position": [
+      51.4224,
+      35.6739
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Iraq",
+   "code": "IRQ",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Baghdad"
+   ],
+   "places": [
+    {
+     "name": "Baghdad",
+     "item": "Q1530",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151547",
+     "basis_sha256": "02a858b79a5724cdea64a1d44796917ffc19ba8d82327866e9e393b4b83452c2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 5054000,
+     "under_one_million": false,
+     "position": [
+      44.3919,
+      33.3406
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ireland",
+   "code": "IRL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Dublin",
+     "item": "Q1761",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151309",
+     "basis_sha256": "6f161d1af9cb26d55af3cba6861bb7b45cec4f75ee9d7a594f829fab54864462",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1059000,
+     "under_one_million": false,
+     "position": [
+      -6.257,
+      53.3467
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Israel",
+   "code": "ISR",
+   "kind": "special",
+   "note": "Jerusalem is already shown as a city. Whether to mark any city here as a capital is a separate political choice for the owner.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Jerusalem"
+   ],
+   "places": [
+    {
+     "name": "Tel Aviv",
+     "item": "Q33935",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159151417",
+     "basis_sha256": "d01e47f2fe9f044c1c65880f3cbc4bd0a98897a419820209494a48dc1cee5ee4",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "While Jerulsale"
+     },
+     "natural_earth_population": 3112000,
+     "under_one_million": false,
+     "position": [
+      34.7681,
+      32.0819
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Italy",
+   "code": "ITA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Rome"
+   ],
+   "places": [
+    {
+     "name": "Rome",
+     "item": "Q220",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151593",
+     "basis_sha256": "07a4173a61dcb9c2c967f3f67553a91ad5a180da472fe6f0e0a0afd69c5158a3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3339000,
+     "under_one_million": false,
+     "position": [
+      12.4813,
+      41.8979
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ivory Coast",
+   "code": "CIV",
+   "kind": "special",
+   "note": "Yamoussoukro is the official capital. Abidjan, already shown, keeps much of the government.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Abidjan"
+   ],
+   "places": [
+    {
+     "name": "Yamoussoukro",
+     "item": "Q3768",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150999",
+     "basis_sha256": "fa67cd9cc9da273ce44043a4f71ce2a6a17ac4673800b09b2a19545186f51e76",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "1",
+      "CAPIN": "Official capita"
+     },
+     "natural_earth_population": 206499,
+     "under_one_million": true,
+     "position": [
+      -5.2755,
+      6.8184
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Jamaica",
+   "code": "JAM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Kingston",
+     "item": "Q34692",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150855",
+     "basis_sha256": "abc6e4c33864fa3a81ce872ad24d3dc6ecaf38b37b0b0b1d305977757ab1d0f8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 937700,
+     "under_one_million": true,
+     "position": [
+      -76.7674,
+      17.9771
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Japan",
+   "code": "JPN",
+   "kind": "special",
+   "note": "Tokyo is the capital and is already shown, as is Kyoto, which the source lists as an alternative.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Tokyo"
+   ],
+   "places": [
+    {
+     "name": "Tokyo",
+     "item": "Q1490",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151609",
+     "basis_sha256": "16c84f7fa4a851017d5f05ccf85ad9334b66a58413723f547bc7c1c58c67f3e4",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "De facto capita"
+     },
+     "natural_earth_population": 35676000,
+     "under_one_million": false,
+     "position": [
+      139.7495,
+      35.687
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Jordan",
+   "code": "JOR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Amman"
+   ],
+   "places": [
+    {
+     "name": "Amman",
+     "item": "Q3805",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150807",
+     "basis_sha256": "9ed435c18128c35f6ba1041e5ec0f855fb87d22d50476f15911326c6464980ac",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1060000,
+     "under_one_million": false,
+     "position": [
+      35.9314,
+      31.952
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Kazakhstan",
+   "code": "KAZ",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Astana"
+   ],
+   "places": [
+    {
+     "name": "Nur-Sultan",
+     "item": "Q1520",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150965",
+     "basis_sha256": "4ca073882ef9edac8b11708f519f2dc42faa35ffd4083ed29642135372b76073",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 345604,
+     "under_one_million": true,
+     "position": [
+      71.4278,
+      51.1811
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Kenya",
+   "code": "KEN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Nairobi"
+   ],
+   "places": [
+    {
+     "name": "Nairobi",
+     "item": "Q3870",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151597",
+     "basis_sha256": "b1663b8a862677af0590c1ceecfe5f16817eaeee3272120df42e5638275fd808",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3010000,
+     "under_one_million": false,
+     "position": [
+      36.8147,
+      -1.2814
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Kosovo",
+   "code": "KOS",
+   "kind": "special",
+   "note": "Kosovo's status is disputed. The atlas already draws and names it, following the source; adding Pristina takes no further position.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Pristina",
+     "item": "Q25270",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149757",
+     "basis_sha256": "e883fffcc5eb26a90608e3142ca7c26665b7e957ded1db81d35f01982bfa47fc",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 465186,
+     "under_one_million": true,
+     "position": [
+      21.166,
+      42.6667
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Kuwait",
+   "code": "KWT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kuwait City"
+   ],
+   "places": [
+    {
+     "name": "Kuwait City",
+     "item": "Q35178",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151361",
+     "basis_sha256": "56f9c519e194a1a0afb21bb6e1e4a62ec5270dc76a351016f19da47863609cd3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2063000,
+     "under_one_million": false,
+     "position": [
+      47.9764,
+      29.3717
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Kyrgyzstan",
+   "code": "KGZ",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Bishkek"
+   ],
+   "places": [
+    {
+     "name": "Bishkek",
+     "item": "Q9361",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150813",
+     "basis_sha256": "592fd26222a59febe25806f412ee68bb6ba3989de66ea17fdc512d51e0e90215",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 837000,
+     "under_one_million": true,
+     "position": [
+      74.5833,
+      42.875
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Laos",
+   "code": "LAO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Vientiane",
+     "item": "Q9326",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150991",
+     "basis_sha256": "ba414dd3333339c50099592ec4ad925c1b64f95af9627d36a08d7ba6c342b5ad",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 754000,
+     "under_one_million": true,
+     "position": [
+      102.6,
+      17.9667
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Latvia",
+   "code": "LVA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Riga",
+     "item": "Q1773",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150811",
+     "basis_sha256": "8861d55723b2ca4fc30114e7410aba93fd4e535b05429f26328723432d29cc4e",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 742572,
+     "under_one_million": true,
+     "position": [
+      24.1,
+      56.95
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Lebanon",
+   "code": "LBN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Beirut"
+   ],
+   "places": [
+    {
+     "name": "Beirut",
+     "item": "Q3820",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150957",
+     "basis_sha256": "2bd69948f13900b8e8bfd1fdb0314cdae30c868da43ecb59ad5c596a43173db8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1846000,
+     "under_one_million": false,
+     "position": [
+      35.5078,
+      33.8739
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Lesotho",
+   "code": "LSO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Maseru",
+     "item": "Q3909",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150831",
+     "basis_sha256": "32fd9461b4cb8a5b5a76a6f5763dddcea143f4fe06ad897e67132cb32bf1f805",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 361324,
+     "under_one_million": true,
+     "position": [
+      27.4833,
+      -29.3167
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Liberia",
+   "code": "LBR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Monrovia"
+   ],
+   "places": [
+    {
+     "name": "Monrovia",
+     "item": "Q3748",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151311",
+     "basis_sha256": "17dc24fe8eb35915e6e84b9b0f73e47db4593654d83782d3797f894e8c3d5d2c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1041000,
+     "under_one_million": false,
+     "position": [
+      -10.7997,
+      6.3146
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Libya",
+   "code": "LBY",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Tripoli"
+   ],
+   "places": [
+    {
+     "name": "Tripoli",
+     "item": "Q3579",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151415",
+     "basis_sha256": "f43b0ddfc2168d6fbc02475c8fd5d353d0eac4e207723c2e7f2ecd909001e8fa",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2189000,
+     "under_one_million": false,
+     "position": [
+      13.18,
+      32.8925
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Lithuania",
+   "code": "LTU",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Vilnius",
+     "item": "Q216",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150809",
+     "basis_sha256": "26ae84b3e8f2a0e126e7dbb5d600dcc3a30ca598c051b839e104552ef97bc2da",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 542366,
+     "under_one_million": true,
+     "position": [
+      25.3166,
+      54.6834
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Luxembourg",
+   "code": "LUX",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Luxembourg",
+     "item": "Q1842",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159146437",
+     "basis_sha256": "f7d2203bdcba6ffc59b6d89ba14f1e705b98f98f09eccbc1f3f06ea194853f8c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 107260,
+     "under_one_million": true,
+     "position": [
+      6.13,
+      49.6117
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Madagascar",
+   "code": "MDG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Antananarivo"
+   ],
+   "places": [
+    {
+     "name": "Antananarivo",
+     "item": "Q3915",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150835",
+     "basis_sha256": "e76ba60c33f5957a74160d15ca7ddf23eb965e410e0f2e2a53c5b1b8b65ffd36",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1697000,
+     "under_one_million": false,
+     "position": [
+      47.5147,
+      -18.9147
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Malawi",
+   "code": "MWI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Lilongwe",
+     "item": "Q3876",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150907",
+     "basis_sha256": "76a8feefcbd63821bcc60693021a849577a98d7aa53ff24c363b81ab374c8056",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 646750,
+     "under_one_million": true,
+     "position": [
+      33.7833,
+      -13.9833
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Malaysia",
+   "code": "MYS",
+   "kind": "special",
+   "note": "Putrajaya holds the administration and lies near Kuala Lumpur, already shown.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Kuala Lumpur"
+   ],
+   "places": [
+    {
+     "name": "Putrajaya",
+     "item": "Q182378",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159149883",
+     "basis_sha256": "9e6ba22801625c4eb80f85ad250bc394b8e044c0b848df9fbbd0e5075ca158f3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Administrative"
+     },
+     "natural_earth_population": 67964,
+     "under_one_million": true,
+     "position": [
+      101.695,
+      2.9325
+     ],
+     "checks": [
+      "24 km from Kuala Lumpur, already shown"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Mali",
+   "code": "MLI",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Bamako"
+   ],
+   "places": [
+    {
+     "name": "Bamako",
+     "item": "Q3703",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150945",
+     "basis_sha256": "696beee825f16280249857d32cf333024d24789c7788554599f66d72a9ee1d93",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1494000,
+     "under_one_million": false,
+     "position": [
+      -8.002,
+      12.652
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Mauritania",
+   "code": "MRT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Nouakchott"
+   ],
+   "places": [
+    {
+     "name": "Nouakchott",
+     "item": "Q3688",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150943",
+     "basis_sha256": "215e79b699ee6aa62ffb68863b2aede88c5b5cb5ed6f148e42776ad6fc821ac2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 742144,
+     "under_one_million": true,
+     "position": [
+      -15.9753,
+      18.0864
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Mexico",
+   "code": "MEX",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Mexico City"
+   ],
+   "places": [
+    {
+     "name": "Mexico City",
+     "item": "Q1489",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151587",
+     "basis_sha256": "737dcba07ba2aeedf38c1aef1aebbc77c1a19733188f8a40fc5524f73c4964d0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 19028000,
+     "under_one_million": false,
+     "position": [
+      -99.1329,
+      19.4444
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Moldova",
+   "code": "MDA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Chișinău",
+     "item": "Q21197",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150677",
+     "basis_sha256": "e5a3f5311c8089ec6d67c27de3f0aad86a01a9efc091900fe7a8caf759a2b426",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 688134,
+     "under_one_million": true,
+     "position": [
+      28.8577,
+      47.005
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Mongolia",
+   "code": "MNG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Ulaanbaatar"
+   ],
+   "places": [
+    {
+     "name": "Ulaanbaatar",
+     "item": "Q23430",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150781",
+     "basis_sha256": "f756c411f85bddacbbfe4535dfab54f11a34303ec4f4f73aff6115438c38c0b8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 885000,
+     "under_one_million": true,
+     "position": [
+      106.9147,
+      47.9186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Montenegro",
+   "code": "MNE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Podgorica",
+     "item": "Q23564",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149511",
+     "basis_sha256": "b1b447af8332060b51e3e81d228d745d66c065dd5f173303bd5968c3706dd8c1",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 145850,
+     "under_one_million": true,
+     "position": [
+      19.2663,
+      42.466
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Morocco",
+   "code": "MAR",
+   "kind": "special",
+   "note": "Rabat is not in question. Laayoune belongs to the Western Sahara dispute.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Rabat",
+     "item": "Q3551",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150673",
+     "basis_sha256": "9796d8f7d23a0e95c2c07e4cdaf66ea99eb3663b5bbd7acc08c6eb8ef5401bce",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1705000,
+     "under_one_million": false,
+     "position": [
+      -6.8364,
+      34.0253
+     ],
+     "checks": []
+    },
+    {
+     "name": "Laayoune",
+     "item": "Q47837",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159149741",
+     "basis_sha256": "c19a52d2e4718e60f85d64c1506c4b47ee8bc47f7f129966e42d5e9595919d86",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Claimed as capi"
+     },
+     "natural_earth_population": 188084,
+     "under_one_million": true,
+     "position": [
+      -13.2,
+      27.15
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Mozambique",
+   "code": "MOZ",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Maputo"
+   ],
+   "places": [
+    {
+     "name": "Maputo",
+     "item": "Q3889",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150683",
+     "basis_sha256": "5f89111fb2e3b484d0f5581344e8af0c6e40479d1d6afe2c24d540156ca10197",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1446000,
+     "under_one_million": false,
+     "position": [
+      32.5872,
+      -25.9533
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Myanmar",
+   "code": "MMR",
+   "kind": "special",
+   "note": "Naypyidaw is the capital and is already shown, as is Yangon, a former capital that the source still classes as one.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Naypyidaw"
+   ],
+   "places": [
+    {
+     "name": "Naypyidaw",
+     "item": "Q37400",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151179",
+     "basis_sha256": "5b38cdb3054085afd1c618c84be01f6a4930326bfbcfb29764601aa1b541ca73",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 930000,
+     "under_one_million": true,
+     "position": [
+      96.1167,
+      19.7685
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Namibia",
+   "code": "NAM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Windhoek",
+     "item": "Q3935",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150785",
+     "basis_sha256": "44b9fb4c443676fcaedcc61cfbec25123831f4e85ba83bf19c88a95394311ed2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 268132,
+     "under_one_million": true,
+     "position": [
+      17.0835,
+      -22.57
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Nepal",
+   "code": "NPL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Kathmandu",
+     "item": "Q3037",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150655",
+     "basis_sha256": "33b3b3ba651043fe314e5c8f45c155802143fd7940964c82648f87c4bcb98660",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 895000,
+     "under_one_million": true,
+     "position": [
+      85.3147,
+      27.7186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Netherlands",
+   "code": "NLD",
+   "kind": "special",
+   "note": "Amsterdam is the capital; The Hague is the seat of government.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Amsterdam",
+     "item": "Q727",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151519",
+     "basis_sha256": "b39ba4f81c0080745aebf989464ec295ac960b75633f2c6c475a1bf77ed74a45",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "De facto capita"
+     },
+     "natural_earth_population": 1031000,
+     "under_one_million": false,
+     "position": [
+      4.9147,
+      52.3519
+     ],
+     "checks": []
+    },
+    {
+     "name": "The Hague",
+     "item": "Q36600",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159149457",
+     "basis_sha256": "a58fc4e153a9d3d6c24a8d98d56b9ad42fd2bdd3ec6882def45c36770275166b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Official, legis"
+     },
+     "natural_earth_population": 1406000,
+     "under_one_million": false,
+     "position": [
+      4.27,
+      52.08
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "New Caledonia",
+   "code": "NCL",
+   "kind": "special",
+   "note": "Seat of a dependent territory.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Noumea",
+     "item": "Q9733",
+     "decision": "hold",
+     "role": "territorial",
+     "source_id": "1159146907",
+     "basis_sha256": "7c50cd3057b10e80957d13d653ddd303bea4c6ee9fad72738086c311a2f4c3f0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 region capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 93060,
+     "under_one_million": true,
+     "position": [
+      166.4443,
+      -22.2625
+     ],
+     "checks": [
+      "the dot falls on no mapped land",
+      "names differ: 'Nouméa', English 'Noumea'"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "New Zealand",
+   "code": "NZL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Wellington",
+     "item": "Q23661",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151699",
+     "basis_sha256": "f132a2bd668ae5bb21205e27cd2251e2dc2de635275ae5f16fe8c05c248399f7",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 393400,
+     "under_one_million": true,
+     "position": [
+      174.7772,
+      -41.2921
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Nicaragua",
+   "code": "NIC",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Managua",
+     "item": "Q3274",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150623",
+     "basis_sha256": "dac20af313e5a1cf467582a90f25297859bf383fd4057acad138d91adb0e9ce0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 920000,
+     "under_one_million": true,
+     "position": [
+      -86.2704,
+      12.155
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Niger",
+   "code": "NER",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Niamey"
+   ],
+   "places": [
+    {
+     "name": "Niamey",
+     "item": "Q3674",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150605",
+     "basis_sha256": "9c9739d0a29e21c60cf10f48232547a9e2f2b04b8c3d792bdb30430e2598f872",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 915000,
+     "under_one_million": true,
+     "position": [
+      2.1147,
+      13.5187
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Nigeria",
+   "code": "NGA",
+   "kind": "special",
+   "note": "Abuja is the capital and is already shown, as is Lagos, which the source calls a former capital.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Abuja"
+   ],
+   "places": [
+    {
+     "name": "Abuja",
+     "item": "Q3787",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150799",
+     "basis_sha256": "bcf54dd44c4c3d0001808dbbc0487189d3df5231c7098fd5d97e5096ca5c0b57",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Official and ad"
+     },
+     "natural_earth_population": 1576000,
+     "under_one_million": false,
+     "position": [
+      7.4895,
+      9.0546
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "North Korea",
+   "code": "PRK",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Pyongyang"
+   ],
+   "places": [
+    {
+     "name": "Pyongyang",
+     "item": "Q18808",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151303",
+     "basis_sha256": "d9c6e25ad74ec8542025f0a305e2b9bc37f0bd97c76c4aa6127cb4023883bee8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3300000,
+     "under_one_million": false,
+     "position": [
+      125.7527,
+      39.0214
+     ],
+     "checks": [
+      "the Wikidata item is missing or repeated in the source"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "North Macedonia",
+   "code": "MKD",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Skopje",
+     "item": "Q384",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150073",
+     "basis_sha256": "e1c36b4677298d6d3f7e70c5b76bdbff282c148c3d1f31eac30846d38a0da5b7",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 494087,
+     "under_one_million": true,
+     "position": [
+      21.4335,
+      42.0
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Northern Cyprus",
+   "code": "CYN",
+   "kind": "special",
+   "note": "The source gives no separate capital: see Cyprus.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": []
+  },
+  {
+   "country": "Norway",
+   "code": "NOR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Oslo",
+     "item": "Q585",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151281",
+     "basis_sha256": "6455bd4daf9943ea18e27921cce9b92954f68b899ad266ea518ded3b83efeba7",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 835000,
+     "under_one_million": true,
+     "position": [
+      10.748,
+      59.9186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Oman",
+   "code": "OMN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Muscat"
+   ],
+   "places": [
+    {
+     "name": "Muscat",
+     "item": "Q3826",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150717",
+     "basis_sha256": "96a2ca3d094f0c245b7720716a897de75cec8ee570697081e8063746aa563b3d",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 734697,
+     "under_one_million": true,
+     "position": [
+      58.3783,
+      23.5852
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Pakistan",
+   "code": "PAK",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Islamabad"
+   ],
+   "places": [
+    {
+     "name": "Islamabad",
+     "item": "Q1362",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150645",
+     "basis_sha256": "9bb7f0549294f698f6ceb022965fd85943b0db8eec0e53c36a40eb517e63fafd",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 780000,
+     "under_one_million": true,
+     "position": [
+      73.0806,
+      33.6894
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Palestine",
+   "code": "PSX",
+   "kind": "special",
+   "note": "The source gives two regional seats and no capital. Naming one is a political choice for the owner.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Ramallah",
+     "item": "Q158119",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159121947",
+     "basis_sha256": "de9b1420acd1c30a61873ae479301d3029252e3fbc8082c4dab136d8a6e0ff16",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 region capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 24599,
+     "under_one_million": true,
+     "position": [
+      35.2062,
+      31.9029
+     ],
+     "checks": [
+      "14 km from Jerusalem, already shown"
+     ]
+    },
+    {
+     "name": "Gaza City",
+     "item": "Q47492",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150445",
+     "basis_sha256": "eb05147a62a9cb78f370301eda347f49c26c4421aaf4cb1ab6bffe490fba91f1",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 region capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 505700,
+     "under_one_million": true,
+     "position": [
+      34.445,
+      31.53
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Panama",
+   "code": "PAN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Panama City"
+   ],
+   "places": [
+    {
+     "name": "Panama City",
+     "item": "Q3306",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150667",
+     "basis_sha256": "8d9093f2e56cf58b486280a0223aa7cccc96ad4b7a2994a716e97f3a16f8a880",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1281000,
+     "under_one_million": false,
+     "position": [
+      -79.535,
+      8.97
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Papua New Guinea",
+   "code": "PNG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Port Moresby",
+     "item": "Q36526",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150663",
+     "basis_sha256": "3f749e7bff8b50cc7628b9f3858670591e770b1e84ea4b58b3a14e941805e6bf",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 283733,
+     "under_one_million": true,
+     "position": [
+      147.1925,
+      -9.4647
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Paraguay",
+   "code": "PRY",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Asunción",
+     "item": "Q2933",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150621",
+     "basis_sha256": "741b6546a20fc1dbe63f2f68670af46bc6625799f2403a1358dca41286891878",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1870000,
+     "under_one_million": false,
+     "position": [
+      -57.6258,
+      -25.2907
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Peru",
+   "code": "PER",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Lima"
+   ],
+   "places": [
+    {
+     "name": "Lima",
+     "item": "Q2868",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151511",
+     "basis_sha256": "10531d4cd6e6bc523adfce10303880880f818aaeb86a697c222aa4d1f9b33222",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 8012000,
+     "under_one_million": false,
+     "position": [
+      -77.052,
+      -12.0461
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Philippines",
+   "code": "PHL",
+   "kind": "special",
+   "note": "Manila is already shown. The source's alternatives are a seat of the lower house and a former summer capital.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Manila"
+   ],
+   "places": [
+    {
+     "name": "Quezon City",
+     "item": "Q1475",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159137967",
+     "basis_sha256": "097ceb66860cbe228b4e7784cbc3605c98ac9967f7909269bd1f18a2332a6261",
+     "source_claim": {
+      "FEATURECLA": "Populated place",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Seat of Lower L"
+     },
+     "natural_earth_population": 2761720,
+     "under_one_million": false,
+     "position": [
+      121.03,
+      14.6504
+     ],
+     "checks": [
+      "8 km from Manila, already shown"
+     ]
+    },
+    {
+     "name": "Baguio",
+     "item": "Q1822",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159149605",
+     "basis_sha256": "1e7688df4c4ec5cff909941a31331295a5c25ff09393c0c854c55b8136740e70",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 447824,
+     "under_one_million": true,
+     "position": [
+      120.5699,
+      16.43
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Poland",
+   "code": "POL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Warsaw"
+   ],
+   "places": [
+    {
+     "name": "Warsaw",
+     "item": "Q270",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151299",
+     "basis_sha256": "00582919b84b988d54be7ae4db8a5dc3ab9a04f08d779e7ca876d9df629957db",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1707000,
+     "under_one_million": false,
+     "position": [
+      21.0053,
+      52.2309
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Portugal",
+   "code": "PRT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Lisbon",
+     "item": "Q597",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151273",
+     "basis_sha256": "db5cff6763894580acf982bc55f245cfcc5b21d26b3fbf6ba6cc919bf19d8308",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2812000,
+     "under_one_million": false,
+     "position": [
+      -9.1468,
+      38.7247
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Puerto Rico",
+   "code": "PRI",
+   "kind": "special",
+   "note": "The source gives San Juan no capital flag or class. It has more than one million people in the source's metropolitan count.",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "San Juan",
+     "item": "Q41211",
+     "decision": "hold",
+     "role": "territorial",
+     "source_id": "1159151181",
+     "basis_sha256": "2e469d0972ef03788c1b6c72d6357cbb791f225d877611081608349eea36132f",
+     "source_claim": {
+      "FEATURECLA": "Admin-1 capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2478905,
+     "under_one_million": false,
+     "position": [
+      -66.13,
+      18.44
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Qatar",
+   "code": "QAT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Doha",
+     "item": "Q3861",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149469",
+     "basis_sha256": "f67d761eb81cd349caca5ea9d8e3eefc5ec759fdedb3a5d9ec4b0474687dd35e",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1450000,
+     "under_one_million": false,
+     "position": [
+      51.533,
+      25.2866
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Republic of Serbia",
+   "code": "SRB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Belgrade"
+   ],
+   "places": [
+    {
+     "name": "Belgrade",
+     "item": "Q3711",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151079",
+     "basis_sha256": "901f361cd55b0622d81fa85b298fb1281f6cb0230b76c40344ea8cc818d442f1",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1099000,
+     "under_one_million": false,
+     "position": [
+      20.466,
+      44.8206
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Republic of the Congo",
+   "code": "COG",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Brazzaville"
+   ],
+   "places": [
+    {
+     "name": "Brazzaville",
+     "item": "Q3844",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150993",
+     "basis_sha256": "f3aab917b5847e8a858199cf51119cf1f7c5edc94cce0439d315db7d085ece04",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1355000,
+     "under_one_million": false,
+     "position": [
+      15.2827,
+      -4.2572
+     ],
+     "checks": [
+      "the dot falls inside COD"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Romania",
+   "code": "ROU",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Bucharest"
+   ],
+   "places": [
+    {
+     "name": "Bucharest",
+     "item": "Q19660",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151263",
+     "basis_sha256": "9df57c948e32d610410e57e519d34ce447dcd6f1d93a0c31a1d977b25e21540d",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1942000,
+     "under_one_million": false,
+     "position": [
+      26.098,
+      44.4353
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Russia",
+   "code": "RUS",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Moscow"
+   ],
+   "places": [
+    {
+     "name": "Moscow",
+     "item": "Q649",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151585",
+     "basis_sha256": "6d3d9992ba91f4ee11cfd396ece873d17b392b0af6195fac5c20c511b16c62c9",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 10452000,
+     "under_one_million": false,
+     "position": [
+      37.6136,
+      55.7541
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Rwanda",
+   "code": "RWA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kigali"
+   ],
+   "places": [
+    {
+     "name": "Kigali",
+     "item": "Q3859",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159149385",
+     "basis_sha256": "4b425c8a67853e4eafc1f13a41a2b7f5d146bb1f910ee5b2cf55599291861382",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 860000,
+     "under_one_million": true,
+     "position": [
+      30.0586,
+      -1.9516
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Saudi Arabia",
+   "code": "SAU",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Riyadh"
+   ],
+   "places": [
+    {
+     "name": "Riyadh",
+     "item": "Q3692",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151581",
+     "basis_sha256": "0d4c880912f5df86b5c09588e2e197facdbb904ee39b7b9387d97da2b44e144e",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 4465000,
+     "under_one_million": false,
+     "position": [
+      46.7205,
+      24.6345
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Senegal",
+   "code": "SEN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Dakar"
+   ],
+   "places": [
+    {
+     "name": "Dakar",
+     "item": "Q3718",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151513",
+     "basis_sha256": "1c4d3d9a3e70fc666b488a71a5cc59b3766ea6d546294f1d99edc4660dbac282",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2604000,
+     "under_one_million": false,
+     "position": [
+      -17.4751,
+      14.7178
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Sierra Leone",
+   "code": "SLE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Freetown",
+     "item": "Q3780",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150625",
+     "basis_sha256": "0a4ef485bb94b5fc540193c313fdf7568fd08faa34508b4eda8ef6db264a5967",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 827000,
+     "under_one_million": true,
+     "position": [
+      -13.2362,
+      8.472
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Slovakia",
+   "code": "SVK",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bratislava",
+     "item": "Q1780",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149463",
+     "basis_sha256": "f672919f80053932ccdfa3c9a708ccdb823edfd7c20a98e727c111174151a923",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 423737,
+     "under_one_million": true,
+     "position": [
+      17.117,
+      48.15
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Slovenia",
+   "code": "SVN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Ljubljana",
+     "item": "Q437",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149461",
+     "basis_sha256": "c729b1bfb76f40d6af1b20e67a435c02ff018fcafc627126745f33da93412118",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 314807,
+     "under_one_million": true,
+     "position": [
+      14.515,
+      46.0553
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Solomon Islands",
+   "code": "SLB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Honiara",
+     "item": "Q40921",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150665",
+     "basis_sha256": "6afcf1f499aeb1f0badd78aa4a6a7de1511e7e95f3a107819b0f2fc94ac033cd",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 76328,
+     "under_one_million": true,
+     "position": [
+      159.9498,
+      -9.438
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Somalia",
+   "code": "SOM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Mogadishu"
+   ],
+   "places": [
+    {
+     "name": "Mogadishu",
+     "item": "Q2449",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150715",
+     "basis_sha256": "f4684d32282cfccdb42d777d49c17490e17e018e402177bb9901634556cf230b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1100000,
+     "under_one_million": false,
+     "position": [
+      45.3647,
+      2.0686
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Somaliland",
+   "code": "SOL",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Hargeisa"
+   ],
+   "places": [
+    {
+     "name": "Hargeisa",
+     "item": "Q168652",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151189",
+     "basis_sha256": "b338f4a01ebbabebd4708e8a6df0e516cdabf9e9552645b58c0fddae1efe9a0a",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 477876,
+     "under_one_million": true,
+     "position": [
+      44.0653,
+      9.56
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "South Africa",
+   "code": "ZAF",
+   "kind": "special",
+   "note": "Pretoria holds the executive, Cape Town (already shown) Parliament, Bloemfontein the judiciary. The source also classes Johannesburg as a capital, with its flag off; it is not one.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [
+    "Cape Town"
+   ],
+   "places": [
+    {
+     "name": "Pretoria",
+     "item": "Q3926",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159150661",
+     "basis_sha256": "8366cd9c33479a20551059a642363f1b48a2c85d54c53d73c88a654f3ab1d501",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Administrative"
+     },
+     "natural_earth_population": 1338000,
+     "under_one_million": false,
+     "position": [
+      28.2275,
+      -25.705
+     ],
+     "checks": []
+    },
+    {
+     "name": "Bloemfontein",
+     "item": "Q37701",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159150659",
+     "basis_sha256": "67b40126a328cf3d66a2b88c339b04f661188ee74dee29cd203a0d461769719d",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Judicial capita"
+     },
+     "natural_earth_population": 463064,
+     "under_one_million": true,
+     "position": [
+      26.2299,
+      -29.12
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "South Korea",
+   "code": "KOR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Seoul"
+   ],
+   "places": [
+    {
+     "name": "Seoul",
+     "item": "Q8684",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151523",
+     "basis_sha256": "0482460838bf84566469ee407a5ec95178fc1556d3d0b5ccaf2ce2a5fd8fbb36",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 9796000,
+     "under_one_million": false,
+     "position": [
+      126.9978,
+      37.5683
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "South Sudan",
+   "code": "SDS",
+   "kind": "special",
+   "note": "The source classes Juba as a capital with its flag off, and uses the code SSD for the place and SDS for the country, so a join on the code finds nothing. A move to Ramciel was planned in 2011; no report found shows it happened.",
+   "evidence": [
+    "source",
+    "https://en.wikipedia.org/wiki/Ramciel"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Juba",
+     "item": "Q1947",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149449",
+     "basis_sha256": "f3cb9523c8847761df1d9138581afeaf4445bc66ed43f64a24cd6773a2222d83",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "0",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 111975,
+     "under_one_million": true,
+     "position": [
+      31.58,
+      4.83
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Spain",
+   "code": "ESP",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Madrid"
+   ],
+   "places": [
+    {
+     "name": "Madrid",
+     "item": "Q2807",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151503",
+     "basis_sha256": "4505894f41d19d8c54e91884a6ed85473061d0e34748718e9e545138d65baadc",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 5567000,
+     "under_one_million": false,
+     "position": [
+      -3.6853,
+      40.402
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Sri Lanka",
+   "code": "LKA",
+   "kind": "special",
+   "note": "Sri Jayawardenepura Kotte, the official and legislative capital, adjoins the larger Colombo. Which one to show is an editorial choice.",
+   "evidence": [
+    "source field CAPIN",
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Colombo",
+     "item": "Q35381",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159150719",
+     "basis_sha256": "78a0cb942aa6db2086a79aab1cecf4067fe0788b57174b9210e8787ffed58b14",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "De facto, admin"
+     },
+     "natural_earth_population": 217000,
+     "under_one_million": true,
+     "position": [
+      79.8578,
+      6.932
+     ],
+     "checks": []
+    },
+    {
+     "name": "Sri Jayawardenepura Kotte",
+     "item": "Q41963",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159149593",
+     "basis_sha256": "d9d0db3653458515966ee0871411fdd7e698414c054aeb2bcbd6b02d26c39484",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Legislative cap"
+     },
+     "natural_earth_population": 115826,
+     "under_one_million": true,
+     "position": [
+      79.95,
+      6.9
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Sudan",
+   "code": "SDN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Khartoum"
+   ],
+   "places": [
+    {
+     "name": "Khartoum",
+     "item": "Q1963",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151275",
+     "basis_sha256": "247dee7af467bdc601403fe6dea2473fda38c5826f9065e162dd85ed30e04836",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 4754000,
+     "under_one_million": false,
+     "position": [
+      32.5322,
+      15.59
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Suriname",
+   "code": "SUR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Paramaribo",
+     "item": "Q3001",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150597",
+     "basis_sha256": "082741e84d039feed6c9e9bdf84305255454464f5f9f5ab546eaf58ca73eb87c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 254169,
+     "under_one_million": true,
+     "position": [
+      -55.167,
+      5.835
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Sweden",
+   "code": "SWE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Stockholm",
+     "item": "Q1754",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151507",
+     "basis_sha256": "401be28334f30fa1fa1f6487571e83d6d214252816452355bb5ff233ca261b76",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1264000,
+     "under_one_million": false,
+     "position": [
+      18.0663,
+      59.3241
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Switzerland",
+   "code": "CHE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bern",
+     "item": "Q70",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149737",
+     "basis_sha256": "2ead126e1ebb1c0db0720e13eab79c50c881a0d879bbb5450786712f997764a5",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 275329,
+     "under_one_million": true,
+     "position": [
+      7.467,
+      46.9167
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Syria",
+   "code": "SYR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Damascus"
+   ],
+   "places": [
+    {
+     "name": "Damascus",
+     "item": "Q3766",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151269",
+     "basis_sha256": "d483de4c0843cae95a4129c0d0ac584a72af09fc69aaa81547b3f0b45fd559a0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2466000,
+     "under_one_million": false,
+     "position": [
+      36.2981,
+      33.502
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Taiwan",
+   "code": "TWN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Taipei"
+   ],
+   "places": [
+    {
+     "name": "Taipei",
+     "item": "Q1867",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151567",
+     "basis_sha256": "e6bc1908ee15c28429d80fd30c2161838e02b6e83094bcb2be5de57ce24be207",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 6900273,
+     "under_one_million": false,
+     "position": [
+      121.5683,
+      25.0358
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Tajikistan",
+   "code": "TJK",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Dushanbe",
+     "item": "Q9365",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150609",
+     "basis_sha256": "fdadc35de130fd60c444ef23868e847d07bce8b5c94251f608be435da98f687c",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1086244,
+     "under_one_million": false,
+     "position": [
+      68.7739,
+      38.56
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Thailand",
+   "code": "THA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Bangkok"
+   ],
+   "places": [
+    {
+     "name": "Bangkok",
+     "item": "Q1861",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151509",
+     "basis_sha256": "14344618c6b604545597a1ec9fa01f8028744babf442d83775a9c67a6d6cb81e",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 6704000,
+     "under_one_million": false,
+     "position": [
+      100.5147,
+      13.7519
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "The Bahamas",
+   "code": "BHS",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Nassau",
+     "item": "Q2467",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151207",
+     "basis_sha256": "fc9197a5c76b42861f6b62ea51c017963b44a417fcc820d6c388e0de514a93c5",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 227940,
+     "under_one_million": true,
+     "position": [
+      -77.35,
+      25.0834
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Togo",
+   "code": "TGO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Lome"
+   ],
+   "places": [
+    {
+     "name": "Lomé",
+     "item": "Q3792",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150535",
+     "basis_sha256": "6c68e8b814e4ef9557034378a9866a74647286558a59fea916a92e9b4d335fc2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1452000,
+     "under_one_million": false,
+     "position": [
+      1.2208,
+      6.1339
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Trinidad and Tobago",
+   "code": "TTO",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Port of Spain",
+     "item": "Q39178",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149307",
+     "basis_sha256": "179b26bfd2db80feafabf5309a91948b2dcf2606c30fbf0b2c9274773921206f",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 294934,
+     "under_one_million": true,
+     "position": [
+      -61.517,
+      10.652
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Tunisia",
+   "code": "TUN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Tunis",
+     "item": "Q3572",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150537",
+     "basis_sha256": "cc1977ba9638972dad62f14cbbe6328095232c2944cba194522c6757e5ab9133",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2412500,
+     "under_one_million": false,
+     "position": [
+      10.1797,
+      36.8028
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Turkey",
+   "code": "TUR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Ankara"
+   ],
+   "places": [
+    {
+     "name": "Ankara",
+     "item": "Q3640",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151255",
+     "basis_sha256": "8b6310a96846a6c0750d41778e64a897c92f97439eea5f3696a2c5aeb89047e6",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 3716000,
+     "under_one_million": false,
+     "position": [
+      32.8624,
+      39.9292
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Turkmenistan",
+   "code": "TKM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Ashgabat"
+   ],
+   "places": [
+    {
+     "name": "Ashgabat",
+     "item": "Q23438",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150567",
+     "basis_sha256": "f24592bbdc077236d1abd6fc3eadb2e589e4d72aca22bd52ebc291f137d81cda",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 727700,
+     "under_one_million": true,
+     "position": [
+      58.3833,
+      37.95
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Uganda",
+   "code": "UGA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kampala"
+   ],
+   "places": [
+    {
+     "name": "Kampala",
+     "item": "Q3894",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150593",
+     "basis_sha256": "839624d02ca53f5a6107afd7ca1342ae540c516ab89d96c7b9de10ae31605fe8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1420000,
+     "under_one_million": false,
+     "position": [
+      32.5814,
+      0.3186
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Ukraine",
+   "code": "UKR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Kyiv"
+   ],
+   "places": [
+    {
+     "name": "Kyiv",
+     "item": "Q1899",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151495",
+     "basis_sha256": "c03b2cdf659184beeefbbcec4cb538abb5e049b08c8faa594cfa634f40f739f4",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2709000,
+     "under_one_million": false,
+     "position": [
+      30.5147,
+      50.4353
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "United Arab Emirates",
+   "code": "ARE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Abu Dhabi"
+   ],
+   "places": [
+    {
+     "name": "Abu Dhabi",
+     "item": "Q1519",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150565",
+     "basis_sha256": "ab3e5b43089107dcecf2b331d0f54fbf6048db2c74e2cf2ea6199b0c24198896",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 603492,
+     "under_one_million": true,
+     "position": [
+      54.3666,
+      24.4667
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "United Kingdom",
+   "code": "GBR",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "London"
+   ],
+   "places": [
+    {
+     "name": "London",
+     "item": "Q84",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151577",
+     "basis_sha256": "e7f00c8baeac08ff6030d8fe26accf4ea2973c9d2406d0f0f1328ad449b27311",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 8567000,
+     "under_one_million": false,
+     "position": [
+      -0.1187,
+      51.5019
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "United Republic of Tanzania",
+   "code": "TZA",
+   "kind": "special",
+   "note": "The source flags Dar es Salaam and calls Dodoma the alternative. A 2018 Act declares Dodoma the capital.",
+   "evidence": [
+    "https://tanzlii.org/en/akn/tz/act/2018/5/eng@2018-09-25"
+   ],
+   "already_shown": [
+    "Dar es Salaam"
+   ],
+   "places": [
+    {
+     "name": "Dodoma",
+     "item": "Q3866",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159149731",
+     "basis_sha256": "816a42d535be9000a4b5d00df81e3d8459d080fb5bdc864903ee60b207bd4253",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Offical capital"
+     },
+     "natural_earth_population": 218269,
+     "under_one_million": true,
+     "position": [
+      35.75,
+      -6.1833
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "United States of America",
+   "code": "USA",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Washington",
+     "item": "Q61",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159151573",
+     "basis_sha256": "5732164c660f0ed83ec31d8970e04afd92e8b0e9652ad948551d5c104bbc509b",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 4338000,
+     "under_one_million": false,
+     "position": [
+      -77.0114,
+      38.9015
+     ],
+     "checks": [
+      "names differ: 'Washington,  D.C.', English 'Washington'"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Uruguay",
+   "code": "URY",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Montevideo"
+   ],
+   "places": [
+    {
+     "name": "Montevideo",
+     "item": "Q1335",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150469",
+     "basis_sha256": "8da9e1277dd531dd2e2f505128ea7f9298710ae0781ce238addb7ffaad249316",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1513000,
+     "under_one_million": false,
+     "position": [
+      -56.1868,
+      -34.9054
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Uzbekistan",
+   "code": "UZB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Tashkent"
+   ],
+   "places": [
+    {
+     "name": "Tashkent",
+     "item": "Q269",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151501",
+     "basis_sha256": "1e4abd34617d7efb61c73d6a3d25ba2eeceb9b97fbd90d5c414dcd60a6e74db2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2184000,
+     "under_one_million": false,
+     "position": [
+      69.2688,
+      41.3038
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Vanuatu",
+   "code": "VUT",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Port Vila",
+     "item": "Q37806",
+     "decision": "propose",
+     "role": "national",
+     "source_id": "1159150579",
+     "basis_sha256": "158bc6b616253ca814e638afde1a8046d3828e7a98902da4b63062c402e2dd21",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 44040,
+     "under_one_million": true,
+     "position": [
+      168.3166,
+      -17.7334
+     ],
+     "checks": [
+      "the dot falls on no mapped land"
+     ]
+    }
+   ]
+  },
+  {
+   "country": "Venezuela",
+   "code": "VEN",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Caracas"
+   ],
+   "places": [
+    {
+     "name": "Caracas",
+     "item": "Q1533",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151493",
+     "basis_sha256": "c08319ed5be0ad188a61a13dca6d848c790ff73157c157db819626b27c86e3f2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2985000,
+     "under_one_million": false,
+     "position": [
+      -66.919,
+      10.5029
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Vietnam",
+   "code": "VNM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Hanoi"
+   ],
+   "places": [
+    {
+     "name": "Hanoi",
+     "item": "Q1858",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151251",
+     "basis_sha256": "ca24905a66d45328201a4bb080cae81458596c7cc7de7c98b53881a8dfbf6de2",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 4378000,
+     "under_one_million": false,
+     "position": [
+      105.8481,
+      21.0353
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Western Sahara",
+   "code": "SAH",
+   "kind": "special",
+   "note": "Claims conflict: the source calls Bir Lehlou an interim claim, and lists Laayoune under Morocco.",
+   "evidence": [
+    "source field CAPIN"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Bir Lehlou",
+     "item": "Q614754",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159149075",
+     "basis_sha256": "c9faaaf5d9ddeeee770b9690a9a7f409029af01d33d48178553a680a71f0edc0",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Claimed as inte"
+     },
+     "natural_earth_population": 500,
+     "under_one_million": true,
+     "position": [
+      -9.6525,
+      26.1192
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Yemen",
+   "code": "YEM",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Sanaa"
+   ],
+   "places": [
+    {
+     "name": "Sanaa",
+     "item": "Q2471",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159151259",
+     "basis_sha256": "60065520316a981b87274e78836d989f55f897f404eff9304b92badab01cf44d",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 2008000,
+     "under_one_million": false,
+     "position": [
+      44.2046,
+      15.3567
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Zambia",
+   "code": "ZMB",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Lusaka"
+   ],
+   "places": [
+    {
+     "name": "Lusaka",
+     "item": "Q3881",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150571",
+     "basis_sha256": "6f0b621c6b9cf1264df20af53709605c7b6e901c14b634b47ff770a6db3da4e8",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1328000,
+     "under_one_million": false,
+     "position": [
+      28.2814,
+      -15.4147
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "Zimbabwe",
+   "code": "ZWE",
+   "kind": "ordinary",
+   "note": "",
+   "evidence": [
+    "source"
+   ],
+   "already_shown": [
+    "Harare"
+   ],
+   "places": [
+    {
+     "name": "Harare",
+     "item": "Q3921",
+     "decision": "in the atlas",
+     "role": "national",
+     "source_id": "1159150573",
+     "basis_sha256": "de6735cc5c72af473328791761747fc921f0ef6e854850849779acfdd8a232e3",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": ""
+     },
+     "natural_earth_population": 1572000,
+     "under_one_million": false,
+     "position": [
+      31.0428,
+      -17.8158
+     ],
+     "checks": []
+    }
+   ]
+  },
+  {
+   "country": "eSwatini",
+   "code": "SWZ",
+   "kind": "special",
+   "note": "Mbabane is the administrative capital; Lobamba, close by, holds Parliament and the royal residence.",
+   "evidence": [
+    "source field CAPIN",
+    "https://en.wikipedia.org/wiki/List_of_countries_with_multiple_capitals"
+   ],
+   "already_shown": [],
+   "places": [
+    {
+     "name": "Mbabane",
+     "item": "Q3904",
+     "decision": "propose",
+     "role": "multiple-function",
+     "source_id": "1159149413",
+     "basis_sha256": "235b29f200b0c65215452991848435b3e251cef711eac230ba4c29e64670e5b9",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital",
+      "ADM0CAP": "1",
+      "CAPALT": "0",
+      "CAPIN": "Administrative"
+     },
+     "natural_earth_population": 90138,
+     "under_one_million": true,
+     "position": [
+      31.1333,
+      -26.3167
+     ],
+     "checks": []
+    },
+    {
+     "name": "Lobamba",
+     "item": "Q101418",
+     "decision": "hold",
+     "role": null,
+     "source_id": "1159146343",
+     "basis_sha256": "f723a59ef78eb3d44f1415254a2f098fb94bd46bee8e4878791541b18904fcdd",
+     "source_claim": {
+      "FEATURECLA": "Admin-0 capital alt",
+      "ADM0CAP": "0",
+      "CAPALT": "1",
+      "CAPIN": "Legislative and"
+     },
+     "natural_earth_population": 9782,
+     "under_one_million": true,
+     "position": [
+      31.2,
+      -26.4667
+     ],
+     "checks": []
+    }
+   ]
+  }
+ ]
+}
