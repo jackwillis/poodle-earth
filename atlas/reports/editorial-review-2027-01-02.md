@@ -12,7 +12,8 @@ recommendation to each part. Recommendations are an agent's opinion. This page c
 - Lake shores: next, with the 44 lakes of `MIN_ZOOM` 2.0 or less.
 - Rivers: rank 4, when their turn comes.
 - Sea names: yes, and Natural Earth's marine areas are approved as a source.
-- Still open: the contested sea names and the Southern Ocean.
+- Contested sea names: Gulf of Mexico, Persian Gulf, Sea of Japan and South China Sea, as listed.
+- Southern Ocean: named, with no boundary drawn.
 
 ## Country names
 
@@ -143,5 +144,4 @@ hand-placed points for a horizontal name, not sourced geography.** Each was chec
 Recommended: start with the whole-globe and continent rows, in the Palatino Italic that [typography](../../docs/design/typography.md) already reserves for them, and place
 them after every country and city, so that no existing name gives way. Mock-ups with that rule show that narrow seas rarely find room.
 
-For the owner: the four contested names (Gulf of Mexico, Persian Gulf, Sea of Japan, South China Sea); whether to name a Southern Ocean; and whether to approve
-Natural Earth's marine areas (public domain, same publisher) as a source, to replace hand-placed points.
+The owner has decided all of these; see the top of this page.
