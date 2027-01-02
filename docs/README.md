@@ -69,6 +69,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 - [OS 9 cooperative scheduling](os9-scheduling.md) · [G4 benchmark workflow](g4-benchmark.md) · [Classic trace replay](classic-trace-replay.md) · [edition size report](floppy-size.md) · [X11 tools](toolbar.md)
 - [Fetch and pack installation design](fetch-design.md)
 - [Country-aware city selection research](../atlas/reports/country-selection-research.md)
+- [Names and features for editorial review, 2027-01-02](../atlas/reports/editorial-review-2027-01-02.md): country names, capitals, lake shores, rivers, seas (nothing approved)
 - [Research index](research/README.md): finished research kept on closed pull requests, and questions with an experiment already designed
 - [Rendering and portability experiment registry](research/rendering-experiment-program.md) (exploratory, nonbinding)
 - [Camera interaction study: KDE Marble and Poodle Earth](research/marble-camera-245.md) (research for #245; unadopted, no implementation authorized)
