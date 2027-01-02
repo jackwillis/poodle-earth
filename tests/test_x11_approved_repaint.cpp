@@ -305,15 +305,15 @@ struct AfTest {
             if (variant == Variant::Tail) {
                 if (!app.runner_.active())
                     break;
-            } else {
+            } else if (variant == Variant::Min || app.refine_bands_ - bands0 >= 6) {
                 // `min`: the first step at which live and approved differ at all. `mid`: a
-                // substantial, still-running refinement.
+                // substantial, still-running refinement. Composing the live frame is slow, so
+                // `mid` waits for its six bands before it compares.
                 s.live0 = live(app, true);
                 s.d_native = diff_count(s.live0, s.n0);
                 if (variant == Variant::Min && s.d_native > 0)
                     break;
-                if (variant == Variant::Mid && app.refine_bands_ - bands0 >= 6 &&
-                    s.d_native >= threshold)
+                if (variant == Variant::Mid && s.d_native >= threshold)
                     break;
             }
             if (++guard > 2000000 || !app.runner_.active())
