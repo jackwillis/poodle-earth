@@ -73,6 +73,8 @@ set(GLOBE_DRAG_LABEL_CADENCE "4" CACHE STRING "Drag frames per country-name sele
 target_compile_definitions(${APP} PRIVATE GLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE})
 set(GLOBE_DRAG_CITIES "0" CACHE STRING "Experiment (#346): 1 keeps city dots and names during a drag")
 target_compile_definitions(${APP} PRIVATE GLOBE_DRAG_CITIES=${GLOBE_DRAG_CITIES})
+set(GLOBE_NAME_TURNS "0,0,0" CACHE STRING "Experiment (#38): countries, cities and 0 or 1 (see main.cpp)")
+target_compile_definitions(${APP} PRIVATE GLOBE_NAME_TURNS=${GLOBE_NAME_TURNS})
 if(GLOBE_TIMING_TITLE)
   target_compile_definitions(${APP} PRIVATE GLOBE_TIMING_TITLE=1)
   target_sources(${APP} PRIVATE ${ROOT}/src/platform/os9/timing_log_file.cpp

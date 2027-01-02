@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jack Willis
 #include "globe/countries.hpp"
 #include "globe/fixed_text.hpp"
+#include <algorithm>
 #include <cmath>
 namespace globe {
 std::optional<CountryScene> CountryScene::create(Countries data) {
@@ -10,6 +11,22 @@ std::optional<CountryScene> CountryScene::create(Countries data) {
     out.points_.reserve(data.point_count());
     for (std::uint32_t i = 0; i < data.point_count(); ++i)
         out.points_.push_back(to_unit_vector(data.point(i)));
+    out.caps_.reserve(data.count());
+    for (std::uint32_t i = 0; i < data.count(); ++i) {
+        const auto c = data.country(i);
+        const auto each = [&](const auto& visit) {
+            for (std::uint32_t j = c.first; j < c.first + c.count; ++j)
+                for (std::uint32_t k = 0, first = data.ring(j).first; k < data.ring(j).count; ++k)
+                    visit(out.points_[first + k]);
+        };
+        Vec3 sum{};
+        each([&](Vec3 p) { sum = sum + p; });
+        Cap cap{normalized(sum), 1};
+        each([&](Vec3 p) { cap.nearest = std::min(cap.nearest, dot(cap.centre, p)); });
+        // Only a cap smaller than a hemisphere holds every edge between its points.
+        cap.nearest = cap.nearest > 0.01 ? cap.nearest - 1e-9 : -1;
+        out.caps_.push_back(cap);
+    }
     return out;
 }
 int CountryScene::contains(CountryRing ring, Vec3 p) const {
@@ -26,29 +43,35 @@ int CountryScene::contains(CountryRing ring, Vec3 p) const {
     }
     return winding > kPi ? 1 : 0;
 }
+bool CountryScene::covers(std::uint32_t id, Vec3 p) const {
+    if (caps_[id].nearest > -1 && dot(caps_[id].centre, p) < caps_[id].nearest)
+        return false;
+    const auto c = data_.country(id);
+    for (std::uint32_t j = c.first; j < c.first + c.count; ++j) {
+        const auto outer = data_.ring(j);
+        if (outer.hole || !contains(outer, p))
+            continue;
+        bool excluded = false;
+        for (std::uint32_t k = c.first; k < c.first + c.count; ++k) {
+            const auto hole = data_.ring(k);
+            if (hole.hole && hole.parent == j && contains(hole, p)) {
+                excluded = true;
+                break;
+            }
+        }
+        if (!excluded)
+            return true;
+    }
+    return false;
+}
 std::optional<std::uint32_t> CountryScene::pick(LatLon point) const {
     if (!std::isfinite(point.lat_deg) || !std::isfinite(point.lon_deg) ||
         std::fabs(point.lat_deg) > 90)
         return std::nullopt;
     const auto p = to_unit_vector(point);
-    for (std::uint32_t i = 0; i < data_.count(); ++i) {
-        const auto c = data_.country(i);
-        for (std::uint32_t j = c.first; j < c.first + c.count; ++j) {
-            const auto outer = data_.ring(j);
-            if (outer.hole || !contains(outer, p))
-                continue;
-            bool excluded = false;
-            for (std::uint32_t k = c.first; k < c.first + c.count; ++k) {
-                const auto hole = data_.ring(k);
-                if (hole.hole && hole.parent == j && contains(hole, p)) {
-                    excluded = true;
-                    break;
-                }
-            }
-            if (!excluded)
-                return i;
-        }
-    }
+    for (std::uint32_t i = 0; i < data_.count(); ++i)
+        if (covers(i, p))
+            return i;
     return std::nullopt;
 }
 InfoCard country_card(const Countries& data, std::uint32_t id, CardLines& storage) {

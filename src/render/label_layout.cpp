@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "globe/label_layout.hpp"
+
+#include "globe/countries.hpp"
 #include "globe/trackball.hpp"
 
 #include <algorithm>
@@ -118,7 +120,7 @@ template <class Blocked>
 std::optional<PlacedLabel> fit_label(const Camera& camera, std::span<const LabelCandidate> batch,
                                      const LabelCandidate& label, std::string_view text,
                                      std::size_t index, MeasureLabel measure, void* context,
-                                     const Blocked& blocked) {
+                                     const Blocked& blocked, const CountryScene* land = nullptr) {
     const auto at = label_point(camera, label.anchor);
     if (!at || text.empty())
         return std::nullopt;
@@ -143,16 +145,18 @@ std::optional<PlacedLabel> fit_label(const Camera& camera, std::span<const Label
         beside ? static_cast<int>(point.x) + kMarkerGap : static_cast<int>(point.x) - width / 2;
     const int top = static_cast<int>(point.y) - height / 2;
     // Only a label beside its marker keeps clear of neighbours; centred labels may touch.
-    const int gap = beside ? kNeighbourGap : 0;
+    // One that roams keeps off them too, so that two names never read as one.
+    const int gap = beside ? kNeighbourGap : label.roams ? kDuckMargin : 0;
     const auto box_at = [&](int dx, int dy) {
         return LabelBox{left + dx, top + dy, left + dx + width, top + dy + height};
     };
     const auto taken = [&](LabelBox box) { return blocked(box, gap, false); };
-    const auto avoided = [&](LabelBox box) { return blocked(box, gap, true); };
+    const auto avoided = [&](LabelBox box) { return blocked(box, beside ? gap : 0, true); };
     LabelBox box = box_at(0, 0);
     // A leading country may step away from another name; any other name gives way to it.
     const bool met_name = taken(box);
-    if (!fits(camera, box) || (met_name && !label.leading))
+    const bool searches = label.leading || label.roams;
+    if (!fits(camera, box) || (met_name && !searches))
         return std::nullopt;
     if (met_name || avoided(box)) {
         if (beside)
@@ -161,18 +165,44 @@ std::optional<PlacedLabel> fit_label(const Camera& camera, std::span<const Label
         // unmoved box, and none is longer than kMaxLabelShift.
         const int up = std::min(height / 2 + kDuckMargin, kMaxLabelShift);
         const int across = std::min(width / 2 + kDuckMargin, kMaxLabelShift);
-        // Whether a box's middle is nearer this label's anchor than any other in the batch.
-        const auto at_home = [&](LabelBox spot) {
+        const auto middle_of = [&](LabelBox spot) {
             const Vec3 middle = unproject_to_sphere(
                 camera, {(spot.left + spot.right) / 2.0, (spot.top + spot.bottom) / 2.0});
-            const auto nearness = [&](Vec3 anchor) {
-                return dot(to_camera_space(camera, anchor), middle);
-            };
-            const double own = nearness(label.anchor);
+            return camera.right * middle.x + camera.up * middle.y + camera.forward * middle.z;
+        };
+        // Whether a box's middle is nearer this label's anchor than any other in the batch.
+        const auto at_home = [&](Vec3 middle) {
+            const double own = dot(label.anchor, middle);
             return std::none_of(batch.begin(), batch.end(), [&](const LabelCandidate& other) {
-                return nearness(other.anchor) > own;
+                return dot(other.anchor, middle) > own;
             });
         };
+        // Whether a spot is on open water reached straight from this label's own coast. A
+        // landlocked country meets a neighbour first, and is not named at sea. The steps are finer
+        // than the land between Lesotho and the sea, on the smallest globe.
+        const auto off_own_coast = [&](Vec3 middle) {
+            if (land->pick(from_unit_vector(middle)))
+                return false;
+            constexpr int kSteps = 16;
+            for (int step = 1; step < kSteps; ++step) {
+                const double along = static_cast<double>(step) / kSteps;
+                const auto point = normalized(label.anchor * (1 - along) + middle * along);
+                if (!land->covers(static_cast<std::uint32_t>(index), point))
+                    return !land->pick(from_unit_vector(point));
+            }
+            return true;
+        };
+        // A label that roams asks the map: its own country will do at once. The first spot off its
+        // coast that passes the rule above is kept in case there is none.
+        std::optional<LabelBox> water;
+        const auto on_own_land = [&](LabelBox spot, Vec3 middle) {
+            if (land->covers(static_cast<std::uint32_t>(index), middle))
+                return true;
+            if (!water && at_home(middle) && off_own_coast(middle))
+                water = spot;
+            return false;
+        };
+        const bool asks_map = label.roams && land != nullptr;
         const auto try_steps = [&](int dx, int dy, bool corners, bool home) {
             using Step = std::array<int, 2>;
             const std::array<Step, 4> straight{{{0, -dy}, {0, dy}, {dx, 0}, {-dx, 0}}};
@@ -180,20 +210,25 @@ std::optional<PlacedLabel> fit_label(const Camera& camera, std::span<const Label
             for (const auto& step : corners ? diagonal : straight) {
                 const auto moved = box_at(step[0], step[1]);
                 if (fits(camera, moved) && !taken(moved) && !avoided(moved) &&
-                    (!home || at_home(moved))) {
+                    (!home || (asks_map ? on_own_land(moved, middle_of(moved))
+                                        : at_home(middle_of(moved))))) {
                     box = moved;
                     return true;
                 }
             }
             return false;
         };
-        // A leading country first looks for a spot of its own, near before far.
-        bool found = label.leading &&
-                     (try_steps(across, up, false, true) || try_steps(across, up, true, true));
-        for (int step = kLeadingLabelStep; label.leading && !found && step <= kLeadingLabelShift;
+        // A label that searches looks for a spot of its own, near before far.
+        bool found =
+            searches && (try_steps(across, up, false, true) || try_steps(across, up, true, true));
+        for (int step = kLeadingLabelStep; searches && !found && step <= kLeadingLabelShift;
              step += kLeadingLabelStep)
             found = try_steps(step, step, false, true) || try_steps(step, step, true, true);
-        found = found || try_steps(across, up, false, false);
+        if (!found && water) {
+            box = *water;
+            found = true;
+        }
+        found = found || (!label.roams && try_steps(across, up, false, false));
         if (!found)
             return std::nullopt;
     }
@@ -233,6 +268,25 @@ std::size_t label_runs(const PlacedLabel& placed, std::string_view text,
     return placed.line_count;
 }
 
+std::optional<PlacedLabel>
+place_label(const Camera& camera, std::span<const LabelCandidate> candidates, std::size_t index,
+            MeasureLabel measure, void* context, std::span<const PlacedLabel> names,
+            std::span<const PlacedLabel> avoid, const CountryScene* land) {
+    if (index >= candidates.size() || !measure)
+        return std::nullopt;
+    const auto& label = candidates[index];
+    const auto blocked = [&](LabelBox box, int gap, bool avoiding) {
+        return meets_any(box, gap, avoiding ? avoid : names);
+    };
+    for (std::size_t form = label.longest; form <= label.shorter.size(); ++form)
+        if (auto placed = fit_label(camera, candidates, label, label_form(label, form), index,
+                                    measure, context, blocked, land)) {
+            placed->form = static_cast<std::uint8_t>(form);
+            return placed;
+        }
+    return std::nullopt;
+}
+
 std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> candidates,
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
                          std::span<const PlacedLabel> avoid, std::span<const std::size_t> first) {
@@ -261,20 +315,9 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
 
     std::size_t count = 0;
     for (auto index = order.begin(); index != end && count < cap; ++index) {
-        const auto& label = candidates[*index];
-        const auto blocked = [&](LabelBox box, int gap, bool avoiding) {
-            return meets_any(box, gap,
-                             avoiding ? avoid : std::span<const PlacedLabel>(output.first(count)));
-        };
-        for (std::size_t form = label.longest; form <= label.shorter.size(); ++form) {
-            auto placed = fit_label(camera, candidates, label, label_form(label, form), *index,
-                                    measure, context, blocked);
-            if (!placed)
-                continue;
-            placed->form = static_cast<std::uint8_t>(form);
+        if (const auto placed = place_label(camera, candidates, *index, measure, context,
+                                            output.first(count), avoid))
             output[count++] = *placed;
-            break;
-        }
     }
     return count;
 }

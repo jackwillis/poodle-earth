@@ -7,6 +7,7 @@
 #include "globe/embedded_countries.hpp"
 #include "globe/embedded_places.hpp"
 #include "globe/map_names.hpp"
+#include "globe/trackball.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <string_view>
@@ -154,6 +155,73 @@ int main() {
     // steps about one in six was.
     std::printf("leading names left out: %zu of %zu\n", leading_lost, leading_possible);
     CHECK(leading_possible > 1000 && leading_lost * 10 < leading_possible);
+
+    // Countries and cities by turns (#38, experiment), leading countries first and not.
+    const auto land = CountryScene::create(*countries);
+    CHECK(land.has_value());
+    if (!land)
+        return TEST_MAIN_RESULT();
+    NameSources mapped = sources;
+    mapped.land = &*land;
+    std::size_t usual_names[2] = {}, turn_names[2][2] = {};
+    for (const double radius : {192.0, 330.0, 560.0})
+        for (int lat = -40; lat <= 60; lat += 20)
+            for (int lon = -180; lon < 180; lon += 30) {
+                const auto camera = view_at(lat, lon, radius);
+                const auto usual = place(camera, {.countries = true, .cities = true}, none);
+                usual_names[0] += usual.countries;
+                usual_names[1] += usual.large_cities + usual.small_cities;
+                for (const bool all : {false, true}) {
+                    const NameTurns turns{1, 1, all};
+                    const auto by_turns = [&](NameSets sets, std::vector<PlacedLabel>& out) {
+                        return place_map_names(camera, mapped, std::nullopt, sets, measuring, {},
+                                               buffers, out);
+                    };
+                    const auto frame =
+                        by_turns({.countries = true, .cities = true, .turns = turns}, shown);
+                    const auto total = frame.countries + frame.large_cities + frame.small_cities;
+                    turn_names[all ? 1 : 0][0] += frame.countries;
+                    turn_names[all ? 1 : 0][1] += total - frame.countries;
+                    for (std::size_t i = 0; i < total; ++i)
+                        for (std::size_t j = i + 1; j < total; ++j)
+                            CHECK(!overlap(shown[i].box, shown[j].box));
+                    for (std::size_t i = frame.countries; i < total; ++i)
+                        CHECK((tier(shown[i]) <= kLastLargeCityTier) ==
+                              (i < frame.countries + frame.large_cities));
+                    // A country that steps aside never stands on another one.
+                    for (std::size_t i = 0; i < frame.countries; ++i) {
+                        const auto& country = country_names[shown[i].candidate];
+                        if (country.leading)
+                            continue;
+                        const auto& box = shown[i].box;
+                        const auto at = unproject_to_sphere(
+                            camera, {(box.left + box.right) / 2.0, (box.top + box.bottom) / 2.0});
+                        const auto owner = land->pick(from_unit_vector(
+                            camera.right * at.x + camera.up * at.y + camera.forward * at.z));
+                        const auto anchor = label_point(camera, country.anchor);
+                        const bool moved =
+                            anchor && (std::abs((box.left + box.right) / 2.0 - anchor->x) > 2 ||
+                                       std::abs((box.top + box.bottom) / 2.0 - anchor->y) > 2);
+                        CHECK(!moved || !owner || *owner == shown[i].candidate);
+                        // Nor is a landlocked one named at sea.
+                        for (const std::string_view inland :
+                             {"Lesotho", "Eswatini", "Rwanda", "Burundi", "Zambia", "Nepal"})
+                            CHECK(owner || country.text != inland);
+                    }
+                    // A held drag shows the same country names and no city.
+                    const auto drag =
+                        by_turns({.countries = true, .reserve_cities = true, .turns = turns}, held);
+                    CHECK(drag.large_cities + drag.small_cities == 0 &&
+                          drag.countries == frame.countries &&
+                          std::equal(held.begin(),
+                                     held.begin() + static_cast<std::ptrdiff_t>(drag.countries),
+                                     shown.begin()));
+                }
+            }
+    std::printf("countries and cities named: usual %zu %zu, by turns %zu %zu, all %zu %zu\n",
+                usual_names[0], usual_names[1], turn_names[0][0], turn_names[0][1],
+                turn_names[1][0], turn_names[1][1]);
+    CHECK(turn_names[0][0] > usual_names[0] && turn_names[1][1] > turn_names[0][1]);
 
     // A held drag: a name may shorten but never lengthens again until release, and what the
     // released view shows does not depend on the drag. Without the limits some name would lengthen.

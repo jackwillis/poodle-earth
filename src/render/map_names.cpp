@@ -3,6 +3,109 @@
 #include "globe/map_names.hpp"
 #include <algorithm>
 namespace globe {
+namespace {
+// See NameTurns. The caller has checked the room in `out`.
+LabelPlacement place_by_turns(const Camera& camera, const NameSources& sources,
+                              std::optional<std::uint32_t> selected, const NameSets& sets,
+                              const NameMeasure& measure, std::span<const std::size_t> kept,
+                              NameBuffers& buffers, std::span<PlacedLabel> out) {
+    auto& [cities, countries, avoid, first, order, names] = buffers;
+    avoid.clear();
+    names.clear();
+    if (sources.scene != nullptr)
+        sources.scene->dot_boxes(camera, avoid, selected);
+    countries.assign(sources.countries.begin(), sources.countries.end());
+    order.clear();
+    for (std::size_t i = 0; i < countries.size(); ++i) {
+        if (i < sets.longest_forms.size())
+            countries[i].longest = sets.longest_forms[i];
+        order.push_back(i);
+    }
+    // The leading countries, then the others; in each group first the names a held drag showed,
+    // then by rank.
+    const auto before = [&](std::size_t a, std::size_t b) {
+        const bool kept_a = std::find(kept.begin(), kept.end(), a) != kept.end();
+        const bool kept_b = std::find(kept.begin(), kept.end(), b) != kept.end();
+        if (countries[a].leading != countries[b].leading)
+            return countries[a].leading;
+        if (kept_a != kept_b)
+            return kept_a;
+        return countries[a].priority != countries[b].priority
+                   ? countries[a].priority > countries[b].priority
+                   : a < b;
+    };
+    std::sort(order.begin(), order.end(), before);
+    const auto leaders = static_cast<std::size_t>(std::count_if(
+        countries.begin(), countries.end(), [](const LabelCandidate& c) { return c.leading; }));
+    for (auto& country : countries)
+        country.roams = !country.leading;
+    cities.clear();
+    if (sources.places != nullptr && (sets.cities || sets.reserve_cities))
+        select_place_labels(*sources.places, sources.cities, camera, cities, 0, kLastPlaceTier,
+                            selected);
+    std::sort(cities.begin(), cities.end(), [](const LabelCandidate& a, const LabelCandidate& b) {
+        return a.priority != b.priority ? a.priority > b.priority : a.source < b.source;
+    });
+
+    LabelPlacement result;
+    std::size_t country = 0, city = 0;
+    const auto is_large = [&](std::size_t place) {
+        return sources.places->tier(static_cast<std::uint32_t>(place)) <= kLastLargeCityTier;
+    };
+    // Setting a face costs the front end work, so it is set only when it changes.
+    std::optional<NameFace> face;
+    void* context = nullptr;
+    const auto use = [&](NameFace next) {
+        if (face != next)
+            context = measure.use(measure.front_end, next);
+        face = next;
+        return context;
+    };
+    // `out` holds the countries; the cities wait in `first` until the countries' number is known.
+    std::size_t placed_cities = 0;
+    const auto name_countries = [&](std::size_t most, std::size_t end) {
+        for (std::size_t n = 0; n < most && country < end; ++country) {
+            const auto placed = place_label(camera, countries, order[country], measure.measure,
+                                            use(NameFace::country), names, avoid, sources.land);
+            if (!placed || result.countries == kMaxPlacedLabels)
+                continue;
+            names.push_back(*placed);
+            out[result.countries++] = *placed;
+            ++n;
+        }
+    };
+    const auto name_cities = [&](std::size_t most) {
+        for (std::size_t n = 0; n < most && city < cities.size(); ++city) {
+            const auto city_face =
+                is_large(cities[city].source) ? NameFace::large_city : NameFace::small_city;
+            auto placed = place_label(camera, cities, city, measure.measure, use(city_face), names);
+            if (!placed || placed_cities == first.size())
+                continue;
+            placed->candidate = cities[city].source;
+            names.push_back(*placed);
+            first[placed_cities++] = *placed;
+            ++n;
+        }
+    };
+    if (!sets.turns.leading)
+        name_countries(leaders, leaders);
+    while (country < order.size() || city < cities.size()) {
+        name_countries(sets.turns.countries, order.size());
+        name_cities(sets.turns.cities);
+    }
+    if (!sets.cities) // a held drag only keeps their space free
+        return result;
+    // The large cities go first, as the front ends draw them: a selected small one may have led.
+    auto end = out.begin() + static_cast<std::ptrdiff_t>(result.countries);
+    for (const bool large : {true, false})
+        for (std::size_t i = 0; i < placed_cities; ++i)
+            if (is_large(first[i].candidate) == large) {
+                *end++ = first[i];
+                (large ? result.large_cities : result.small_cities) += 1;
+            }
+    return result;
+}
+} // namespace
 LabelPlacement place_map_names(const Camera& camera, const NameSources& sources,
                                std::optional<std::uint32_t> selected, NameSets sets,
                                const NameMeasure& measure, std::span<const std::size_t> kept,
@@ -10,6 +113,8 @@ LabelPlacement place_map_names(const Camera& camera, const NameSources& sources,
     LabelPlacement result;
     if (out.size() < kMaxMapNames)
         return result;
+    if (sets.turns.on() && sets.countries)
+        return place_by_turns(camera, sources, selected, sets, measure, kept, buffers, out);
     // Places the cities of tiers first..last into `to`, indexed in the full city list.
     const auto place_cities = [&](std::uint8_t first, std::uint8_t last, NameFace face,
                                   std::span<PlacedLabel> to, std::span<const PlacedLabel> avoid) {

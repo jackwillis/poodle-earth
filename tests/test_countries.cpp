@@ -77,6 +77,8 @@ int main(int argc, char** argv) {
     CHECK(pick(0, 175) == 0);
     CHECK(pick(0, -175) == 0);
     CHECK(!pick(0, 0));
+    CHECK(scene->covers(0, to_unit_vector({0, 175})) &&
+          !scene->covers(1, to_unit_vector({0, 175})));
     CHECK(pick(88, 0) == 1);
     CHECK(pick(88, 179) == 1);
     CHECK(!pick(-88, 0));

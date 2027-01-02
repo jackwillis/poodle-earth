@@ -100,6 +100,8 @@ struct Options {
     int drag_label_cadence = 4;
     // #346 experiment: keep city dots and city names on the globe during a held drag.
     bool drag_cities = false;
+    // #38 experiment: countries and cities name themselves by turns.
+    NameTurns name_turns{};
 };
 
 struct Timings {
@@ -907,7 +909,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
         const bool dragging = country_labels_during_drag(model_);
         const std::uint64_t place_start = dragging ? monotonic_ns() : 0;
         const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
-                                  place_scene_ ? &*place_scene_ : nullptr};
+                                  place_scene_ ? &*place_scene_ : nullptr,
+                                  country_scene_ ? &*country_scene_ : nullptr};
         // Cadence experiment (#346): between selections, the names chosen last follow the globe.
         if (dragging && placement_in_drag_ && placement_.key &&
             same_label_inputs(*placement_.key, key) &&
@@ -950,7 +953,8 @@ class App {                   // NOLINT(clang-analyzer-optin.performance.Padding
                                      {.countries = country_labels_enabled(),
                                       .cities = city_labels_enabled(),
                                       .reserve_cities = model_.view.city_names && dragging,
-                                      .longest_forms = longest_forms_},
+                                      .longest_forms = longest_forms_,
+                                      .turns = opt_.name_turns},
                                      {use_face, this, measure},
                                      std::span<const std::size_t>(kept_countries_).first(kept),
                                      name_buffers_, placed_labels_);
@@ -1698,6 +1702,8 @@ Diagnostics:
   --drag-label-cadence N  Choose drag-frame country names every N frames (default 4;
                        1 = every frame); between, the chosen names follow the globe.
   --drag-cities        Experiment: keep city dots and city names during a drag.
+  --name-turns C:T     Experiment: name C countries, then T cities, by turns (1-99 each).
+                       The leading countries go first; C:T:all has them take turns too.
   --finish-refinement  Finish each refinement before the next trace message.)");
         return 0;
     }
@@ -1750,6 +1756,23 @@ Diagnostics:
             opt.stats = true;
         } else if (a == "--drag-cities") {
             opt.drag_cities = true;
+        } else if (a == "--name-turns" && i + 1 < argc) {
+            std::string value = argv[++i];
+            const bool all = value.ends_with(":all");
+            if (all)
+                value.resize(value.size() - 4);
+            const auto colon = value.find(':');
+            int named_countries = 0, named_cities = 0;
+            const bool read =
+                colon != std::string::npos &&
+                parse_int_arg(value.substr(0, colon).c_str(), 1, 99, named_countries) &&
+                parse_int_arg(value.substr(colon + 1).c_str(), 1, 99, named_cities);
+            opt.name_turns = {static_cast<std::uint8_t>(named_countries),
+                              static_cast<std::uint8_t>(named_cities), all};
+            if (!read) {
+                std::fprintf(stderr, "bad --name-turns (C:T or C:T:all, 1..99 each)\n");
+                return 2;
+            }
         } else if (a == "--drag-label-cadence" && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, 60, opt.drag_label_cadence)) {
                 std::fprintf(stderr, "bad --drag-label-cadence (1..60)\n");
