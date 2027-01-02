@@ -72,4 +72,12 @@ LabelPlacement place_map_names(const Camera& camera, const NameSources& sources,
                                std::optional<std::uint32_t> selected, NameSets sets,
                                const NameMeasure& measure, std::span<const std::size_t> kept,
                                NameBuffers& buffers, std::span<PlacedLabel> out);
+
+// Moves one frame's names from camera `from` to camera `to`, in place, without choosing or
+// measuring (#346; see reattach_labels). Countries keep their space first, then large cities, then
+// small ones, so a city name that meets a country name is the one dropped. `names` holds the
+// placement's labels as place_map_names laid them out, and the result counts them in the same
+// layout. The caller sets the result's key.
+LabelPlacement reattach_map_names(const Camera& from, const Camera& to, const NameSources& sources,
+                                  const LabelPlacement& placement, std::span<PlacedLabel> names);
 } // namespace globe

@@ -215,7 +215,11 @@ void generated(Display* display, const Scene& scene, ElevationPacks& packs, cons
         case 8:
             d.step = "names";
             d.guarded([&] {
-                d.app.apply(SetShown{Shown::CountryNames, !d.app.model_.view.country_names});
+                const auto& view = d.app.model_.view;
+                if (d.app.opt_.drag_cities && rng.below(2) == 0)
+                    d.app.apply(SetShown{Shown::CityNames, !view.city_names});
+                else
+                    d.app.apply(SetShown{Shown::CountryNames, !view.country_names});
             });
             break;
         case 9:
@@ -294,6 +298,69 @@ void resize_starts_the_clock(Display* display, const Scene& scene, ElevationPack
     d.app.apply(Resize{kW - 40, kH - 20});
     CHECK(d.app.need_redraw_ && !d.app.model_.stage_needs_time && d.app.wake_at_ms_ != 0);
 }
+
+// --drag-cities (#346 experiment): every frame of a held drag carries the dots and city names of
+// its own camera; the names chosen last move with the globe between choices and stay through the
+// release; and the settled window is the one the program shows without the switch.
+void drag_keeps_cities(Display* display, const Scene& scene, ElevationPacks& packs,
+                       Options options) {
+    for (const int zoom_steps : {0, 5}) { // the whole globe, then a regional view
+        std::array<Pixels, 2> settled;
+        std::array<std::size_t, 2> dotted{};
+        for (const bool on : {false, true}) {
+            options.drag_cities = on;
+            Driver d(display, scene, packs, options);
+            d.step = on ? "drag with cities" : "drag without cities";
+            for (int i = 0; i < zoom_steps; ++i)
+                d.send(CommandIssued{d.now += 100, Command::ZoomIn});
+            d.settle();
+            d.press(100, 75);
+            std::size_t cities_up = 0;
+            for (int n = 1; n <= 9; ++n) {
+                d.send(PointerMove{d.now += 10, 100.0 + 4 * n, 75.0 + n});
+                d.render();
+                const auto& m = d.app.model_;
+                CHECK(presentation_held(m));
+                const auto& p = d.app.placement_;
+                CHECK(p.key && p.key->generation == m.generation && p.key->cities == on);
+                const auto cities = p.large_cities + p.small_cities;
+                CHECK(on || cities == 0);
+                cities_up += cities;
+                // The working frame is a fresh moving render at this camera, with this camera's
+                // dots on it or without any.
+                auto want = Framebuffer::create(m.camera.width, m.camera.height);
+                CHECK(want.has_value());
+                RefineRunner fresh(scene);
+                fresh.render_moving(*want, m, packs.for_model(m));
+                const auto same = [&] {
+                    bool equal = true;
+                    for (int y = 0; y < want->height(); ++y)
+                        for (int x = 0; x < want->width(); ++x)
+                            equal = equal && want->pixel(x, y) == d.app.fb_->pixel(x, y);
+                    return equal;
+                };
+                if (on) {
+                    dotted[1] += same() ? 0 : 1;
+                    d.app.place_scene_->draw(*want, m.camera);
+                }
+                CHECK(same());
+            }
+            CHECK((cities_up != 0) == on);
+            CHECK(d.app.drag_label_reattaches_ == 6); // chosen on frames 1, 5 and 9
+            const auto last = d.app.placement_;
+            const auto placements = d.app.label_placements_;
+            d.release();
+            CHECK(d.app.keeping_released_names());
+            CHECK(d.app.label_placements_ == placements);
+            CHECK(d.app.placement_.large_cities == last.large_cities &&
+                  d.app.placement_.small_cities == last.small_cities);
+            d.settle();
+            settled[on ? 1 : 0] = d.window();
+        }
+        CHECK(settled[0] == settled[1]);
+        CHECK(dotted[1] == 9);
+    }
+}
 } // namespace
 // NOLINTEND(bugprone-unchecked-optional-access)
 
@@ -313,6 +380,10 @@ int main() {
     release_publishes_by_either_path(display, *scene, packs, options);
     resize_starts_the_clock(display, *scene, packs, options);
     for (std::uint32_t seed = 0; seed != 40 && test::failures() == 0; ++seed)
+        generated(display, *scene, packs, options, seed);
+    drag_keeps_cities(display, *scene, packs, options);
+    options.drag_cities = true;
+    for (std::uint32_t seed = 0; seed != 8 && test::failures() == 0; ++seed)
         generated(display, *scene, packs, options, seed);
     XCloseDisplay(display);
     return TEST_MAIN_RESULT();

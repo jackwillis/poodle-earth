@@ -27,6 +27,8 @@ remain under **Unreleased** until the release is published.
 - A country whose name does not fit is written in a shorter reviewed form, if it has one, before it
   is left out: USA for United States, UK for United Kingdom. During a drag a name can become shorter
   but does not lengthen again until you let go.
+- Country and city names and city dots stay on the globe when the grid, the borders or the look
+  changes. They used to vanish until the terrain began to refine again.
 
 ## 0.1.6 — 2026-12-27
 

@@ -72,6 +72,12 @@ constexpr std::uint64_t kWorkSliceMs = 16;
 #define GLOBE_DRAG_LABEL_CADENCE 4
 #endif
 constexpr unsigned kDragLabelCadence = GLOBE_DRAG_LABEL_CADENCE;
+// Experiment (#346): keep city dots and city names on the globe during a held drag. Off unless
+// built with cmake -DGLOBE_DRAG_CITIES=1.
+#ifndef GLOBE_DRAG_CITIES
+#define GLOBE_DRAG_CITIES 0
+#endif
+constexpr bool kDragCities = GLOBE_DRAG_CITIES != 0;
 constexpr unsigned kWorkUnitsPerStep = 64;
 // Aim each slice of a frame copied to the window at about this long, so a frame wipes in as fast as
 // the machine allows without holding up input (the work slice above is 16 ms).
@@ -228,6 +234,7 @@ class Application {
                          place_scene_ ? &*place_scene_ : nullptr);
         runner_.set_scene(*scene_);
         runner_.set_places(place_scene_ ? &*place_scene_ : nullptr);
+        runner_.set_drag_places(kDragCities);
         Rect bounds = window_content();
         fit_to_memory(bounds);
         const unsigned char title[] = {12,  'P', 'o', 'o', 'd', 'l', 'e',
@@ -899,18 +906,18 @@ class Application {
         if (placement_.valid_for(key))
             return false;
         reattached_ = false;
+        const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
+                                  place_scene_ ? &*place_scene_ : nullptr};
         // Cadence experiment (#346): between selections, the names chosen last follow the globe.
         if (country_labels_during_drag(model_) && placement_in_drag_ && placement_.key &&
-            same_label_inputs(*placement_.key, key) && placement_.large_cities == 0 &&
-            placement_.small_cities == 0 &&
+            same_label_inputs(*placement_.key, key) &&
             !drag_selection_due(drag_frames_since_selection_, kDragLabelCadence)) {
-            const std::span<PlacedLabel> shown =
-                std::span<PlacedLabel>(placed_labels_).first(placement_.countries);
-            placement_.countries =
-                reattach_labels(label_camera_, model_.camera, country_labels_, shown);
+            placement_ = reattach_map_names(label_camera_, model_.camera, sources, placement_,
+                                            placed_labels_);
             placement_.key = key;
             label_camera_ = model_.camera;
             last_label_count_ = placement_.countries;
+            last_city_count_ = placement_.large_cities + placement_.small_cities;
             ++drag_frames_since_selection_;
             reattached_ = true;
             return true;
@@ -940,8 +947,6 @@ class Application {
             GetFontInfo(static_cast<FontInfo*>(context));
             return context;
         };
-        const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
-                                  place_scene_ ? &*place_scene_ : nullptr};
         placement_ = place_map_names(
             model_.camera, sources, selected_place(model_.selection),
             {.countries = countries,
@@ -969,15 +974,16 @@ class Application {
         const bool drag = country_labels_during_drag(model_);
         const bool ready = labels_ready(model_);
         const short family = country_name_font();
-        // The released drag's country names stay up, as placed, until the released view's labels
-        // are ready (#396); they are never placed again under the new generation.
-        const bool keep = model_.view.country_names && family && placement_.key &&
-                          placement_.countries != 0 &&
-                          placement_.key->fonts == static_cast<std::uint16_t>(family) &&
-                          released_names_.keep(model_);
+        // The placed names stay up, as placed, while they still fit the view: a released drag's
+        // names (#396), or all the names of a view that is only being redrawn. They are
+        // never placed again under the new generation.
+        const bool keep = family && released_names_.keep(model_) &&
+                          placement_.still_wanted(model_.view.country_names, model_.view.city_names,
+                                                  static_cast<std::uint16_t>(family));
         const bool countries =
             model_.view.country_names && !country_labels_.empty() && (ready || drag || keep);
-        const bool cities = model_.view.city_names && places_ && !place_labels_.empty() && ready;
+        const bool cities = model_.view.city_names && places_ && !place_labels_.empty() &&
+                            (ready || keep || (kDragCities && drag));
         if ((!countries && !cities) || first >= end)
             return;
         if (!family)
@@ -1109,11 +1115,18 @@ class Application {
             drag_frame_total_us_ = drag_frame_max_us_ = 0;
         }
         const bool pointer_up = std::holds_alternative<PointerUp>(msg);
-        const bool release_drag_labels = pointer_up && country_labels_during_drag(model_) &&
-                                         model_.view.country_names && country_names_available();
+        const bool release_drag_labels =
+            pointer_up && country_labels_during_drag(model_) &&
+            ((model_.view.country_names && country_names_available()) ||
+             (kDragCities && model_.view.city_names && city_names_available()));
         const auto stage = model_.stage;
         const bool was_held = presentation_held(model_);
+        const Camera camera = model_.camera;
+        const auto generation = model_.generation;
+        const bool names_up = released_names_.up(
+            model_, placement_.key ? std::optional(placement_.key->generation) : std::nullopt);
         const Effects fx = update(model_, msg);
+        released_names_.redrawn(model_, camera, generation, names_up);
         if (fx.cancel_refinement) {
             presentation_.cancel(); // before the runner: no row slice may outlive its frame
             runner_.cancel(fb_ ? &*fb_ : nullptr, model_.camera);
@@ -1156,8 +1169,12 @@ class Application {
             log_drag();
 #endif
         if (pointer_up) {
-            // The drag's country names stay up until the released view's labels are ready (#396).
-            released_names_.released(model_, release_drag_labels && placement_.countries != 0);
+            // The drag's names stay up until the released view's labels are ready (#396).
+            released_names_.released(
+                model_,
+                release_drag_labels &&
+                    placement_.still_wanted(model_.view.country_names, model_.view.city_names,
+                                            static_cast<std::uint16_t>(country_name_font())));
             // The capture carries the drag's names, so it no longer fits the released view. The
             // working frame can already contain some or all of the refinement.
             if (release_drag_labels && !redraw_)

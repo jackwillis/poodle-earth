@@ -256,7 +256,7 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
 
 std::size_t reattach_labels(const Camera& from, const Camera& to,
                             std::span<const LabelCandidate> candidates,
-                            std::span<PlacedLabel> placed) {
+                            std::span<PlacedLabel> placed, std::span<const PlacedLabel> ahead) {
     std::size_t kept = 0;
     for (const auto& label : placed) {
         if (label.candidate >= candidates.size())
@@ -284,7 +284,8 @@ std::size_t reattach_labels(const Camera& from, const Camera& to,
         const LabelBox padded{moved.box.left - gap, moved.box.top - gap, moved.box.right + gap,
                               moved.box.bottom + gap};
         const auto hit = [padded](const PlacedLabel& other) { return overlaps(padded, other.box); };
-        if (std::any_of(placed.begin(), placed.begin() + static_cast<std::ptrdiff_t>(kept), hit))
+        if (std::any_of(ahead.begin(), ahead.end(), hit) ||
+            std::any_of(placed.begin(), placed.begin() + static_cast<std::ptrdiff_t>(kept), hit))
             continue;
         placed[kept++] = moved;
     }

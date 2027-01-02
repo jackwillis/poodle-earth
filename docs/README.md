@@ -78,6 +78,7 @@ anything newer. Agent comments record them; the decisions are Jack's.
 - [Shared presentation](design/shared-presentation-architecture.md) · [rendering backends and execution](research/rendering-backends-and-execution.md) (exploratory, nonbinding)
 - [Electronic atlas history and geographic hypermedia](research/electronic-atlas-history-2026-12-31.md) (research, nonbinding) · [annotated research references](research/references.md)
 - [CD-ROM atlas research](research/cd-rom-atlas-architecture.md) · [evidence for progressive detail](research/progressive-detail-evidence.md) · [Classic Mac memory](research/classic-mac-memory.md)
+- [What each change invalidates, and what is redone](research/visual-currency.md) (audit)
 - [Cross-platform frontends and distribution](research/cross-platform-frontends-and-distribution.md) (exploratory, nonbinding)
 - [November 2026 platform RICE methodology, scenario and package-channel snapshots](research/platform-rice-2026-11.md) (hypothetical, not adoption forecasts)
 - [Historical Java 1.4/1.1 runtime evidence and licensing research](research/historical-java-compatibility.md) · [proposed PE-JAVA scientific protocol](research/pe-java-experimental-protocol.md) (research only; no implementation authorized)
