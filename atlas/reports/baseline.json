@@ -5,21 +5,21 @@
     {
       "path": "data/atlas.gatl",
       "format": "GATL",
-      "packed_bytes": 35068,
-      "sha256": "ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773",
-      "records": 467,
-      "points": 8120,
+      "packed_bytes": 40766,
+      "sha256": "15f9707ea65c95a1afe589fc53d373e80550152126ab504e15f0e423ff1a57bc",
+      "records": 531,
+      "points": 9406,
       "layers": {
         "1": {
-          "parts": 134,
-          "points": 5127
+          "parts": 198,
+          "points": 6413
         },
         "2": {
           "parts": 333,
           "points": 2993
         }
       },
-      "provenance": "Globe atlas, format GATL 1; quantized to 360/65536 degrees. coastline: Natural Earth 1:110m coastline 4.1.0, https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_coastline.zip, zip sha256 664449b39070027e882abb295974d182afec18ca21107273d17e9e8bf6f64817. borders: Natural Earth 1:110m admin-0 boundary lines (land) 5.1.0, https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_admin_0_boundary_lines_land.zip, zip sha256 bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d. License: public domain (https://www.naturalearthdata.com/about/terms-of-use/). Natural Earth draws de facto boundaries; borders are a cartographic reference layer, not a statement about sovereignty.",
+      "provenance": "Globe atlas, format GATL 1; quantized to 360/65536 degrees. coastline: Natural Earth 1:110m coastline 4.1.0, https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_coastline.zip, zip sha256 664449b39070027e882abb295974d182afec18ca21107273d17e9e8bf6f64817. borders: Natural Earth 1:110m admin-0 boundary lines (land) 5.1.0, https://naturalearth.s3.amazonaws.com/110m_cultural/ne_110m_admin_0_boundary_lines_land.zip, zip sha256 bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d. lakes: Natural Earth 1:50m lakes 5.0.0, https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_lakes.zip, zip sha256 f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3. Lake shores are in the coastline layer: MIN_ZOOM up to 2, rings of 200 km2 or more, simplified to 0.05 degrees. License: public domain (https://www.naturalearthdata.com/about/terms-of-use/). Natural Earth draws de facto boundaries; borders are a cartographic reference layer, not a statement about sovereignty.",
       "decoded_additional_bytes": 0,
       "sources": [
         "Natural Earth 110m coastline 4.1.0",
@@ -30,7 +30,7 @@
       "selection": "all source parts; quantize to 360/65536 degree, collapse adjacent duplicate coordinates",
       "decoder": "strict CRC/body and bounds; zero-copy; Scene derives unit vectors, caps and chunks",
       "source_hash_ledger": "data/SOURCES.md and source hash constants in the cited builder; not reacquired for NOAA/RESOLVE in this audit",
-      "persistent_payload_lower_bound_bytes": 35068,
+      "persistent_payload_lower_bound_bytes": 40766,
       "temporary_load_basis": "Embedded views allocate no input copy; file imports retain a full input buffer. Scene allocations coexist with source bytes; allocator/object overhead excluded."
     },
     {

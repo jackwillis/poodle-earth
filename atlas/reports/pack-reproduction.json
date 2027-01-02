@@ -11,16 +11,17 @@
   "artifacts": [
     {
       "artifact": "data/atlas.gatl",
-      "command": "python3 tools/atlas-builder/build_atlas.py ne_110m_coastline.zip ne_110m_admin_0_boundary_lines_land.zip atlas.gatl",
+      "command": "python3 tools/atlas-builder/build_atlas.py ne_110m_coastline.zip ne_110m_admin_0_boundary_lines_land.zip atlas.gatl --lakes ne_50m_lakes.zip",
       "inputs": {
         "ne_110m_coastline.zip": "664449b39070027e882abb295974d182afec18ca21107273d17e9e8bf6f64817",
-        "ne_110m_admin_0_boundary_lines_land.zip": "bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d"
+        "ne_110m_admin_0_boundary_lines_land.zip": "bb2954981570498a4b4344f8e83fa54caa5858e15e800094112407d2bd2f940d",
+        "ne_50m_lakes.zip": "f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3"
       },
       "status": "identical",
-      "shipped_bytes": 35068,
-      "shipped_sha256": "ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773",
-      "rebuilt_bytes": 35068,
-      "rebuilt_sha256": "ec2f5bde911fc131610786520a36482a98ad7312f29b953abc7ba6ccda8df773"
+      "shipped_bytes": 40766,
+      "shipped_sha256": "15f9707ea65c95a1afe589fc53d373e80550152126ab504e15f0e423ff1a57bc",
+      "rebuilt_bytes": 40766,
+      "rebuilt_sha256": "15f9707ea65c95a1afe589fc53d373e80550152126ab504e15f0e423ff1a57bc"
     },
     {
       "artifact": "data/countries.gpol",

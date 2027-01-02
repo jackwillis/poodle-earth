@@ -1,6 +1,6 @@
 # Atlas format (GATL version 1)
 
-The bundled coarse atlas: world coastlines and land borders as polylines. Fixed little-endian,
+The bundled coarse atlas: world coastlines, main lake shores and land borders as polylines. Fixed little-endian,
 no native structs, no alignment requirements, every field read byte by byte
 (`globe/bytes.hpp`). Written by `tools/atlas-builder/build_atlas.py`; decoded by `src/data`
 (step 3). Deterministic: the same source files always give the same bytes.
@@ -24,7 +24,7 @@ Total size is exactly `24 + 4P + 4N + T`; anything shorter or longer is invalid.
 
 ## Fields
 
-- **layer:** 1 = coastline, 2 = land border. Other values are invalid in version 1.
+- **layer:** 1 = coastline or lake shore, 2 = land border. Other values are invalid in version 1.
 - **point_count:** at least 2 per polyline. The sum over all polylines equals `N`.
   There is no implicit closure; a ring repeats its first point.
 - **Quantization:** one step is 360/65536 degrees (about 0.0055 degrees, roughly 600 m at the
@@ -39,15 +39,22 @@ Total size is exactly `24 + 4P + 4N + T`; anything shorter or longer is invalid.
 - **Provenance text:** source names, versions, URLs, source-file SHA-256, license and caveats,
   generated from the inputs. It contains no timestamps, so the file stays reproducible.
 
-## Measured (2026-11-01, Natural Earth 110m)
+## Measured (2027-01-02, Natural Earth 110m; lakes 50m)
 
 | | Polylines | Points |
 | --- | --- | --- |
 | Coastline | 134 | 5,127 |
+| Lake shores | 64 | 1,286 |
 | Borders | 333 | 2,993 |
 
-Total 35,068 bytes: 32,480 of point data, 2,628 of table, 24 of header, the rest provenance
-text (about 930 bytes). gzip -9 gives 32,380 bytes, so the data is already high-entropy.
+Total 40,766 bytes: 37,624 of point data, 2,124 of table, 24 of header, the rest provenance text.
+
+Lake shores follow the coastline in its layer, so they take its color and its line (owner, 2027-01-02, #53).
+They are the 44 lakes with a Natural Earth `MIN_ZOOM` of 2.0 or less, islands included. Rings under
+200 square kilometres are left out and the rest simplified to 0.05 degrees. A reader cannot tell a lake shore from
+a coast; a layer that must be told apart needs a new version.
+
+Before the lakes were added, the file was 35,068 bytes and gzip -9 gave 32,380, so the data is high-entropy.
 Delta coding with zigzag varints was estimated, not implemented: point data would shrink from
 32,480 to about 25,800 bytes (-20%, about 6.7 KB overall). That does not yet justify a more
 complex decoder; revisit if the floppy experiment is short of space.

@@ -14,6 +14,7 @@ remain under **Unreleased** until the release is published.
   that has the character. A letter or arrow pressed with Ctrl, Alt or Super no longer
   acts as the plain key. In Find, no key does with them what it does alone: Alt-Return
   does not choose a place and Ctrl-Escape does not close Find.
+- The shores of 44 large lakes are drawn like the coast, among them the Great Lakes, Victoria and Baikal.
 - City dots follow the zoom, as city names already did: a whole globe shows only the largest
   cities, and smaller ones appear closer in. Hidden dots no longer crowd out country names or
   answer a click. Find still lists every city, and the selected city keeps its dot, its pointer

@@ -144,3 +144,7 @@ center colors with uniform heights.
 Relief's pin is **1c3eac3bcc2d3b8f** (one `style` from the Map default), also equal on host and G4; it
 changed from efa030af1a10f887 when the tint table made high ground white from 6,000 m, as the owner
 asked.
+
+The lake shores (#53, 2027-01-02) changed both pins on the host: the default is **40f6abeedf56cb87** and Relief
+is **d9f89e54773ca227**. With the atlas file before them the program still gives the two above. Neither new pin has
+been reproduced on the G4.

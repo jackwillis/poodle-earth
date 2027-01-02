@@ -1400,7 +1400,7 @@ void test_replay(const std::string& root) {
     render_globe(*fb, b.model.camera, *atlas, kDefaultPalette, b.model.layers);
     CHECK(std::memcmp(fa->data(), fb->data(), fa->byte_size()) == 0);
     std::printf("final frame hash %016llx\n", static_cast<unsigned long long>(fnv1a(*fa)));
-    CHECK(fnv1a(*fa) == 0x9b4a458633a32d9dULL);
+    CHECK(fnv1a(*fa) == 0xeba4ebace82aece1ULL);
 }
 
 } // namespace
