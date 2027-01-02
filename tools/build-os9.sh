@@ -12,9 +12,9 @@ esac
 GLOBE_BUILD_COMMIT=$(git show -s --format=%H%x20%ct HEAD)
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-${GLOBE_BUILD_COMMIT#* }}
 export GLOBE_BUILD_COMMIT SOURCE_DATE_EPOCH
-"$CONTAINER" run --rm -e GLOBE_TIMING_TITLE -e GLOBE_DRAG_LABEL_CADENCE -e GLOBE_DRAG_CITIES -e GLOBE_BUILD_COMMIT -e SOURCE_DATE_EPOCH \
+"$CONTAINER" run --rm -e GLOBE_TIMING_TITLE -e GLOBE_DRAG_LABEL_CADENCE -e GLOBE_DRAG_CITIES -e GLOBE_NAME_TURNS -e GLOBE_BUILD_COMMIT -e SOURCE_DATE_EPOCH \
   -v "$PWD":/src:Z -w /src "$IMAGE" sh -ec '
-  cmake -S os9 -B build-os9-floppy -DGLOBE_TIMING_TITLE=${GLOBE_TIMING_TITLE:-OFF} -DGLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE:-4} -DGLOBE_DRAG_CITIES=${GLOBE_DRAG_CITIES:-0} -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+  cmake -S os9 -B build-os9-floppy -DGLOBE_TIMING_TITLE=${GLOBE_TIMING_TITLE:-OFF} -DGLOBE_DRAG_LABEL_CADENCE=${GLOBE_DRAG_LABEL_CADENCE:-4} -DGLOBE_DRAG_CITIES=${GLOBE_DRAG_CITIES:-0} -DGLOBE_NAME_TURNS=${GLOBE_NAME_TURNS:-0,0,0} -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
   cmake --build build-os9-floppy -j2
   tools/package-floppy.sh build-os9-floppy'
 # The owner approved the trace replay for test and timing builds only (#381): refuse a release build

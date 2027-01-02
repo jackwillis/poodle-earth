@@ -85,6 +85,8 @@ constexpr bool kDragCities = GLOBE_DRAG_CITIES != 0;
 #define GLOBE_NAME_TURNS 0, 0, 0
 #endif
 constexpr NameTurns kNameTurns{GLOBE_NAME_TURNS};
+#define GLOBE_TEXT_OF(...) #__VA_ARGS__
+#define GLOBE_TEXT(...) GLOBE_TEXT_OF(__VA_ARGS__)
 constexpr unsigned kWorkUnitsPerStep = 64;
 // Aim each slice of a frame copied to the window at about this long, so a frame wipes in as fast as
 // the machine allows without holding up input (the work slice above is 16 ms).
@@ -729,6 +731,7 @@ class Application {
         record.text("revision", kBuildRevision)
             .text("version", kVersion)
             .flag("timing_build", true)
+            .text("name_turns", GLOBE_TEXT(GLOBE_NAME_TURNS))
             .number("system_version", static_cast<std::uint32_t>(system))
             .number("screen_width", static_cast<std::uint64_t>(screen.right - screen.left))
             .number("screen_height", static_cast<std::uint64_t>(screen.bottom - screen.top))
