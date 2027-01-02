@@ -6,18 +6,18 @@ uint32 count (1..4096), text bytes (1..1048576), reserved 0 and CRC at byte 20. 
 
 Each 24-byte record contains uint32 Wikidata Q number, int32 longitude and latitude in microdegrees,
 uint32 name offset, name length and a final uint32. In v1 that last field is reserved 0. In v2 it is the
-population tier, 0..3 (0 largest): at least 10,000,000 is tier 0, 5,000,000 tier 1, 2,500,000 tier 2,
-and anything smaller down to the 1,000,000 floor is tier 3. A reader reports tier 3 for every v1 place.
-The tier is a display rank for choosing which names to draw by zoom, not a population or a ranking claim. Q numbers are positive and strictly increasing.
+tier, a display rank 0..3 (0 first): which cities to mark and name at which zoom. It is not a population. A
+reader reports tier 3 for every v1 place. In the bundled pack it comes from Natural Earth's `MIN_ZOOM`
+(`data/city-classes.json`): up to 2.7 is tier 0, 3.7 tier 1, 4.0 tier 2, and later or unmatched is tier 3. Q numbers are positive and strictly increasing.
 Coordinates are within +/-180 / +/-90 degrees. Names partition the text table contiguously;
 each is 1..95 printable ASCII bytes, without a terminator. Labels are transliterated for classic
 fonts. Decoder validation is bounded, zero-copy and allocation-free.
 
-The bundled pack is v2 and contains 323 world cities (10,234 bytes; tiers 0 to 3 hold 31, 47, 49 and 196; the cap is 4,096 places). 302 come
+The bundled pack is v2 and contains 323 world cities (10,234 bytes; tiers 0 to 3 hold 26, 42, 69 and 186; the cap is 4,096 places). 302 come
 from the selection rule and 21 are reviewed additions. Selection rule: Wikidata instances of city or big city with coordinates, an English label and a largest population
 statement of at least 1,000,000, at most 30 per country (by population, ties by lower Q number) so that
 China's 252 qualifying prefecture-level cities do not supply half the pack. Population itself is not stored
-in the pack, only its tier, and neither is a ranking: definitions differ between city proper, prefecture and urban area.
+in the pack, and does not choose the tier: definitions differ between city proper, prefecture and urban area.
 The retained response (`data/wikidata-cities-large-20261102.json`) and exact query
 (`tools/places-builder/cities-large.sparql`) are pinned; the builder checks the response hash. Reviewed
 decisions about single cities are in `data/city-curation.json`. The builder skips
@@ -32,6 +32,8 @@ longer matches, if the item is missing, or if the entry has no effect on the pac
 deterministically by tuple order. See data/SOURCES.md for license, retrieval and hashes.
 
 Unit vectors are cached once. Settled X11 bands draw a small white square with a black outline.
+A city is drawn only when its tier suits the zoom, by the rule its name follows (`max_place_tier`), and the
+selected city always is; a pack without tiers shows every place. Hidden cities do not answer clicks.
 Click within six pixels to identify the nearest visible city; ties choose the lower Q number.
 Country selection is the fallback. Both use the same scrolling information window. Moving views
 stay outlines only; the benchmark's terrain pins exclude this optional decoration.

@@ -4,22 +4,6 @@
 #include <algorithm>
 #include <cmath>
 namespace globe {
-void PlaceScene::draw(Framebuffer& fb, const Camera& camera) const {
-    for (const auto world : points_) {
-        const auto v = to_camera_space(camera, world);
-        if (v.z < 0)
-            continue;
-        const auto p = to_screen(camera, v);
-        if (p.x < -3 || p.x > fb.width() + 3 || p.y < -3 || p.y > fb.height() + 3)
-            continue;
-        const auto x = static_cast<int>(std::floor(p.x + 0.5)),
-                   y = static_cast<int>(std::floor(p.y + 0.5));
-        for (int row = y - 2; row <= y + 2; ++row)
-            fb.fill_span(row, x - 2, x + 2, 0);
-        for (int row = y - 1; row <= y + 1; ++row)
-            fb.fill_span(row, x - 1, x + 1, 0xffff);
-    }
-}
 namespace {
 // The centre pixel of the dot for `world`, or nothing when it is behind the globe or off a window
 // of this size: the rule `draw` follows.
@@ -36,6 +20,12 @@ std::optional<DotPixel> dot_pixel(const Camera& camera, Vec3 world, int width, i
     return DotPixel{static_cast<int>(std::floor(p.x + 0.5)),
                     static_cast<int>(std::floor(p.y + 0.5))};
 }
+void paint_dot(Framebuffer& fb, DotPixel dot) {
+    for (int row = dot.y - 2; row <= dot.y + 2; ++row)
+        fb.fill_span(row, dot.x - 2, dot.x + 2, 0);
+    for (int row = dot.y - 1; row <= dot.y + 1; ++row)
+        fb.fill_span(row, dot.x - 1, dot.x + 1, 0xffff);
+}
 // The pointer's rows, counted away from the dot, whose edge is two rows from its centre: the
 // edge's tip, then kPointerRows of colour that widen by a pixel a side, then the edge's base.
 constexpr int kPointerRows = 6, kPointerGap = 3;
@@ -44,6 +34,26 @@ constexpr int pointer_step(int dot_y) {
     return dot_y < kPointerGap + kPointerRows + 1 ? 1 : -1;
 }
 } // namespace
+std::uint8_t PlaceScene::mark_limit(const Camera& camera) const {
+    return data_.has_tiers() ? max_place_tier(camera) : kLastPlaceTier;
+}
+bool PlaceScene::marked(const Camera& camera, std::uint32_t id,
+                        std::optional<std::uint32_t> selected) const {
+    return id < points_.size() && (id == selected || data_.tier(id) <= mark_limit(camera));
+}
+void PlaceScene::draw(Framebuffer& fb, const Camera& camera) const {
+    const auto limit = mark_limit(camera);
+    for (std::uint32_t i = 0; i < points_.size(); ++i)
+        if (data_.tier(i) <= limit)
+            if (const auto dot = dot_pixel(camera, points_[i], fb.width(), fb.height()))
+                paint_dot(fb, *dot);
+}
+void PlaceScene::draw_selected_dot(Framebuffer& fb, const Camera& camera, std::uint32_t id) const {
+    if (id >= points_.size() || marked(camera, id))
+        return;
+    if (const auto dot = dot_pixel(camera, points_[id], fb.width(), fb.height()))
+        paint_dot(fb, *dot);
+}
 bool PlaceScene::draw_pointer(Framebuffer& fb, const Camera& camera, std::uint32_t id,
                               Rgb565 color) const {
     if (id >= points_.size())
@@ -63,8 +73,11 @@ bool PlaceScene::draw_pointer(Framebuffer& fb, const Camera& camera, std::uint32
 void PlaceScene::dot_boxes(const Camera& camera, std::vector<PlacedLabel>& out,
                            std::optional<std::uint32_t> pointed) const {
     out.clear();
-    for (std::size_t i = 0; i < points_.size(); ++i)
-        if (const auto dot = dot_pixel(camera, points_[i], camera.width, camera.height))
+    const auto limit = mark_limit(camera);
+    for (std::uint32_t i = 0; i < points_.size(); ++i)
+        if (data_.tier(i) > limit && i != pointed)
+            continue;
+        else if (const auto dot = dot_pixel(camera, points_[i], camera.width, camera.height))
             out.push_back({i, 0, 0, {dot->x - 3, dot->y - 3, dot->x + 4, dot->y + 4}});
     if (!pointed || *pointed >= points_.size())
         return;
@@ -93,7 +106,8 @@ std::uint8_t max_place_tier(const Camera& camera) {
 }
 std::size_t select_place_labels(const Places& places, std::span<const LabelCandidate> all,
                                 const Camera& camera, std::vector<LabelCandidate>& out,
-                                std::uint8_t first_tier, std::uint8_t last_tier) {
+                                std::uint8_t first_tier, std::uint8_t last_tier,
+                                std::optional<std::uint32_t> selected) {
     out.clear();
     const auto limit = std::min(max_place_tier(camera), last_tier);
     // True when `a` is kept in preference to `b`. A larger depth is nearer the middle of the view.
@@ -106,20 +120,25 @@ std::size_t select_place_labels(const Places& places, std::span<const LabelCandi
     };
     std::size_t dropped = 0;
     for (std::uint32_t i = 0; i < all.size() && i < places.count(); ++i) {
-        if (places.tier(i) < first_tier || places.tier(i) > limit ||
+        const bool chosen = i == selected;
+        const auto tier = places.tier(i);
+        if (tier < first_tier || tier > (chosen ? last_tier : limit) ||
             !label_point(camera, all[i].anchor))
             continue;
+        auto candidate = all[i];
+        if (chosen)
+            candidate.priority = kSelectedPlacePriority;
         if (out.size() < kMaxLabelCandidates) {
-            out.push_back(all[i]);
+            out.push_back(candidate);
             continue;
         }
         // Full: `out` becomes a heap with its least preferred entry in front, replaced when this
         // city goes before it.
         if (dropped++ == 0)
             std::make_heap(out.begin(), out.end(), before);
-        if (before(all[i], out.front())) {
+        if (before(candidate, out.front())) {
             std::pop_heap(out.begin(), out.end(), before);
-            out.back() = all[i];
+            out.back() = candidate;
             std::push_heap(out.begin(), out.end(), before);
         }
     }

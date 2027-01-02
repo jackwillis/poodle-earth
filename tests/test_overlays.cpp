@@ -62,9 +62,9 @@ int main(int argc, char** argv) {
           o.compose(*fb, camera, 0, false, model.selection) == nullptr);
     // Nothing is clickable on the globe without places or measuring; off the globe never.
     CHECK(!o.clickable_at(camera, at(camera, 0, 25)));
-    CHECK(o.clickable_at(camera, at(camera, 0, 25), true));
-    CHECK(!o.clickable_at(camera, {0, 0}, true));
-    CHECK(!o.clickable_at(camera, {NAN, 0}, true));
+    CHECK(o.clickable_at(camera, at(camera, 0, 25), {}, true));
+    CHECK(!o.clickable_at(camera, {0, 0}, {}, true));
+    CHECK(!o.clickable_at(camera, {NAN, 0}, {}, true));
     // A click inside the country focuses it, offers its card once, and draws the overlay.
     CHECK(click(o, model, camera, at(camera, 0, 25)));
     CHECK(focused_country(model.selection) == 2u && o.active(model.selection, model.view));

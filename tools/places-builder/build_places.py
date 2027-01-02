@@ -25,8 +25,42 @@ REVIEWED_SHA='787539c5220ab53d2eff7ec47633b9770c035077962ee3193305c363b289cdb5'
 # Selection rule for the large snapshot (query: cities-large.sparql, population >= 1,000,000 there).
 MIN_POPULATION=1000000
 PER_COUNTRY=30
-# GPLC v2 population tiers: the smallest population that still belongs to tier 0, 1 and 2; anything
-# else (down to MIN_POPULATION) is tier 3. They decide which cities are named at which zoom.
+# The size class (tier) of a bundled city: the last Natural Earth MIN_ZOOM in class 0, 1 and 2; later, or
+# no zoom, is class 3. The cuts are Natural Earth's own steps, so no city of equal rank is split off. They
+# decide which cities are marked and named at which zoom. rank_cities.py writes the zooms.
+CLASSES_NAME='city-classes.json'
+CLASS_ZOOMS=(2.7,3.7,4.0)
+def class_of(zoom):
+    if zoom is None:return len(CLASS_ZOOMS)
+    return next((i for i,last in enumerate(CLASS_ZOOMS) if zoom<=last),len(CLASS_ZOOMS))
+def read_classes(raw):
+    """Q number -> (name, class), from the bytes of the class file."""
+    document=json.loads(raw,object_pairs_hook=unique_keys)
+    if document.get('format')!='Poodle Earth city classes, version 1':raise ValueError('classes: format')
+    classes={}
+    for entry in document['cities']:
+        if set(entry)!={'item','name','min_zoom','match'}:raise ValueError('classes: fields')
+        qid=qid_of(entry['item']);zoom=entry['min_zoom']
+        if qid in classes:raise ValueError('classes: Q%d twice'%qid)
+        if (zoom is None)!=(entry['match'] in ('none','more than one')) or entry['match'] not in ('none','more than one','item','name'):raise ValueError('classes: Q%d: match'%qid)
+        if zoom is not None and not (type(zoom) in (int,float) and 0<=zoom<=20):raise ValueError('classes: Q%d: zoom'%qid)
+        classes[qid]=(entry['name'],class_of(zoom))
+    return classes
+def with_classes(cities,classes,curation={}):
+    """The cities with their classes. The file must list exactly these cities under these names, so a
+    changed catalog cannot ship with an old ranking. An entry's rank_as takes the place of the city's own rank."""
+    listed={q:name for q,(name,_) in classes.items()};shown={r[0]:r[1] for r in cities}
+    if listed!=shown:
+        raise ValueError('classes: run rank_cities.py again: %s'%sorted(q for q in listed.keys()|shown.keys() if listed.get(q)!=shown.get(q))[:5])
+    ranks={q:c for q,(_,c) in classes.items()}
+    for qid,entry in curation.items():
+        if 'rank_as' not in entry:continue
+        taken=class_of(entry['rank_as']['min_zoom'])
+        if ranks.get(qid,taken)==taken:raise ValueError('curation: Q%d: rank_as had no effect'%qid)
+        ranks[qid]=taken
+    return [(*r[:4],ranks[r[0]]) for r in cities]
+# Population tiers, for a selection that no ranking file covers: the smallest population that still belongs
+# to tier 0, 1 and 2; anything else (down to MIN_POPULATION) is tier 3.
 TIER_FLOORS=(10000000,5000000,2500000)
 def tier_of(population):
     for tier,floor in enumerate(TIER_FLOORS):
@@ -43,7 +77,7 @@ def ascii_name(name):
 # add, and what the retained response says about each. Every entry must fit its response and take
 # effect in the pack; one that does neither stops the build.
 CURATION_NAME='city-curation.json'
-ENTRY_FIELDS={'exclude':{'instead'},'rename':{'name'},'add':set()}
+ENTRY_FIELDS={'exclude':{'instead'},'rename':{'name','rank_as'},'add':{'rank_as'}}
 ADDITION_RESPONSES={'include','reviewed'}
 def qid_of(text):
     if not isinstance(text,str) or not re.fullmatch(r'Q[1-9][0-9]*',text):raise ValueError('curation: item %r'%(text,))
@@ -79,6 +113,10 @@ def read_curation(raw):
             name=entry['name']
             if not isinstance(name,str) or name!=name.strip() or not 1<=len(ascii_name(name))<=95 or same_text(name,expect['label']):raise bad('name %r'%(name,))
         if 'instead' in entry and qid_of(entry['instead'])==qid:raise bad('instead')
+        if 'rank_as' in entry:
+            source=entry['rank_as']
+            if not isinstance(source,dict) or set(source)!={'item','name','min_zoom'} or qid_of(source['item'])==qid:raise bad('rank_as')
+            if not isinstance(source['name'],str) or not source['name'] or type(source['min_zoom']) not in (int,float) or not 0<=source['min_zoom']<=20:raise bad('rank_as')
         entries[qid]=entry
     for qid,entry in entries.items():
         other=entries.get(qid_of(entry['instead'])) if 'instead' in entry else None
@@ -151,7 +189,11 @@ def source(path):
         if qid not in records or record<records[qid]:records[qid]=record
     return list(records.values())
 def large_source(path):
-    """Every city in the bundled pack: the capped selection, then the reviewed additions."""
+    """Every city in the bundled pack, with its class."""
+    cities=bundled_cities(path)
+    with open(os.path.join(os.path.dirname(path),CLASSES_NAME),'rb') as file:return with_classes(cities,read_classes(file.read()),CURATION)
+def bundled_cities(path):
+    """Which cities the bundled pack holds: the capped selection, then the reviewed additions."""
     raw=open(os.path.join(os.path.dirname(path),REVIEWED_NAME),'rb').read()
     if hashlib.sha256(raw).hexdigest()!=REVIEWED_SHA:raise ValueError('reviewed hash')
     bindings=json.loads(raw)['results']['bindings']

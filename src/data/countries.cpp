@@ -26,6 +26,15 @@ constexpr bool facts_sorted() {
 }
 static_assert(facts_sorted());
 
+struct MapNames {
+    std::array<std::string_view, 3> forms; // longest first
+    std::uint32_t row;
+    std::uint8_t count;
+};
+#include "country_map_names.inc"
+static_assert(kMapNamesEdition == kLabelEdition);
+static_assert(kCountryMapNames[std::size(kCountryMapNames) - 1].row < std::size(kCountryAnchors));
+
 std::int32_t signed32(const std::uint8_t* p) {
     const auto n = load_le32(p);
     return n <= 0x7fffffffU ? static_cast<std::int32_t>(n) : -1 - static_cast<std::int32_t>(~n);
@@ -94,6 +103,12 @@ std::vector<LabelCandidate> Countries::label_candidates() const {
         const auto& anchor = kCountryAnchors[i];
         labels.push_back({to_unit_vector({anchor.lat / 1e4, anchor.lon / 1e4}), name(i),
                           LabelRole::area, -anchor.rank, LabelSide::center, kCountryLabelWidth});
+        labels.back().leading = anchor.rank <= kLeadingCountryRank;
+    }
+    for (const auto& names : kCountryMapNames) {
+        labels[names.row].text = names.forms[0];
+        labels[names.row].shorter =
+            std::span<const std::string_view>(names.forms).subspan(1, names.count - 1U);
     }
     return labels;
 }

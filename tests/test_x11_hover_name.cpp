@@ -10,6 +10,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -196,16 +197,36 @@ int main(int argc, char** argv) {
     if (!globe_window || !tools_window)
         return 4;
     XMoveWindow(d, globe_window, 0, 0);
-    XMoveWindow(d, tools_window, 350, 0);
+    XMoveWindow(d, tools_window, kW + 10, 0); // clear of the globe, whose covered pixels read wrong
     XMapRaised(d, tools_window);
     XFlush(d);
     usleep(2500000); // first frame and refinement settle; labels drawn
     leave(300000);
-    const auto bare = pixels();
+    const auto named = pixels();
 
-    // 1. A dot whose zoom gives it no name gets a tooltip after the dwell, not before, and leaving
-    //    puts the window back exactly as it was.
-    const Dot first = small.front();
+    // 0. A city too small for this zoom has no dot (#38), so resting on its place names nothing.
+    //    A dot of a larger city in reach of the pointer would still answer, so take others.
+    int rested = 0;
+    for (const auto& dot : small) {
+        const bool apart = std::none_of(all.begin(), all.end(), [&](const Dot& other) {
+            return other.tier == 0 && std::hypot(other.x - dot.x, other.y - dot.y) <= 8;
+        });
+        if (!apart || rested == 3)
+            continue;
+        ++rested;
+        motion(dot.x, dot.y, kDwellWait);
+        CHECK(pixels() == named);
+        leave(200000);
+    }
+    CHECK(rested == 3);
+
+    // 1. A dot without its name on the map gets a tooltip after the dwell, not before, and leaving
+    //    puts the window back exactly as it was. City Names is off here, so no dot has its name.
+    toggle_city_names();
+    leave(100000);
+    auto bare = pixels();
+    CHECK(bare != named);
+    const Dot first = large.front();
     motion(first.x, first.y, 150000);
     CHECK(pixels() == bare); // 150 ms: still waiting
     usleep(kDwellWait);
@@ -220,6 +241,11 @@ int main(int argc, char** argv) {
     CHECK(pixels() == with_tip); // identical bubble: it follows the dwell's first point
     motion(first.x + 2, first.y + 1, 0);
     leave(200000);
+
+    toggle_city_names();
+    CHECK(pixels() == named);
+    const auto unnamed = bare;
+    bare = named;
 
     // 3. Each isolated big city: its name is either on the map (no tooltip) or was dropped by the
     //    placer (tooltip). Both must occur on a crowded enough window; whichever happens agrees
@@ -249,6 +275,7 @@ int main(int argc, char** argv) {
     //    tooltip; with it back, not.
     toggle_city_names();
     const auto no_names = pixels();
+    CHECK(no_names == unnamed);
     leave(100000);
     motion(labelled.x, labelled.y, kDwellWait);
     CHECK(pixels() != no_names);
@@ -259,6 +286,10 @@ int main(int argc, char** argv) {
     leave(200000);
 
     // 5. Clearing: a key, losing focus, a click and a view change each take the tooltip away.
+    toggle_city_names();
+    leave(100000);
+    bare = pixels();
+    CHECK(bare == unnamed);
     auto shown = [&] {
         motion(first.x, first.y, kDwellWait);
         CHECK(pixels() == with_tip);

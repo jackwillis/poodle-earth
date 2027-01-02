@@ -26,7 +26,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CITIES, COUNTRIES = 'data/cities.gplc', 'data/countries.gpol'
 CURATION = 'data/city-curation.json'
-SIZES = ('10 million or more', '5 to 10 million', '2.5 to 5 million', 'under 2.5 million')
+# What a class means to a reader: the widest view that marks the city (max_place_tier).
+SIZES = ('whole globe', 'continent', 'region', 'closest view')
 
 
 def read(revision, path):

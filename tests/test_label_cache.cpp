@@ -262,5 +262,27 @@ int main() {
         b.pointed = 0; // a city was selected: names must be placed again around its pointer
         CHECK(!same_label_inputs(a, b));
     }
+    // The forms a held drag may use (#342): what its last frame showed, or shorter.
+    {
+        std::array<PlacedLabel, 2> placed{};
+        placed[0].candidate = 2;
+        placed[0].form = 1;
+        placed[1].candidate = 9; // outside the list: ignored
+        LabelPlacement placement;
+        placement.key = LabelPlacementKey{};
+        placement.countries = 2;
+        std::array<std::uint8_t, 3> limits{5, 5, 5};
+        const std::array<std::uint8_t, 3> none{0, 0, 0}, second{0, 0, 1}, both{0, 1, 1};
+        hold_name_forms(true, false, placement, placed, limits); // the drag starts from the view
+        CHECK(limits == second);
+        placed[0].candidate = 1;
+        hold_name_forms(true, true, placement, placed, limits); // a name that left keeps its limit
+        CHECK(limits == both);
+        placement.clear();
+        hold_name_forms(true, true, placement, placed, limits);
+        CHECK(limits == both);
+        hold_name_forms(false, true, placement, placed, limits);
+        CHECK(limits == none);
+    }
     return TEST_MAIN_RESULT();
 }

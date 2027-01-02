@@ -64,9 +64,9 @@
       "inputs": {},
       "status": "identical",
       "shipped_bytes": 10234,
-      "shipped_sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed",
+      "shipped_sha256": "532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1",
       "rebuilt_bytes": 10234,
-      "rebuilt_sha256": "d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed"
+      "rebuilt_sha256": "532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1"
     },
     {
       "artifact": "tests/data/cities-starter19.gplc",

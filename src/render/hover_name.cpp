@@ -34,8 +34,8 @@ void note_drawn_cities(std::span<const LabelCandidate> candidates,
 
 std::optional<std::uint32_t> hover_city(const Overlays& overlays, const Camera& camera,
                                         ScreenPoint pointer, std::span<const std::uint32_t> drawn,
-                                        bool measuring) {
-    const auto city = overlays.place_at(camera, pointer, measuring);
+                                        const Selection& selection, bool measuring) {
+    const auto city = overlays.place_at(camera, pointer, selection, measuring);
     if (!city || std::find(drawn.begin(), drawn.end(), *city) != drawn.end())
         return std::nullopt;
     return city;

@@ -109,6 +109,8 @@ for key in ('admin','ne_id','wikidata','name','reason','review'):  # the last on
     repeats(m.NAMES_FILE,key,m.NAMES_FILE.read_text(encoding='utf-8').count(json.dumps(key)+':')-1)
 facts=ROOT/'data/country-facts-review.json'
 for key in ('edition','crc32','sha256','rows','wikidata','show'):repeats(facts,key)
+MAP=ROOT/'data/country-map-names.json'
+for key in ('leading_label_rank','names','wikidata','short'):repeats(MAP,key)
 # The build itself refuses such a file, before it opens the source.
 import subprocess,sys
 with tempfile.TemporaryDirectory() as d:
@@ -121,4 +123,52 @@ with tempfile.TemporaryDirectory() as d:
     done=subprocess.run([sys.executable,m.__file__,str(Path(d)/'absent.zip'),str(Path(d)/'out'),'--facts',
                          str(bad),str(Path(d)/'facts')],capture_output=True,text=True)
     assert done.returncode and 'repeated key' in done.stderr,done.stderr
+
+# Map names (#342): the shipped table holds the reviewed file's names, and nothing else gets through.
+import re
+document=m.read_reviewed(MAP)
+table=(ROOT/'src/data/country_map_names.inc').read_text(encoding='ascii')
+made=[re.findall(r'"([^"]*)"',line) for line in table.splitlines() if line.startswith('    {')]
+assert sorted(made)==sorted([[n['text'] for n in [e['ordinary'],*e['short']]] for e in document['names']])
+assert f"kLeadingCountryRank = {document['leading_label_rank']};" in table
+pack=(ROOT/'data/countries.gpol').read_bytes()
+assert f"kMapNamesEdition = 0x{struct.unpack_from('<I',pack,28)[0]:08x};" in table
+
+def rec(admin,number,**more):
+    return {'ADMIN':admin,'NE_ID':str(number),'WIKIDATAID':f'Q{number}','NAME':admin,'NAME_EN':admin,'ABBREV':'','FORMAL_EN':'',**more}
+nations=[rec('Freedonia',1,NAME='Freed.',ABBREV='F.R. D.',FORMAL_EN='Republic of Freedonia'),
+         rec('Republic of Sylvania',2,NAME='Sylvania'),rec('Democratic Republic of Sylvania',3)]
+def entry(at,ordinary,short=(),formal=None,aliases=(),**more):
+    r=nations[at]
+    return {'admin':r['ADMIN'],'ne_id':int(r['NE_ID']),'wikidata':r['WIKIDATAID'],'ordinary':dict(zip(('text','source'),ordinary)),
+            'short':[dict(zip(('text','source'),n)) for n in short],
+            'formal':formal and dict(zip(('text','source'),formal)),'aliases':list(aliases),**more}
+base={'format':document['format'],'leading_label_rank':3,'names':[
+    entry(1,('Sylvania','NAME'),ambiguity='The other one is always written in full.'),
+    entry(0,('Freedonia','ADMIN'),[('Freed.','NAME'),('FRD','ABBREV initials')],('Republic of Freedonia','FORMAL_EN'),['Duckland'])]}
+def build(d,rows=nations):return m.map_names_source(rows,[r['ADMIN'] for r in rows],data,d)
+out=build(base)
+assert '    {{"Freedonia", "Freed.", "FRD"}, 0, 3},\n    {{"Sylvania"}, 1, 1},\n' in out and 'kLeadingCountryRank = 3;' in out
+assert 'Duckland' not in out and 'Republic' not in out          # aliases and formal names are not map names
+def drops(change,rows=nations):
+    bad=copy.deepcopy(base);change(bad)
+    try:build(bad,rows)
+    except (ValueError,KeyError):pass
+    else:raise AssertionError('accepted a bad map name')
+def first(change):return lambda d:change(d['names'][1])
+drops(lambda d:d.update(format='2'));drops(lambda d:d.update(names=[]));drops(lambda d:d.update(leading_label_rank=True))
+drops(first(lambda e:e.update(note='x')));drops(first(lambda e:e.pop('formal')))
+for key,value in [('admin','Fredonia'),('ne_id',9),('wikidata','Q9')]:drops(first(lambda e:e.update({key:value})))
+drops(lambda d:d['names'].append(copy.deepcopy(d['names'][1])))                  # one country twice
+drops(first(lambda e:e['short'][0].update(text='Free.')))                        # not what the source says
+drops(first(lambda e:e['short'][1].update(text='F.R.D')))
+drops(first(lambda e:e['short'][1].update(source='made up')));drops(first(lambda e:e['formal'].update(text='Freedonia')))
+drops(first(lambda e:e['short'].reverse()))                                      # not longest first
+drops(first(lambda e:e['short'].append({'text':'F','source':'#342'})))           # more than the table holds
+drops(first(lambda e:e.update(short=[])))                                        # changes nothing
+for text in ('','F\u00e9','a"b',' F'):drops(first(lambda e:e['short'][1].update(text=text,source='#342')))
+drops(lambda d:d['names'][0].pop('ambiguity'));drops(lambda d:d['names'][0].update(ambiguity=' '))  # shared, no reason
+drops(first(lambda e:e.update(ambiguity='none')))                                # a reason with nothing shared
+drops(first(lambda e:e['short'][0].update(text='Sylvania',source='#342')))       # another country's name
+drops(first(lambda e:e.update(aliases=['Duckland','duckland'])));drops(first(lambda e:e.update(aliases=['Sylvania'])))
 print('ok')

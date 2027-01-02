@@ -27,7 +27,7 @@ outside the Model. The selection is replayable through `picked` trace lines. Sta
 summary resolution, navigation history and label hit testing are proposed interfaces.
 
 Both front ends use [portable label placement](text-layout.md). Each `place_labels` call accepts
-at most 256 candidates and emits at most 32 placements. The callers can run separate batches for
+at most 256 candidates and emits at most 128 placements. The callers can run separate batches for
 countries and city tiers. A placed label indexes its candidate and carries a baseline, a measured
 box and optional line slices. The underlying text is borrowed from the candidate. Font selection
 and text drawing belong to the native adapters.

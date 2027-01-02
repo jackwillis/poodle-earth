@@ -48,7 +48,9 @@ class Overlays {
     // next card.
     InfoCard information_card(const Model& model, Frontend frontend);
     // The same pick as `click`, without a card: for a front end that shows information_card.
-    std::optional<Selection> pick(const Camera& camera, ScreenPoint at) const;
+    // `current` is the Model's selection, and has no default: its city answers at every zoom.
+    std::optional<Selection> pick(const Camera& camera, ScreenPoint at,
+                                  const Selection& current) const;
     // A click that survived the double-click wait and is not a measure click (Effects::pick), at
     // screen point `at`. Returns the new selection to send as PickResolved; empty off the globe or
     // with no pick data (the selection then stays as it is). A card to show, if any, is taken with
@@ -60,10 +62,13 @@ class Overlays {
     // Whether a click at `at` would do something beyond starting a drag: while measuring, anywhere
     // on the globe; otherwise on a place. Countries are not counted (an owner decision still
     // open), and no country test runs here, so this is cheap enough for every pointer motion.
-    bool clickable_at(const Camera& camera, ScreenPoint at, bool measuring = false) const;
+    // `selection` is the Model's: its place has a dot at every zoom.
+    bool clickable_at(const Camera& camera, ScreenPoint at, const Selection& selection = {},
+                      bool measuring = false) const;
     // The place a click at `at` would open: on the globe, not measuring, nearest dot in reach. The
     // same pick as `click`, so hover and click agree.
     std::optional<std::uint32_t> place_at(const Camera& camera, ScreenPoint at,
+                                          const Selection& selection = {},
                                           bool measuring = false) const;
     std::optional<InfoCard> take_card();
     // The frame with the active overlays drawn on a copy kept here, or null when none is active.
@@ -71,7 +76,8 @@ class Overlays {
     // that move, or are still refining) the night side is only a terminator line and the country
     // is outlined without the dither fill, so dragging stays fast; the full overlays come with the
     // settled frame. A Country `selection` (the Model's) is highlighted, a Place gets a pointer
-    // at its dot (the same in quick frames), and Nothing draws none.
+    // at its dot (the same in quick frames), and Nothing draws none. A place too small for the zoom
+    // gets its dot here as well, except in quick frames, which show no dots.
     Framebuffer* compose(const Framebuffer& frame, const Camera& camera, std::int64_t unix_seconds,
                          bool quick = false, const Selection& selection = {},
                          const View& view = {});

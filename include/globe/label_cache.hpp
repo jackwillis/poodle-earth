@@ -63,6 +63,22 @@ inline std::size_t previous_country_candidates(const LabelPlacement& placement,
     return count;
 }
 
+// The longest form each country's name may take in the next placement, by country index (#342). A
+// settled view and the first frame of a drag start with no limit. In a held drag a name placed in
+// the last frame keeps to that form or a shorter one, so it cannot switch back and forth. `limits`
+// has one entry for each country; the placement is the last one, not yet cleared.
+inline void hold_name_forms(bool dragging, bool was_dragging, const LabelPlacement& placement,
+                            std::span<const PlacedLabel> placed, std::span<std::uint8_t> limits) {
+    if (!dragging || !was_dragging)
+        std::fill(limits.begin(), limits.end(), std::uint8_t{0});
+    if (!dragging || !placement.key)
+        return;
+    const std::size_t count = std::min(placement.countries, placed.size());
+    for (const auto& label : placed.first(count))
+        if (label.candidate < limits.size())
+            limits[label.candidate] = label.form;
+}
+
 // Whether two keys differ only by camera generation: the same pane, name sets, fonts and city.
 constexpr bool same_label_inputs(const LabelPlacementKey& a, const LabelPlacementKey& b) {
     return a.width == b.width && a.height == b.height && a.countries == b.countries &&

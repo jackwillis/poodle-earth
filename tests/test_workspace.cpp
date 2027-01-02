@@ -256,7 +256,7 @@ class Desk {
         }
         renders += fx.redraw ? 1 : 0;
         if (fx.pick) // as an adapter does, inside the message that asked for it
-            if (const auto picked = overlays_.pick(model.camera, fx.pick_at))
+            if (const auto picked = overlays_.pick(model.camera, fx.pick_at, model.selection))
                 send(PickResolved{*picked});
         const auto card = overlays_.information_card(model, Frontend::X11);
         expect(card_text_of(card) == card_, "the card on screen is not the model's");

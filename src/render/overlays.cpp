@@ -66,7 +66,9 @@ std::optional<Selection> Overlays::click(const Camera& camera, ScreenPoint at,
     const auto world = camera.right * v.x + camera.up * v.y + camera.forward * v.z;
     if (country_scene_ == nullptr || countries_ == nullptr)
         return {};
-    const auto city = place_scene_ != nullptr ? place_scene_->pick(camera, at) : std::nullopt;
+    const auto city = place_scene_ != nullptr
+                          ? place_scene_->pick(camera, at, kPlaceReachPx, selected_place(current))
+                          : std::nullopt;
     const auto id = country_scene_->pick(from_unit_vector(world));
     // A place card, or the sea, clears the country focus.
     Selection picked;
@@ -87,13 +89,15 @@ std::optional<Selection> Overlays::click(const Camera& camera, ScreenPoint at,
     }
     return picked;
 }
-std::optional<Selection> Overlays::pick(const Camera& camera, ScreenPoint at) const {
+std::optional<Selection> Overlays::pick(const Camera& camera, ScreenPoint at,
+                                        const Selection& current) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1) || country_scene_ == nullptr || countries_ == nullptr)
         return std::nullopt;
     if (place_scene_ != nullptr)
-        if (const auto city = place_scene_->pick(camera, at))
+        if (const auto city =
+                place_scene_->pick(camera, at, kPlaceReachPx, selected_place(current)))
             return Selection{Selection::Kind::Place, *city};
     const auto v = unproject_to_sphere(camera, at);
     const auto world = camera.right * v.x + camera.up * v.y + camera.forward * v.z;
@@ -123,22 +127,24 @@ InfoCard Overlays::information_card(const Model& model, Frontend frontend) {
         return place_card(*places_, s.index, card_lines_);
     return nothing_selected_card();
 }
-bool Overlays::clickable_at(const Camera& camera, ScreenPoint at, bool measuring) const {
+bool Overlays::clickable_at(const Camera& camera, ScreenPoint at, const Selection& selection,
+                            bool measuring) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1))
         return false;
     if (measuring)
         return true;
-    return place_scene_ != nullptr && place_scene_->pick(camera, at).has_value();
+    return place_scene_ != nullptr &&
+           place_scene_->pick(camera, at, kPlaceReachPx, selected_place(selection)).has_value();
 }
 std::optional<std::uint32_t> Overlays::place_at(const Camera& camera, ScreenPoint at,
-                                                bool measuring) const {
+                                                const Selection& selection, bool measuring) const {
     const double x = (at.x - camera.center_x) / camera.radius_px;
     const double y = (at.y - camera.center_y) / camera.radius_px;
     if (!(x * x + y * y <= 1) || measuring || place_scene_ == nullptr)
         return std::nullopt;
-    return place_scene_->pick(camera, at);
+    return place_scene_->pick(camera, at, kPlaceReachPx, selected_place(selection));
 }
 std::optional<InfoCard> Overlays::take_card() {
     if (!card_ready_)
@@ -184,6 +190,8 @@ Framebuffer* Overlays::compose(const Framebuffer& frame, const Camera& camera,
                                 highlight_scratch_);
         draw_country_outline(out, camera, *countries_, *focus, kCountryHighlight);
     }
+    if (place.has_value() && !quick)
+        place_scene_->draw_selected_dot(out, camera, *place);
     if (place.has_value())
         place_scene_->draw_pointer(out, camera, *place, kCountryHighlight);
     return &out;

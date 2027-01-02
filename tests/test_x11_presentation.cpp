@@ -95,10 +95,13 @@ Pixels read(Display* display, Drawable from, int w, int h) {
     CHECK(image != nullptr);
     if (image == nullptr)
         return out;
-    out.reserve(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+    // Runs after every request, so a frame with many names reads the window many times. Under the
+    // sanitizers a push_back per pixel cost most of the test.
+    out.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+    std::uint32_t* next = out.data();
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
-            out.push_back(static_cast<std::uint32_t>(XGetPixel(image, x, y)));
+            *next++ = static_cast<std::uint32_t>(XGetPixel(image, x, y));
     XDestroyImage(image);
     return out;
 }

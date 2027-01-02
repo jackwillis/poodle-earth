@@ -79,7 +79,7 @@ int main() {
     CHECK(calls == 6);
 
     for (std::size_t i = 0; i < large_output.size(); ++i) {
-        many[i] = at(24 + static_cast<int>(i % 7) * 10, 32 + static_cast<int>(i / 7) * 10, "p", 0,
+        many[i] = at(32 + static_cast<int>(i % 13) * 5, 24 + static_cast<int>(i / 13) * 8, "p", 0,
                      LabelRole::point);
     }
     calls = 0;
@@ -102,8 +102,8 @@ int main() {
         for (std::size_t i = 0; i < expected.size(); ++i)
             CHECK(sticky[i] == expected[i]);
     }
-    // A listed candidate also keeps its slot under the cap: with 33 equal points and room for 32,
-    // listing the 33rd places it and drops the 32nd instead.
+    // A listed candidate also keeps its slot under the cap: with one more equal point than the
+    // cap, listing the last places it and drops the one before it instead.
     {
         const std::array<std::size_t, 1> keep{kMaxPlacedLabels};
         CHECK(place_labels(camera, std::span(many).first(kMaxPlacedLabels + 1), measure, &calls,
@@ -185,6 +185,24 @@ int main() {
     const std::array<PlacedLabel, 3> centre_dot{PlacedLabel{0, 0, 0, {62, 61, 66, 65}},
                                                 right_dot[1], right_dot[2]};
     CHECK(place_labels(camera, medium, measure, &calls, duck, centre_dot) == 0);
+    // A leading country goes on to 16 and 20 pixels: 16 up still meets the upper blocker, 20 does
+    // not.
+    std::array<LabelCandidate, 1> leader = medium;
+    leader[0].leading = true;
+    CHECK(place_labels(camera, leader, measure, &calls, duck, centre_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{44, 40, 84, 48}));
+    // Not to a spot nearer another anchor, even that of a country with no name to place: with one
+    // above, it goes 20 down instead.
+    const std::array<LabelCandidate, 2> neighbour{leader[0], area(64, 40, "")};
+    CHECK(place_labels(camera, neighbour, measure, &calls, duck, centre_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{44, 80, 84, 88}));
+    // It also steps away from a name placed in this call, where another name is left out.
+    std::array<LabelCandidate, 2> meeting{area(64, 52, "aaaa"), area(64, 56, "bbbb")};
+    meeting[0].priority = 1;
+    CHECK(place_labels(camera, meeting, measure, &calls, duck) == 1);
+    meeting[1].leading = true;
+    CHECK(place_labels(camera, meeting, measure, &calls, duck) == 2);
+    CHECK(duck[1].box == (LabelBox{54, 60, 74, 68}));
     // A three-line name is 24 high: the uncapped step up would be 16; capped, it is 12.
     const std::array<LabelCandidate, 1> tall{area(64, 64, "aaaa bbbb cccc", 25)}; // 54..74 x 52..76
     const std::array<PlacedLabel, 1> low_dot{PlacedLabel{0, 0, 0, {60, 70, 64, 74}}};
@@ -337,6 +355,34 @@ int main() {
         std::array<PlacedLabel, 2> beside{PlacedLabel{0, 0, 0, {30, 60, 50, 68}},
                                           PlacedLabel{2, 0, 0, {51, 60, 60, 68}}};
         CHECK(reattach_labels(camera, camera, pair, beside) == 1);
+    }
+    // Shorter forms (#342): the first that fits, longest first, starting at `longest`.
+    {
+        const auto view = make_camera({{0, 0}, 0, 100, 240, 240});
+        CHECK(view.has_value());
+        const auto width = [](void*, std::string_view text,
+                              LabelRole) -> std::optional<LabelMetrics> {
+            return LabelMetrics{0, static_cast<int>(text.size()) * 10, 8, 2};
+        };
+        const std::string_view shorter[] = {"Longish", "Abc"};
+        LabelCandidate label{{0, 0, 1}, "Long name", LabelRole::area, 0};
+        label.anchor = to_unit_vector({0, 0});
+        label.shorter = shorter;
+        const auto form = [&](int left, int right) {
+            // Two walls beside the anchor, too tall to step over.
+            const PlacedLabel walls[] = {{0, 0, 0, {0, 0, 120 - left, 240}},
+                                         {0, 0, 0, {120 + right, 0, 240, 240}}};
+            PlacedLabel out[1];
+            const std::span<const LabelCandidate> one(&label, 1);
+            return place_labels(*view, one, width, nullptr, out, walls) == 1
+                       ? static_cast<int>(out[0].form)
+                       : -1;
+        };
+        CHECK(form(60, 60) == 0 && form(40, 40) == 1 && form(20, 20) == 2 && form(10, 10) == -1);
+        label.longest = 1;
+        CHECK(form(60, 60) == 1 && form(20, 20) == 2);
+        label.longest = 2;
+        CHECK(form(60, 60) == 2 && label_form(label, 2) == "Abc" && label_form(label, 3).empty());
     }
     return TEST_MAIN_RESULT();
 }

@@ -13,13 +13,17 @@ std::optional<PlaceScene> PlaceScene::create(Places data) {
     return scene;
 }
 std::optional<std::uint32_t> PlaceScene::pick(const Camera& camera, ScreenPoint pointer,
-                                              double radius) const {
+                                              double radius,
+                                              std::optional<std::uint32_t> selected) const {
     if (!std::isfinite(pointer.x) || !std::isfinite(pointer.y) || !std::isfinite(radius) ||
         radius < 0)
         return std::nullopt;
     double best = radius * radius;
     std::optional<std::uint32_t> found;
+    const auto limit = mark_limit(camera);
     for (std::uint32_t i = 0; i < data_.count(); ++i) {
+        if (data_.tier(i) > limit && i != selected)
+            continue;
         const auto v = to_camera_space(camera, points_[i]);
         if (v.z < 0)
             continue;
