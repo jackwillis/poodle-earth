@@ -77,8 +77,8 @@ def host(outcome, model):
         assert ': complete' in done.stdout  # the evidence is whole, wherever the globe ended up
 
     judge(0, 'as expected at every wait')
-    judge(1, 'wait 5 (Cairo): selected: expected place 4, got none',
-          state=('selected place 4', 'selected none'))
+    judge(1, 'wait 5 (Cairo): selected: expected place 6, got none',
+          state=('selected place 6', 'selected none'))
     judge(1, 'wait 5 (Cairo): facing: expected', state=('facing 0', 'facing -0'))
     judge(1, 'wait 5: state not measured', state=None)
 

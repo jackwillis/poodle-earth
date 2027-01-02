@@ -188,7 +188,7 @@ names only the largest cities. The thresholds are first guesses for the owner to
 
 `select_place_labels` passes the placer only cities whose dot is in the window on the near side of the globe. The
 placer takes at most 256. If more qualify, larger cities (lower tiers) stay first, then the cities nearest the
-middle of the view, then the lower Wikidata number; the function returns how many it left out. The 323-city pack
+middle of the view, then the lower Wikidata number; the function returns how many it left out. The 384-city pack
 never reaches the limit. A selected city's dot and pointer do not go through this list. Among cities of one tier
 that compete for the same space, the placer still prefers the earlier pack row.
 

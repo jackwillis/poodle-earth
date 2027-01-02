@@ -86,7 +86,7 @@ assert changes(old, old, [('Aland', two[:1]), ('Ringland', holed)], [('Aland', t
     == {'Country outlines changed (1)': ['**Aland**.']}
 
 # The committed packs read back whole.
-assert len(m.cities((ROOT / m.CITIES).read_bytes())) == 323
+assert len(m.cities((ROOT / m.CITIES).read_bytes())) == 384
 shipped = m.countries((ROOT / m.COUNTRIES).read_bytes())
 assert len(shipped) == 177 and m.country_at(2.35, 48.86, shipped) == 'France'
 print('ok')

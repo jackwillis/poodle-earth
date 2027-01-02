@@ -85,8 +85,8 @@ to center the place at the current zoom, and its information card opens.
 - Find knows one name for each place, the one its list shows: "United States" works
   and "USA" does not. The map writes some countries shorter, such as DR Congo; type
   "Congo" to find it. Type names without accents.
-- The atlas holds 177 countries and territories and 323 cities. Most cities of
-  under one million people are missing, among them Dublin, Amsterdam and Washington.
+- The atlas holds 177 countries and territories and 384 cities. Most cities of
+  under one million people are missing, apart from 61 national capitals. Amsterdam and San Francisco are not there.
 - A whole globe marks only the largest cities; zoom in to see and click smaller ones. A city you
   choose is marked at any zoom.
 - A chosen country is outlined. A chosen city has a small orange pointer beside its
@@ -129,7 +129,7 @@ before country labels shipped. [Screenshot details](images/os9/README.md).
   Page Up / Page Down or `+` / `-`. A wheel driver may map to those keys.
 - **Unfinished globe edge in v0.1.0:** turn or zoom to repaint.
 - **Missing island, country or city:** this compact atlas uses 1:110 million-scale
-  outlines, one-degree terrain and 323 cities. Being large or famous does not mean a
+  outlines, one-degree terrain and 384 cities. Being large or famous does not mean a
   city is included. It is not a street atlas.
 
 ## Linux and NetBSD

@@ -163,19 +163,21 @@ int main(int argc, char** argv) {
         }
         CHECK(!real->facts(real->count()));
         // A reviewed country with no shipped city inside it still gets a useful card: no city in
-        // data/cities.gplc falls inside Switzerland or Western Sahara.
+        // data/cities.gplc falls inside Western Sahara. Switzerland has had Bern since #151.
         auto citybytes = read(root + "/data/cities.gplc");
         const auto cities = Places::parse(citybytes.data(), citybytes.size());
         auto map = CountryScene::create(*real);
         CHECK(cities && map);
         if (cities && map) {
-            std::uint32_t in_us = 0;
+            std::uint32_t in_us = 0, in_switzerland = 0;
             for (std::uint32_t i = 0; i < cities->count(); ++i) {
                 const auto at = map->pick(cities->point(i));
-                CHECK(!at || (*at != 127 && *at != 2));
+                CHECK(!at || *at != 2);
                 in_us += at && *at == 4;
+                in_switzerland += at && *at == 127;
             }
             CHECK(in_us > 0); // the check above can see cities at all
+            CHECK(in_switzerland == 1);
             CHECK(has_line(country_card(*real, 127, storage), "Region: Western Europe"));
         }
         // Composed lines live in the caller's storage, so a later card does not change them.

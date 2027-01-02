@@ -89,22 +89,22 @@ int main(int argc, char** argv) {
     if (!countries || !places)
         return 1;
     const Catalog cat{&*countries, &*places};
-    CHECK(find_capacity(cat.countries, cat.places) == 177u + 323u);
+    CHECK(find_capacity(cat.countries, cat.places) == 177u + 384u);
 
     // The index: an empty (or blank) query lists every place once, alphabetically.
     {
         const auto all = cat.find("");
-        CHECK(all.size() == 500);
+        CHECK(all.size() == 561);
         std::set<std::pair<int, std::uint32_t>> seen;
         for (std::size_t i = 0; i < all.size(); ++i) {
             seen.insert({static_cast<int>(all[i].kind), all[i].index});
             if (i > 0)
                 CHECK(lower(cat.name(all[i - 1])) <= lower(cat.name(all[i])));
         }
-        CHECK(seen.size() == 500);
+        CHECK(seen.size() == 561);
         CHECK(cat.find("   ") == all);
         CHECK(cat.find("", FindFilter::Countries).size() == 177);
-        CHECK(cat.find("", FindFilter::Cities).size() == 323);
+        CHECK(cat.find("", FindFilter::Cities).size() == 384);
         // A few of the reviewed additions (#429), and Hyderabad, which stays one city.
         for (const char* name : {"Paris", "Delhi", "Hong Kong", "Ulaanbaatar", "Hyderabad"}) {
             const auto found = cat.find(name, FindFilter::Cities);
@@ -113,16 +113,21 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Every installed name finds itself first, whatever its case.
+    // Every installed name finds itself first, whatever its case. Three capitals come second to
+    // another place of the same name: two to their country and San Jose to the city in California
+    // (#151).
     {
-        std::size_t misses = 0;
+        std::set<std::string> seconds;
         for (const auto& s : cat.find("")) {
             const auto name = cat.name(s);
             const auto upper_hits = cat.find(lower(name));
-            if (upper_hits.empty() || !(upper_hits[0] == s))
-                ++misses;
+            if (upper_hits.empty() || !(upper_hits[0] == s)) {
+                CHECK(upper_hits.size() == 2 && upper_hits[1] == s);
+                seconds.insert(std::string(name));
+            }
         }
-        CHECK(misses == 0);
+        const std::set<std::string> expected{"Djibouti", "Luxembourg", "San Jose"};
+        CHECK(seconds == expected);
     }
 
     // Groups: exact, then name prefix, then word prefix, then substring.
@@ -195,7 +200,7 @@ int main(int argc, char** argv) {
         std::array<char, 160> buf{};
         CHECK(find_none_text("  Madison ", cat.countries, cat.places, buf) ==
               "Nothing in this atlas is called \"Madison\". It has 177 countries and territories "
-              "and 323 cities.");
+              "and 384 cities.");
     }
 
     // A small `out` keeps the best matches, in the same order as a full one.
@@ -286,7 +291,7 @@ int main(int argc, char** argv) {
     {
         std::vector<Selection> storage(find_capacity(cat.countries, cat.places));
         FindList list(cat.countries, cat.places, storage);
-        CHECK(list.results().size() == 500 && list.highlighted() == 0);
+        CHECK(list.results().size() == 561 && list.highlighted() == 0);
         CHECK(list.current() && *list.current() == cat.find("")[0]);
         CHECK(list.type('m') && list.type('e') && list.type('x'));
         CHECK(list.query() == "mex");
@@ -308,7 +313,7 @@ int main(int argc, char** argv) {
         list.next_filter();
         CHECK(list.filter() == FindFilter::All);
         CHECK(list.erase() && list.query() == "me" && list.results().size() >= 2);
-        CHECK(list.clear() && list.query().empty() && list.results().size() == 500);
+        CHECK(list.clear() && list.query().empty() && list.results().size() == 561);
         CHECK(!list.erase() && !list.clear());
         for (char c : std::string("madison"))
             list.type(c);
@@ -331,13 +336,13 @@ int main(int argc, char** argv) {
         list.scroll(100, 10);
         CHECK(list.top(10) == 103 && list.highlighted() == 103);
         list.scroll(1000, 10);
-        CHECK(list.top(10) == 490 && list.highlighted() >= 490);
+        CHECK(list.top(10) == 551 && list.highlighted() >= 551);
         list.scroll(-1000, 10);
         CHECK(list.top(10) == 0 && list.highlighted() <= 9);
-        list.highlight(499);
-        CHECK(list.top(10) == 490);
+        list.highlight(560);
+        CHECK(list.top(10) == 551);
         list.highlight(1000); // out of range: ignored
-        CHECK(list.highlighted() == 499);
+        CHECK(list.highlighted() == 560);
     }
 
     // The trace form round-trips exactly; malformed lines are rejected.

@@ -64,10 +64,10 @@
       "command": "python3 tools/places-builder/build_places.py --large data/wikidata-cities-large-20261102.json cities.gplc",
       "inputs": {},
       "status": "identical",
-      "shipped_bytes": 10234,
-      "shipped_sha256": "532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1",
-      "rebuilt_bytes": 10234,
-      "rebuilt_sha256": "532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1"
+      "shipped_bytes": 12192,
+      "shipped_sha256": "1f2fd3df07bb1b77f12e05b7ca16d148178a0c245e4a562f431d0f5a10b28fed",
+      "rebuilt_bytes": 12192,
+      "rebuilt_sha256": "1f2fd3df07bb1b77f12e05b7ca16d148178a0c245e4a562f431d0f5a10b28fed"
     },
     {
       "artifact": "tests/data/cities-starter19.gplc",
