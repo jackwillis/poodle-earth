@@ -13,7 +13,7 @@ Coordinates are within +/-180 / +/-90 degrees. Names partition the text table co
 each is 1..95 printable ASCII bytes, without a terminator. Labels are transliterated for classic
 fonts. Decoder validation is bounded, zero-copy and allocation-free.
 
-The bundled pack is v2 and contains 323 world cities (10,234 bytes; tiers 0 to 3 hold 25, 42, 70 and 186; the cap is 4,096 places). 302 come
+The bundled pack is v2 and contains 323 world cities (10,234 bytes; tiers 0 to 3 hold 26, 42, 69 and 186; the cap is 4,096 places). 302 come
 from the selection rule and 21 are reviewed additions. Selection rule: Wikidata instances of city or big city with coordinates, an English label and a largest population
 statement of at least 1,000,000, at most 30 per country (by population, ties by lower Q number) so that
 China's 252 qualifying prefecture-level cities do not supply half the pack. Population itself is not stored

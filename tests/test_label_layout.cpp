@@ -185,6 +185,24 @@ int main() {
     const std::array<PlacedLabel, 3> centre_dot{PlacedLabel{0, 0, 0, {62, 61, 66, 65}},
                                                 right_dot[1], right_dot[2]};
     CHECK(place_labels(camera, medium, measure, &calls, duck, centre_dot) == 0);
+    // A leading country goes on to 16 and 20 pixels: 16 up still meets the upper blocker, 20 does
+    // not.
+    std::array<LabelCandidate, 1> leader = medium;
+    leader[0].leading = true;
+    CHECK(place_labels(camera, leader, measure, &calls, duck, centre_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{44, 40, 84, 48}));
+    // Not to a spot nearer another anchor, even that of a country with no name to place: with one
+    // above, it goes 20 down instead.
+    const std::array<LabelCandidate, 2> neighbour{leader[0], area(64, 40, "")};
+    CHECK(place_labels(camera, neighbour, measure, &calls, duck, centre_dot) == 1);
+    CHECK(duck[0].box == (LabelBox{44, 80, 84, 88}));
+    // It also steps away from a name placed in this call, where another name is left out.
+    std::array<LabelCandidate, 2> meeting{area(64, 52, "aaaa"), area(64, 56, "bbbb")};
+    meeting[0].priority = 1;
+    CHECK(place_labels(camera, meeting, measure, &calls, duck) == 1);
+    meeting[1].leading = true;
+    CHECK(place_labels(camera, meeting, measure, &calls, duck) == 2);
+    CHECK(duck[1].box == (LabelBox{54, 60, 74, 68}));
     // A three-line name is 24 high: the uncapped step up would be 16; capped, it is 12.
     const std::array<LabelCandidate, 1> tall{area(64, 64, "aaaa bbbb cccc", 25)}; // 54..74 x 52..76
     const std::array<PlacedLabel, 1> low_dot{PlacedLabel{0, 0, 0, {60, 70, 64, 74}}};

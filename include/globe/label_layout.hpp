@@ -33,7 +33,8 @@ struct LabelCandidate {
     std::span<const std::string_view> shorter{}; // NOLINT(readability-redundant-member-init)
     // The longest form it may take now: 0 is the full name. See label_form().
     std::uint8_t longest = 0;
-    // Whether it claims its space ahead of the first-class cities (see map_names.hpp).
+    // Whether it claims its space ahead of the first-class cities (see map_names.hpp), and steps
+    // farther aside than other names before it is left out (see place_labels).
     bool leading = false;
 };
 // The candidate's name in form 0 (`text`), 1 (`shorter[0]`) and so on; empty past the last form.
@@ -116,6 +117,12 @@ std::optional<ScreenPoint> label_point(const Camera& camera, Vec3 anchor);
 // unmoved. This bounds how far a name strays; it does not keep the name inside its country.
 // Overlap with labels placed in this call still drops a label, as before.
 //
+// A leading country (`leading`) tries harder, so that a city's dot does not leave it unnamed
+// (owner, 2027-01-02, #38). It also steps away from labels placed in this call. Before the four
+// plain steps above it tries them and the corners, then the eight directions every
+// kLeadingLabelStep pixels up to kLeadingLabelShift, taking only a spot whose middle is nearer its
+// own anchor than any other anchor in `candidates`: a name must not come to stand on a neighbour.
+//
 // `first` lists candidate indexes (into `candidates`) placed before all the others, in priority
 // order among themselves; the rest follow in priority order. A held drag passes the country names
 // shown in its previous frame, so a shown name keeps its place, and its slot under the cap, while
@@ -127,6 +134,7 @@ constexpr int kNeighbourGap = 2;
 constexpr int kMarkerGap = 4;
 constexpr int kDuckMargin = 4;
 constexpr int kMaxLabelShift = 12; // owner choice, 2026-12-07 (#38)
+constexpr int kLeadingLabelShift = 20, kLeadingLabelStep = 4;
 std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> candidates,
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
                          std::span<const PlacedLabel> avoid = {},

@@ -128,7 +128,7 @@ covers a country name. A city label sits four pixels right of its dot and keeps 
 every other label.
 
 **Order and shorter names (#38, #342).** Names claim their space in one sweep: the leading countries
-(Natural Earth LABELRANK 2, 36 of them), the first-class cities (25 in the present pack), the other
+(Natural Earth LABELRANK 2, 36 of them), the first-class cities (26 in the present pack), the other
 countries by rank, then the other cities. There are no weights. The inputs are the rank limit and the
 names in `data/country-map-names.json`, and the city classes in `data/city-classes.json`.
 `place_map_names` (`include/globe/map_names.hpp`) decides the order for both front ends.
@@ -143,8 +143,18 @@ names in `data/country-map-names.json`, and the city classes in `data/city-class
   on the drag before it.
 - The map name is not the name on the card, in Find or under the pointer; those use the pack's name.
 
-Known gaps: a city's dot can keep a leading country unnamed on a whole globe (Germany, behind
-Berlin's), and a leading country's name can keep its own capital unnamed.
+A leading country steps farther aside than other names before it is left out (owner, 2027-01-02, #38). It
+also steps away from other names, and looks in eight directions up to 20 pixels each way
+(`kLeadingLabelShift`) for a spot nearer its own label point than any other country's. Only when there is
+none does it take one of the four usual steps, which have no such rule. The 12-pixel limit holds for every
+other name. Without the rule Spain came to stand on Morocco and Italy on Switzerland.
+Over 5,376 views (four window sizes, seven zooms, X11 Helvetica, the same cities) leading names missing where
+they would fit alone on the globe went from 3,377 to 1,413 of 34,119, Japan from 282 to 1. Names whose middle
+lies in another country stayed level, 420 and 419. Most that remain are Belgium, Germany, Italy and Spain on a
+small globe, where too many names meet.
+
+Known gap: a leading country's name can keep a first-class city unnamed, its own capital included; the
+dot stays.
 
 The pointer at a selected city (#394) counts as one more box that country names duck, so choosing a
 city can move or drop the name that would cover it. City names do not avoid it, which leaves some

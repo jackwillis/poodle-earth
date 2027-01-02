@@ -7,6 +7,7 @@
     "response": "The retained response the entry was reviewed against. An addition in \"include\" counts toward the limit of 30 cities per country; one in \"reviewed\" does not.",
     "expect": "What that response says about the item. \"country\" is the response's value, used only for the limit; the atlas does not show it.",
     "instead": "For an exclusion: the item the atlas shows there, which must be in the pack.",
+    "rank_as": "For a city in the pack: the Natural Earth place whose rank it takes in place of its own in city-classes.json.",
     "reason": "Why.",
     "review": "Where it was decided."
   },
@@ -23,7 +24,7 @@
     {"action": "add", "item": "Q1335", "response": "reviewed", "expect": {"label": "Montevideo", "country": "Q77"}, "reason": "A large city that the large response does not return.", "review": "#429"},
     {"action": "add", "item": "Q1348", "response": "reviewed", "expect": {"label": "Kolkata", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
     {"action": "add", "item": "Q1352", "response": "reviewed", "expect": {"label": "Chennai", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
-    {"action": "add", "item": "Q1353", "response": "reviewed", "expect": {"label": "Delhi", "country": "Q668"}, "reason": "A large city that the large response does not return.", "review": "#429"},
+    {"action": "add", "item": "Q1353", "response": "reviewed", "expect": {"label": "Delhi", "country": "Q668"}, "rank_as": {"item": "Q987", "name": "New Delhi", "min_zoom": 2.1}, "reason": "A large city that the large response does not return. Natural Earth ranks the capital as New Delhi, which the atlas does not show apart from Delhi.", "review": "#429; rank: #38, owner, 2027-01-02"},
     {"action": "add", "item": "Q1354", "response": "reviewed", "expect": {"label": "Dhaka", "country": "Q902"}, "reason": "A large city that the large response does not return.", "review": "#429"},
     {"action": "add", "item": "Q1486", "response": "reviewed", "expect": {"label": "Buenos Aires", "country": "Q414"}, "reason": "A large city that the large response does not return.", "review": "#429"},
     {"action": "add", "item": "Q1741", "response": "reviewed", "expect": {"label": "Vienna", "country": "Q40"}, "reason": "A large city that the large response does not return.", "review": "#429"},
