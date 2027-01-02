@@ -153,6 +153,21 @@ they would fit alone on the globe went from 3,377 to 1,413 of 34,119, Japan from
 lies in another country stayed level, 420 and 419. Most that remain are Belgium, Germany, Italy and Spain on a
 small globe, where too many names meet.
 
+**Experiment, off by default: names by turns** (#38). `--name-turns 1:1` (on Mac OS 9 the CMake setting
+`GLOBE_NAME_TURNS=1,1,0`) names the leading countries as usual, then one country, one city, and so on, best
+ranked first. `1:1:all` has the leading countries take turns too. The countries that do not lead then also look
+for a free spot up to 20 pixels away, four pixels clear of other names: on their own land, or on open water
+reached straight from their own coast, so that Lesotho is not named at sea. Over the same 5,376 views:
+
+| | Countries a view | Cities a view | Names whose middle is in another country | Mean time to place, host |
+| --- | --- | --- | --- | --- |
+| Default | 21.05 | 5.08 | 3,768 | 0.02 ms |
+| `1:1` | 21.90 | 5.17 | 419 | 0.17 ms |
+| `1:1:all` | 21.58 | 6.04 | 387 | 0.19 ms |
+
+With `all`, 2,049 leading names are missing instead of 1,413. The time on a Mac is not measured; a held drag
+chooses names every fourth frame and would pay it there.
+
 Known gap: a leading country's name can keep a first-class city unnamed, its own capital included; the
 dot stays.
 

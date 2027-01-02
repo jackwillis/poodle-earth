@@ -78,6 +78,13 @@ constexpr unsigned kDragLabelCadence = GLOBE_DRAG_LABEL_CADENCE;
 #define GLOBE_DRAG_CITIES 0
 #endif
 constexpr bool kDragCities = GLOBE_DRAG_CITIES != 0;
+// Experiment (#38): countries and cities name themselves by turns. Off unless built with cmake
+// -DGLOBE_NAME_TURNS=1,1,0: countries a turn, cities a turn, whether the leading countries take
+// turns too.
+#ifndef GLOBE_NAME_TURNS
+#define GLOBE_NAME_TURNS 0, 0, 0
+#endif
+constexpr NameTurns kNameTurns{GLOBE_NAME_TURNS};
 constexpr unsigned kWorkUnitsPerStep = 64;
 // Aim each slice of a frame copied to the window at about this long, so a frame wipes in as fast as
 // the machine allows without holding up input (the work slice above is 16 ms).
@@ -907,7 +914,8 @@ class Application {
             return false;
         reattached_ = false;
         const NameSources sources{country_labels_, places_ ? &*places_ : nullptr, place_labels_,
-                                  place_scene_ ? &*place_scene_ : nullptr};
+                                  place_scene_ ? &*place_scene_ : nullptr,
+                                  country_scene_ ? &*country_scene_ : nullptr};
         // Cadence experiment (#346): between selections, the names chosen last follow the globe.
         if (country_labels_during_drag(model_) && placement_in_drag_ && placement_.key &&
             same_label_inputs(*placement_.key, key) &&
@@ -952,7 +960,8 @@ class Application {
             {.countries = countries,
              .cities = cities,
              .reserve_cities = model_.view.city_names && country_labels_during_drag(model_),
-             .longest_forms = longest_forms_},
+             .longest_forms = longest_forms_,
+             .turns = kNameTurns},
             {use_face, &info, measure}, std::span<const std::size_t>(kept_countries_).first(kept),
             name_buffers_, placed_labels_);
         placement_.key = key;

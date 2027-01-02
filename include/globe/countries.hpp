@@ -64,11 +64,19 @@ class CountryScene {
   public:
     static std::optional<CountryScene> create(Countries data);
     std::optional<std::uint32_t> pick(LatLon point) const;
+    // Whether the unit vector `point` lies on country `id`, which must be less than count().
+    bool covers(std::uint32_t id, Vec3 point) const;
 
   private:
     int contains(CountryRing ring, Vec3 point) const; // -1 boundary, 0 outside, 1 inside
     Countries data_;
     std::vector<Vec3> points_;
+    // A cap around each country's outline: nothing outside it can be on the country.
+    struct Cap {
+        Vec3 centre{};
+        double nearest = -1; // the least dot product with `centre`; -1 rules nothing out
+    };
+    std::vector<Cap> caps_;
 };
 // The selected country's card: its reviewed facts, if any, then the source note. Composed lines
 // are written into `storage`.

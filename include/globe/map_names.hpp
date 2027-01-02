@@ -24,6 +24,16 @@ struct NameMeasure {
     MeasureLabel measure;
 };
 
+// Experiment (#38): countries and cities name themselves by turns, best ranked first: so many
+// countries, then so many cities, until both lists are used up. A name that finds no room does not
+// use up its turn. The countries that do not lead also look for a free spot, on their own land or
+// on open water. Off while either count is 0.
+struct NameTurns {
+    std::uint8_t countries = 0, cities = 0;
+    bool leading = false; // the leading countries take turns too, instead of all going first
+    constexpr bool on() const { return countries != 0 && cities != 0; }
+};
+
 // What to name in one frame. `countries` and `cities` are drawn. `reserve_cities`: the reader wants
 // city names, but this frame cannot show them because a drag is held. Country names then leave the
 // first-class cities' space free, so none has to move or vanish when the drag ends.
@@ -33,6 +43,7 @@ struct NameSets {
     // limit. A held drag passes the forms it showed last, so that a name can shorten during the
     // drag but never switch back and forth. The initializer is for GCC, as in LabelCandidate.
     std::span<const std::uint8_t> longest_forms{}; // NOLINT(readability-redundant-member-init)
+    NameTurns turns{};                             // NOLINT(readability-redundant-member-init)
 };
 
 // The atlas a frame's names come from. `places` and `scene` may be null.
@@ -41,7 +52,12 @@ struct NameSources {
     const Places* places = nullptr;
     std::span<const LabelCandidate> cities; // Places::label_candidates(), all of them
     const PlaceScene* scene = nullptr;      // the dots country names keep clear of
+    const CountryScene* land = nullptr;     // for NameTurns: keeps a name off other countries
 };
+
+// Room for every name one frame can hold: countries, first-class cities, the other large cities
+// and the small ones, kMaxPlacedLabels each.
+constexpr std::size_t kMaxMapNames = 4 * kMaxPlacedLabels;
 
 // Storage kept between frames; construct once, so placing never allocates.
 struct NameBuffers {
@@ -51,14 +67,14 @@ struct NameBuffers {
         // Every dot, the pointer, the leading countries and the first-class cities.
         avoid.reserve(place_count + 1 + 2 * kMaxPlacedLabels);
         first.resize(kMaxPlacedLabels);
+        order.reserve(kMaxLabelCandidates);
+        names.reserve(kMaxMapNames);
     }
     std::vector<LabelCandidate> candidates, countries;
     std::vector<PlacedLabel> avoid, first;
+    std::vector<std::size_t> order; // for NameTurns: the countries in the order they are tried
+    std::vector<PlacedLabel> names; // for NameTurns: every name so far, of both kinds
 };
-
-// Room for every name one frame can hold: countries, first-class cities, the other large cities
-// and the small ones, kMaxPlacedLabels each.
-constexpr std::size_t kMaxMapNames = 4 * kMaxPlacedLabels;
 
 // Places one frame's names into `out` (kMaxMapNames entries). The space is claimed in one
 // sweep (#38, #342): the leading countries, the first-class cities (tier 0, at most a few dozen on

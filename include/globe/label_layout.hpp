@@ -17,6 +17,8 @@ enum class LabelRole : std::uint8_t { area, point };
 // marker stays visible.
 enum class LabelSide : std::uint8_t { center, right };
 
+class CountryScene;
+
 struct LabelCandidate {
     Vec3 anchor; // Earth-centered unit vector.
     std::string_view text;
@@ -36,6 +38,9 @@ struct LabelCandidate {
     // Whether it claims its space ahead of the first-class cities (see map_names.hpp), and steps
     // farther aside than other names before it is left out (see place_labels).
     bool leading = false;
+    // Looks for a free spot as a leading label does, but never one whose middle lies on another
+    // country (see place_label).
+    bool roams = false;
 };
 // The candidate's name in form 0 (`text`), 1 (`shorter[0]`) and so on; empty past the last form.
 inline std::string_view label_form(const LabelCandidate& candidate, std::size_t form) {
@@ -139,6 +144,14 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
                          MeasureLabel measure, void* context, std::span<PlacedLabel> output,
                          std::span<const PlacedLabel> avoid = {},
                          std::span<const std::size_t> first = {});
+
+// Places candidate `index` alone, as place_labels would with `names` already placed by the same
+// call. `land` is where a label that `roams` learns whose country a spot is on; `index` is the
+// country's row. Without `land` such a label keeps to the rule of the leading ones.
+std::optional<PlacedLabel>
+place_label(const Camera& camera, std::span<const LabelCandidate> candidates, std::size_t index,
+            MeasureLabel measure, void* context, std::span<const PlacedLabel> names,
+            std::span<const PlacedLabel> avoid = {}, const CountryScene* land = nullptr);
 
 // Moves labels placed under camera `from` to follow their anchors under camera `to`, in place,
 // without measuring or choosing names again (#346 cadence experiment). Each label keeps its offset
