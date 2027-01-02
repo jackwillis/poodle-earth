@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 Jack Willis
 #include "globe/label_layout.hpp"
+#include "globe/trackball.hpp"
 
 #include <algorithm>
 #include <array>
@@ -114,9 +115,10 @@ bool meets_any(LabelBox box, int gap, std::span<const PlacedLabel> others) {
 // Puts one label, written as `text`, at its anchor or one step aside. `blocked(box, gap, avoiding)`
 // says whether a box meets a label it may not step away from (false) or one it may (true).
 template <class Blocked>
-std::optional<PlacedLabel> fit_label(const Camera& camera, const LabelCandidate& label,
-                                     std::string_view text, std::size_t index, MeasureLabel measure,
-                                     void* context, const Blocked& blocked) {
+std::optional<PlacedLabel> fit_label(const Camera& camera, std::span<const LabelCandidate> batch,
+                                     const LabelCandidate& label, std::string_view text,
+                                     std::size_t index, MeasureLabel measure, void* context,
+                                     const Blocked& blocked) {
     const auto at = label_point(camera, label.anchor);
     if (!at || text.empty())
         return std::nullopt;
@@ -148,28 +150,51 @@ std::optional<PlacedLabel> fit_label(const Camera& camera, const LabelCandidate&
     const auto taken = [&](LabelBox box) { return blocked(box, gap, false); };
     const auto avoided = [&](LabelBox box) { return blocked(box, gap, true); };
     LabelBox box = box_at(0, 0);
-    if (!fits(camera, box) || taken(box))
+    // A leading country may step away from another name; any other name gives way to it.
+    const bool met_name = taken(box);
+    if (!fits(camera, box) || (met_name && !label.leading))
         return std::nullopt;
-    int dx = 0, dy = 0;
-    if (avoided(box)) {
+    if (met_name || avoided(box)) {
         if (beside)
             return std::nullopt; // a label beside its marker is dropped, never moved
         // Try up, down, right, then left before dropping the label. Each step starts from the
         // unmoved box, and none is longer than kMaxLabelShift.
         const int up = std::min(height / 2 + kDuckMargin, kMaxLabelShift);
         const int across = std::min(width / 2 + kDuckMargin, kMaxLabelShift);
-        const std::array<std::array<int, 2>, 4> moves{
-            {{0, -up}, {0, up}, {across, 0}, {-across, 0}}};
-        for (const auto& move : moves) {
-            const auto moved = box_at(move[0], move[1]);
-            if (fits(camera, moved) && !taken(moved) && !avoided(moved)) {
-                dx = move[0];
-                dy = move[1];
-                box = moved;
-                break;
+        // Whether a box's middle is nearer this label's anchor than any other in the batch.
+        const auto at_home = [&](LabelBox spot) {
+            const Vec3 middle = unproject_to_sphere(
+                camera, {(spot.left + spot.right) / 2.0, (spot.top + spot.bottom) / 2.0});
+            const auto nearness = [&](Vec3 anchor) {
+                return dot(to_camera_space(camera, anchor), middle);
+            };
+            const double own = nearness(label.anchor);
+            return std::none_of(batch.begin(), batch.end(), [&](const LabelCandidate& other) {
+                return nearness(other.anchor) > own;
+            });
+        };
+        const auto try_steps = [&](int dx, int dy, bool corners, bool home) {
+            using Step = std::array<int, 2>;
+            const std::array<Step, 4> straight{{{0, -dy}, {0, dy}, {dx, 0}, {-dx, 0}}};
+            const std::array<Step, 4> diagonal{{{dx, -dy}, {-dx, -dy}, {dx, dy}, {-dx, dy}}};
+            for (const auto& step : corners ? diagonal : straight) {
+                const auto moved = box_at(step[0], step[1]);
+                if (fits(camera, moved) && !taken(moved) && !avoided(moved) &&
+                    (!home || at_home(moved))) {
+                    box = moved;
+                    return true;
+                }
             }
-        }
-        if (dx == 0 && dy == 0)
+            return false;
+        };
+        // A leading country first looks for a spot of its own, near before far.
+        bool found = label.leading &&
+                     (try_steps(across, up, false, true) || try_steps(across, up, true, true));
+        for (int step = kLeadingLabelStep; label.leading && !found && step <= kLeadingLabelShift;
+             step += kLeadingLabelStep)
+            found = try_steps(step, step, false, true) || try_steps(step, step, true, true);
+        found = found || try_steps(across, up, false, false);
+        if (!found)
             return std::nullopt;
     }
     PlacedLabel placed{index, box.left - wrapped->metrics[0].left, box.top + ascent, box};
@@ -242,8 +267,8 @@ std::size_t place_labels(const Camera& camera, std::span<const LabelCandidate> c
                              avoiding ? avoid : std::span<const PlacedLabel>(output.first(count)));
         };
         for (std::size_t form = label.longest; form <= label.shorter.size(); ++form) {
-            auto placed = fit_label(camera, label, label_form(label, form), *index, measure,
-                                    context, blocked);
+            auto placed = fit_label(camera, candidates, label, label_form(label, form), *index,
+                                    measure, context, blocked);
             if (!placed)
                 continue;
             placed->form = static_cast<std::uint8_t>(form);

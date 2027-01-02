@@ -265,13 +265,16 @@ earlier cities stay. Generated `data/cities.gplc`: 323 cities, tiers 31, 47, 49 
 SHA-256 `d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed`. The command is the one above.
 
 **Classes from Natural Earth (2026-12-27, #38).** The same 323 cities, now with Natural Earth's own ranking as
-the size class instead of population tiers: 25, 42, 70 and 186 cities, 10,234 bytes, SHA-256
-`69c874db584ba4d53e38a3fbc2bf12cb1ad0c12becbc68970dbef77f954cb81e`. The rank is `MIN_ZOOM` in Natural Earth 1:10m
+the size class instead of population tiers: 26, 42, 69 and 186 cities, 10,234 bytes, SHA-256
+`532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1`. The rank is `MIN_ZOOM` in Natural Earth 1:10m
 populated places 5.1.2 (public domain; https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip,
 2,811,199 bytes, SHA-256 `cd149186f03d2603e0410da399b980a4357d0ac32d3a2305a49ed3dffcc41d7b`). It is copied to
 `data/city-classes.json` by `python3 tools/places-builder/rank_cities.py ne_10m_populated_places.zip`, and the
 city builder reads that file, so building the pack needs no archive. Names, coordinates and the choice of
 cities still come from Wikidata only. Thirteen cities have no confident match and go in the last class.
+One city takes another place's rank (owner, 2027-01-02): Natural Earth lists New Delhi (`MIN_ZOOM` 2.1) apart from
+Delhi (4.0), and the atlas shows only Delhi, so Delhi takes New Delhi's. That is `rank_as` in `data/city-curation.json`;
+`city-classes.json` keeps Delhi's own rank.
 
 **Population is used only for the one-million floor and the limit per country, and is not in the pack or on any card.** The figures
 are not comparable with each other:

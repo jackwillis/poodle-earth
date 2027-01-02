@@ -15,21 +15,22 @@ import hashlib,json
 # The bundled pack: the capped selection below, plus the reviewed additions (#429).
 pack=m.large_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert m.encode(pack,2)==(ROOT/'data/cities.gplc').read_bytes()
-assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[25,42,70,186]
-assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='69c874db584ba4d53e38a3fbc2bf12cb1ad0c12becbc68970dbef77f954cb81e'
+assert len(pack)==323 and [sum(r[4]==t for r in pack) for t in range(4)]==[26,42,69,186]
+assert hashlib.sha256(m.encode(pack,2)).hexdigest()=='532db28b161e0889557f03e31b050c5551e140725ca7825503e50b22cfbd20a1'
 # The capped selection: population >= 1,000,000, at most 30 per country, from the pinned large
 # snapshot. It is byte for byte the pack that shipped before the additions, so none was displaced.
 large=m.capped_source(ROOT/'data/wikidata-cities-large-20261102.json')
 assert 300<=len(large)<=500 and len(large)<=4096, len(large)
 assert hashlib.sha256(m.encode(large,2)).hexdigest()=='beda7b6ad31d5f3c6a851b1f14c472f27e24b6484fb7f9eb81b9dab0d7d2d475'
 assert len(large)==302 and [r[:4] for r in pack[:302]]==[r[:4] for r in large]
-# The classes come from Natural Earth's MIN_ZOOM and nothing else (#38). Population is only the floor.
+# The classes come from Natural Earth's MIN_ZOOM, with the one exception below (#38). Population is only the floor.
 classes_raw=(ROOT/'data'/m.CLASSES_NAME).read_bytes();classes=m.read_classes(classes_raw)
 assert [m.class_of(z) for z in (1.7,2.7,2.8,3.7,3.8,4.0,4.1,None)]==[0,0,1,1,2,2,3,3]
 shown={r[1]:r[4] for r in pack}
 assert {n:shown[n] for n in ('Cairo','Giza','New Cairo','Shobra Elkhema','Paris','Delhi','Shenzhen')}=={
-    'Cairo':0,'Giza':3,'New Cairo':3,'Shobra Elkhema':3,'Paris':0,'Delhi':2,'Shenzhen':3}
-assert {r[0]:(r[1],r[4]) for r in pack}==classes
+    'Cairo':0,'Giza':3,'New Cairo':3,'Shobra Elkhema':3,'Paris':0,'Delhi':0,'Shenzhen':3}
+# One reviewed exception: Delhi takes the rank of New Delhi, which the atlas does not show apart.
+assert {r[0]:(r[1],r[4]) for r in pack}=={**classes,1353:('Delhi',0)} and classes[1353]==('Delhi',2)
 def classes_stop(message,change):
     d=json.loads(classes_raw);change(d['cities'])
     try:m.with_classes(pack,m.read_classes(json.dumps(d).encode()))
@@ -224,6 +225,9 @@ file_stops('response',lambda d:at(d,'Q64').update(response='large'))
 file_stops('response',lambda d:at(d,'Q56037').update(response='include'))
 file_stops('expect',lambda d:at(d,'Q64')['expect'].pop('country'))
 file_stops('instead',lambda d:at(d,'Q56037').update(instead='Q56037'))
+file_stops('fields',lambda d:at(d,'Q56037').update(rank_as=at(d,'Q1353')['rank_as']))
+for bad_rank in (None,{'item':'Q987','name':'New Delhi'},{'item':'Q1353','name':'Delhi','min_zoom':2.1},{'item':'Q987','name':'New Delhi','min_zoom':'2'}):
+    file_stops('rank_as',lambda d:at(d,'Q1353').update(rank_as=bad_rank))
 file_stops('instead is excluded too',lambda d:at(d,'Q56037').update(instead='Q7473516'))
 for name in ('',' Madrid','Madrid city','x'*96,7):file_stops('name',lambda d:at(d,'Q116170766').update(name=name))
 file_stops('untransliterated',lambda d:at(d,'Q116170766').update(name='\u5317\u4eac'))
@@ -283,6 +287,8 @@ def renaming(label,name):
     return m.read_curation(json.dumps(d).encode())
 stops('name',renaming,'S\u00e3o Paulo','Sao Paulo')
 renaming('S\u00e3o Paulo','St Paul');renaming('\u5317\u4eac','Beijing')
+# A taken rank that leaves the city in its own class changes nothing.
+stops('Q1353: rank_as had no effect',m.with_classes,pack,classes,entry('Q1353',rank_as={'item':'Q987','name':'New Delhi','min_zoom':4.0}))
 # The build itself makes these checks.
 def build_stops(message,changed_entries,build=m.large_source,response='wikidata-cities-large-20261102.json'):
     kept=m.CURATION;m.CURATION=changed_entries

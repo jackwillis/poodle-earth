@@ -87,6 +87,15 @@ def rank(cities, places):
     return entries
 
 
+def check_taken_ranks(curation, places):
+    """A city that takes another place's rank in city-curation.json takes what the source says."""
+    for entry in curation.values():
+        taken = entry.get('rank_as')
+        if taken and [p['zoom'] for p in places if p['item'] == taken['item'] and
+                      taken['name'] in p['names']] != [taken['min_zoom']]:
+            raise ValueError(f"curation: {entry['item']}: rank_as does not match the source")
+
+
 def document(entries):
     head = {'format': 'Poodle Earth city classes, version 1',
             'made_by': 'tools/places-builder/rank_cities.py. Generated: a reviewed exception does not belong here.',
@@ -103,5 +112,7 @@ if __name__ == '__main__':
     parser.add_argument('source')
     parser.add_argument('--output', type=Path, default=ROOT / 'data/city-classes.json')
     args = parser.parse_args()
-    cities = load('places-builder/build_places.py').bundled_cities(LARGE)
-    args.output.write_text(document(rank(cities, read_places(args.source))), encoding='utf-8')
+    builder = load('places-builder/build_places.py')
+    places = read_places(args.source)
+    check_taken_ranks(builder.CURATION, places)
+    args.output.write_text(document(rank(builder.bundled_cities(LARGE), places)), encoding='utf-8')

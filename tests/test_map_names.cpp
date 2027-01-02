@@ -8,6 +8,7 @@
 #include "globe/embedded_places.hpp"
 #include "globe/map_names.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <string_view>
 using namespace globe;
 namespace {
@@ -59,6 +60,7 @@ int main() {
     };
     CHECK(std::count_if(country_names.begin(), country_names.end(),
                         [](const LabelCandidate& c) { return c.leading; }) == 36);
+    std::size_t leading_possible = 0, leading_lost = 0;
     std::size_t leading_named = 0, first_class_named = 0, shortened = 0, reserved_views = 0;
     std::vector<PlacedLabel> dots;
     for (const double radius : {192.0, 330.0, 560.0, 1400.0})
@@ -90,6 +92,19 @@ int main() {
                 CHECK(leaders(shown, frame.countries) == lead);
                 CHECK(std::equal(none.begin(), none.begin() + lead, shown.begin()));
                 leading_named += static_cast<std::size_t>(lead);
+                for (std::size_t i = 0; i < country_names.size(); ++i) {
+                    if (!country_names[i].leading)
+                        continue;
+                    const LabelCandidate one[] = {country_names[i]};
+                    PlacedLabel fit[1];
+                    if (place_labels(camera, one, measure, use(&faces, NameFace::country), fit) ==
+                        0)
+                        continue;
+                    ++leading_possible;
+                    leading_lost +=
+                        std::none_of(none.begin(), none.begin() + lead,
+                                     [&](const PlacedLabel& l) { return l.candidate == i; });
+                }
 
                 // A shorter form is written only where the ordinary name, at its own spot, would
                 // meet a dot or another name, or leave the globe.
@@ -135,6 +150,10 @@ int main() {
             }
     CHECK(leading_named > 1000 && first_class_named > 200 && shortened > 50);
     CHECK(reserved_views > 50);
+    // A dot or another name seldom leaves a leading country unnamed (#38). With only the four usual
+    // steps about one in six was.
+    std::printf("leading names left out: %zu of %zu\n", leading_lost, leading_possible);
+    CHECK(leading_possible > 1000 && leading_lost * 10 < leading_possible);
 
     // A held drag: a name may shorten but never lengthens again until release, and what the
     // released view shows does not depend on the drag. Without the limits some name would lengthen.

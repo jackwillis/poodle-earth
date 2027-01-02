@@ -19,11 +19,14 @@ remain under **Unreleased** until the release is published.
   answer a click. Find still lists every city, and the selected city keeps its dot, its pointer
   and first claim on a name at every zoom.
 - Which cities appear first follows Natural Earth's ranking instead of population, so a whole globe
-  shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
+  shows Paris, Delhi, New York and Cairo rather than several neighbouring cities in China and India.
 - Country names are no longer cut off at 32 a view. Libya, for example, went missing beside empty
   desert because 32 other countries had already been named.
-- Country and city names share the globe in one order: 36 leading countries, the 25 first-class
+- Country and city names share the globe in one order: 36 leading countries, the 26 first-class
   cities, the other countries, then the other cities. More cities are named on a whole globe.
+- The 36 leading countries are left unnamed less often because of a city's dot or another name. Such a
+  name looks for a free spot near its usual one, up to 20 pixels up, down and across, that is not nearer
+  another country. Japan stays named beside Tokyo.
 - A country whose name does not fit is written in a shorter reviewed form, if it has one, before it
   is left out: USA for United States, UK for United Kingdom. During a drag a name can become shorter
   but does not lengthen again until you let go.
