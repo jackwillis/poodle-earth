@@ -228,6 +228,9 @@ def main():
     expect(complete.replace(b'"timing_build":true', b'"timing_build":false'), 1,
            'not a timing build')
     expect(complete.replace(b'"timing_build":true,', b''), 0, 'timing build: not measured')
+    # Two builds of one revision differ only in this setting, so the report shows it.
+    expect(complete.replace(b'"timing_build":true,', b'"timing_build":true,"name_turns":"1,1,0",'), 0,
+           'Names by turns: 1,1,0')
 
     # Values the program cannot write: it has only whole numbers from zero, and one clock.
     expect(complete.replace(b'"names":14', b'"names":-14', 1), 1, 'line 2 has an impossible names: -14')

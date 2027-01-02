@@ -165,8 +165,9 @@ reached straight from their own coast, so that Lesotho is not named at sea. Over
 | `1:1` | 21.90 | 5.17 | 419 | 0.17 ms |
 | `1:1:all` | 21.58 | 6.04 | 387 | 0.19 ms |
 
-With `all`, 2,049 leading names are missing instead of 1,413. The time on a Mac is not measured; a held drag
-chooses names every fourth frame and would pay it there.
+With `all`, 2,049 leading names are missing instead of 1,413. The time on a Mac is not measured;
+[a model](../perf/name-turns-model-2027-01-02.md) predicts 6 to 18 ms for one choice on the G4. A held drag chooses
+names every fourth frame and would pay it there.
 
 Known gap: a leading country's name can keep a first-class city unnamed, its own capital included; the
 dot stays.

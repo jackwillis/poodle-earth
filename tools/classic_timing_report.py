@@ -336,6 +336,7 @@ def describe_launch(launch):
     return [
         f'- Build: `{field("revision")}` (version {field("version")}, '
         f'timing build: {field("timing_build")})',
+        *([f'- Names by turns: {launch["name_turns"]}'] if 'name_turns' in launch else []),
         f'- Mac OS {system_version(launch)}; screen {screen}; globe pane at launch {pane}',
         f'- Memory partition {field("partition_bytes", kb)}; free after start-up '
         f'{field("free_bytes", kb)}',
