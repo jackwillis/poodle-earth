@@ -271,7 +271,8 @@ int main(int argc, char** argv) {
         CHECK(text.find("\"toolbar_commands\": 3") != std::string::npos);
         // Nine before the pointing hand: it adds the changes into and out of a clickable state
         // (a selected country, a place under the pointer, measuring).
-        CHECK(text.find("\"cursor_changes\": 11") != std::string::npos);
+        // The first press is near a city too small for a dot at this zoom (#38), so no hand there.
+        CHECK(text.find("\"cursor_changes\": 10") != std::string::npos);
         CHECK(text.find("\"info_cards\": 2") != std::string::npos); // country card, then distance
         CHECK(text.find("\"info_scrolls\": 1") != std::string::npos);
         CHECK(text.find("\"units\": 1,") != std::string::npos);        // Imperial

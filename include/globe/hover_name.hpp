@@ -61,9 +61,9 @@ void note_drawn_cities(std::span<const LabelCandidate> candidates,
 
 // The city whose name a tooltip should give at `pointer`: the dot a click there would open (same
 // pick, so hover and click agree), unless its name is among `drawn`. Empty off the globe, while
-// measuring, and where no dot is.
+// measuring, and where no dot is. `selection` is the Model's.
 std::optional<std::uint32_t> hover_city(const Overlays& overlays, const Camera& camera,
                                         ScreenPoint pointer, std::span<const std::uint32_t> drawn,
-                                        bool measuring = false);
+                                        const Selection& selection = {}, bool measuring = false);
 
 } // namespace globe

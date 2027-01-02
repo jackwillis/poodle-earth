@@ -3,6 +3,7 @@
 #include "check.hpp"
 #include "globe/bytes.hpp"
 #include "globe/crc32.hpp"
+#include "globe/overlays.hpp"
 #include "globe/places.hpp"
 #include <algorithm>
 #include <fstream>
@@ -220,6 +221,67 @@ int main(int argc, char** argv) {
             CHECK(picked.empty());
         }
     }
+    // Dots, their label boxes and clicks follow one rule (#38), and the selected place is exempt.
+    const auto tiers = PlaceScene::create(*tiered); // Front is tier 0, Back tier 3
+    CHECK(tiers);
+    const auto far_side = make_camera({{0, 180}, 0, 50, 160, 120});
+    const auto far_near = make_camera({{0, 150}, 0, 600, 160, 120});
+    CHECK(far_side && far_near);
+    if (tiers && far_side && far_near) {
+        const auto painted = [&](const Camera& view, bool selected_dot) {
+            auto out = Framebuffer::create(160, 120);
+            CHECK(out);
+            std::size_t n = 0;
+            if (!out)
+                return n;
+            out->clear(0x1234);
+            tiers->draw(*out, view);
+            if (selected_dot)
+                tiers->draw_selected_dot(*out, view, 1);
+            for (int y = 0; y < 120; ++y)
+                for (int x = 0; x < 160; ++x)
+                    n += out->pixel(x, y) != 0x1234;
+            return n;
+        };
+        const auto spot =
+            to_screen(*far_side, to_camera_space(*far_side, to_unit_vector(tiered->point(1))));
+        CHECK(!tiers->marked(*far_side, 1) && tiers->marked(*far_side, 1, 1));
+        CHECK(tiers->marked(*far_side, 0) && tiers->marked(*far_near, 1));
+        CHECK(!tiers->marked(*far_near, 99) && !tiers->marked(*far_near, 99, 99));
+        CHECK(painted(*far_side, false) == 0 && painted(*far_side, true) == 25);
+        CHECK(painted(*far_near, false) == 25 && painted(*far_near, true) == 25);
+        CHECK(!tiers->pick(*far_side, spot) && tiers->pick(*far_side, spot, 6, 1) == 1);
+        tiers->dot_boxes(*far_side, dots);
+        CHECK(dots.empty());
+        tiers->dot_boxes(*far_side, dots, 1); // its dot and its pointer
+        CHECK(dots.size() == 2 && dots[0].candidate == 1 && dots[1].candidate == 1);
+        // It is named in the pass for its tier, before the others, though the zoom is too wide.
+        std::vector<LabelCandidate> picked;
+        select_place_labels(*tiered, labels, *far_side, picked);
+        CHECK(picked.empty());
+        select_place_labels(*tiered, labels, *far_side, picked, 0, kLastPlaceTier, 1);
+        CHECK(picked.size() == 1 && picked[0].source == 1 &&
+              picked[0].priority == kSelectedPlacePriority);
+        select_place_labels(*tiered, labels, *far_side, picked, 0, kLastLargeCityTier, 1);
+        CHECK(picked.empty());
+        // The overlay adds the dot when the frame is settled, and only the pointer in quick frames.
+        Overlays overlays;
+        overlays.attach(nullptr, nullptr, &*tiered, &*tiers);
+        auto frame = Framebuffer::create(160, 120);
+        CHECK(frame);
+        if (frame) {
+            frame->clear(0x1234);
+            const int x = static_cast<int>(spot.x + 0.5), y = static_cast<int>(spot.y + 0.5);
+            const Selection back{Selection::Kind::Place, 1};
+            const auto* settled = overlays.compose(*frame, *far_side, 0, false, back);
+            CHECK(settled && settled->pixel(x, y) == 0xffff);
+            const auto* quick = overlays.compose(*frame, *far_side, 0, true, back);
+            CHECK(quick && quick->pixel(x, y) == 0x1234);
+        }
+    }
+    // A pack without tiers has no classes to go by, so every place keeps its dot (the first checks
+    // in this file draw one on a whole globe).
+    CHECK(!data->has_tiers() && scene->marked(*camera, 0));
     const auto step = [](double radius) {
         return max_place_tier(*make_camera({{0, 0}, 0, radius, 100, 100}));
     };

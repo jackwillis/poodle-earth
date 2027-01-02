@@ -115,7 +115,7 @@ bounds; use the acceptance and limitations record above for v0.1.2 status.
 ## City names (#219)
 
 **View → City Names** (Classic) and the X11 tools window's second toggle draw city names beside
-their dots on settled frames, after the country names. Country names are bold and city names plain,
+their dots on settled frames. Country names are bold and city names plain,
 both in the same family (X11 uses the bold Helvetica XLFD when the server has it). Country names
 also duck the city dots: a centred label that would cover a dot tries one step up, down, right or
 left, in that order, and is omitted if no step fits clear of dots and other labels. A step is half
@@ -127,6 +127,25 @@ the same placer in a second call that treats the country labels as already taken
 covers a country name. A city label sits four pixels right of its dot and keeps two pixels from
 every other label.
 
+**Order and shorter names (#38, #342).** Names claim their space in one sweep: the leading countries
+(Natural Earth LABELRANK 2, 36 of them), the first-class cities (25 in the present pack), the other
+countries by rank, then the other cities. There are no weights. The inputs are the rank limit and the
+names in `data/country-map-names.json`, and the city classes in `data/city-classes.json`.
+`place_map_names` (`include/globe/map_names.hpp`) decides the order for both front ends.
+
+- A country whose ordinary name fits neither at its anchor nor one step aside is tried in its reviewed
+  shorter forms, longest first, before the sweep goes on. `PlacedLabel::form` says which was placed,
+  and the front end draws that one. Nothing is abbreviated by rule.
+- A held drag draws no city names but keeps the first-class cities' space free. Its first frame has the
+  country names of the settled view. After that a name may become shorter but not longer until release
+  (`hold_name_forms`), so it cannot switch back and forth.
+- A settled view depends only on its own camera, window, fonts, name settings and selected city, never
+  on the drag before it.
+- The map name is not the name on the card, in Find or under the pointer; those use the pack's name.
+
+Known gaps: a city's dot can keep a leading country unnamed on a whole globe (Germany, behind
+Berlin's), and a leading country's name can keep its own capital unnamed.
+
 The pointer at a selected city (#394) counts as one more box that country names duck, so choosing a
 city can move or drop the name that would cover it. City names do not avoid it, which leaves some
 known limits in crowded places. A neighbour's name can cover part of the pointer: "Beijing" lies
@@ -136,8 +155,8 @@ pointer can also cover the dot of a city a few pixels above the selected one. Du
 frames between two selections, a country name moving with the globe can pass over the pointer until
 the next selection. The card names the selected city.
 
-Which cities appear depends on zoom. GPLC v2 stores a population tier per city (0 is 10 million or
-more, then 5 million, 2.5 million, and the rest; see [place-format.md](../place-format.md)).
+Which cities appear depends on zoom. GPLC v2 stores a tier per city, 0 to 3, taken from Natural
+Earth's ranking (see [place-format.md](../place-format.md)). The dot and its click target follow the same rule.
 `max_place_tier` takes the radius as a fraction of the shorter window side: under 0.8 only tier 0,
 under 1.4 up to tier 1, under 2.6 up to tier 2, then all four. A whole globe is about 0.4, so it
 names only the largest cities. The thresholds are first guesses for the owner to judge on the G4.

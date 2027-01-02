@@ -14,6 +14,19 @@ remain under **Unreleased** until the release is published.
   that has the character. A letter or arrow pressed with Ctrl, Alt or Super no longer
   acts as the plain key. In Find, no key does with them what it does alone: Alt-Return
   does not choose a place and Ctrl-Escape does not close Find.
+- City dots follow the zoom, as city names already did: a whole globe shows only the largest
+  cities, and smaller ones appear closer in. Hidden dots no longer crowd out country names or
+  answer a click. Find still lists every city, and the selected city keeps its dot, its pointer
+  and first claim on a name at every zoom.
+- Which cities appear first follows Natural Earth's ranking instead of population, so a whole globe
+  shows Paris, New York and Cairo rather than several neighbouring cities in China and India.
+- Country names are no longer cut off at 32 a view. Libya, for example, went missing beside empty
+  desert because 32 other countries had already been named.
+- Country and city names share the globe in one order: 36 leading countries, the 25 first-class
+  cities, the other countries, then the other cities. More cities are named on a whole globe.
+- A country whose name does not fit is written in a shorter reviewed form, if it has one, before it
+  is left out: USA for United States, UK for United Kingdom. During a drag a name can become shorter
+  but does not lengthen again until you let go.
 
 ## 0.1.6 — 2026-12-27
 

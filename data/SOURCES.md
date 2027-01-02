@@ -116,6 +116,14 @@ python3 tools/country-builder/build_countries.py ne_110m_admin_0_countries.zip d
   --facts data/country-facts-review.json src/data/country_facts.inc
 ```
 
+Country names on the map (2026-12-28, #342): `src/data/country_map_names.inc` is generated from the same
+ZIP and `data/country-map-names.json`. Each entry gives a country's ordinary name for the map and the
+shorter names to try when it does not fit, each with the Natural Earth field or the issue it comes from.
+The build stops when an entry does not match its record, when a name differs from its named field, or
+when a name also occurs in another country's names and the entry does not say why it may be used.
+Formal names and search aliases are recorded there for review and are not in the app. Add
+`--map-names data/country-map-names.json src/data/country_map_names.inc` to the command above.
+
 ## City starter snapshot (retrieved 2026-11-01)
 
 Wikidata Query Service: https://query.wikidata.org/sparql ; exact query in
@@ -256,7 +264,16 @@ The additions pass the one-million floor and are added after the selection, outs
 earlier cities stay. Generated `data/cities.gplc`: 323 cities, tiers 31, 47, 49 and 196, 10,234 bytes,
 SHA-256 `d84f46a4a1b53daa30fa1f4cbe96fbeed12f3c552cd491c18946a43622cd13ed`. The command is the one above.
 
-**Population is used only to choose the size tier, and is not in the pack or on any card.** The figures
+**Classes from Natural Earth (2026-12-27, #38).** The same 323 cities, now with Natural Earth's own ranking as
+the size class instead of population tiers: 25, 42, 70 and 186 cities, 10,234 bytes, SHA-256
+`69c874db584ba4d53e38a3fbc2bf12cb1ad0c12becbc68970dbef77f954cb81e`. The rank is `MIN_ZOOM` in Natural Earth 1:10m
+populated places 5.1.2 (public domain; https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip,
+2,811,199 bytes, SHA-256 `cd149186f03d2603e0410da399b980a4357d0ac32d3a2305a49ed3dffcc41d7b`). It is copied to
+`data/city-classes.json` by `python3 tools/places-builder/rank_cities.py ne_10m_populated_places.zip`, and the
+city builder reads that file, so building the pack needs no archive. Names, coordinates and the choice of
+cities still come from Wikidata only. Thirteen cities have no confident match and go in the last class.
+
+**Population is used only for the one-million floor and the limit per country, and is not in the pack or on any card.** The figures
 are not comparable with each other:
 
 - **Reference years run from 2011 to 2026:** 2011 Kolkata; 2015 Ulaanbaatar (the statement Wikidata
@@ -276,8 +293,8 @@ Amsterdam, Athens, Lisbon, Washington and San Francisco are under the floor.
 `data/city-curation.json` lists every exclusion, display name and addition described in the sections above,
 27 entries, each with its reason, where it was decided, and the label and country that the retained response
 gives. They were constants in the builder before; the pack is unchanged, byte for byte. The population
-floor, the limit per country and the tier floors are rules, not decisions about one city, and stay in the
-builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and
+floor, the limit per country and the cuts between classes are rules, not decisions about one city, and stay
+in the builder. An entry is not a source: the retained responses remain the only origin of names, coordinates and
 populations, except for the shown name of a renamed city.
 
 A change to this file or to a pack should show its geographic effect in words, not only as a binary

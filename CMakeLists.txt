@@ -46,6 +46,7 @@ add_library(globe_core
   src/render/render.cpp
   src/render/terrain.cpp
   src/render/places.cpp
+  src/render/map_names.cpp
   src/render/highlight.cpp
   src/render/daynight.cpp
   src/render/measure.cpp
@@ -257,6 +258,7 @@ if(GLOBE_BUILD_TESTS)
       label_cache
       label_layout
       looks
+      map_names
       measure
       menus
       overlays
@@ -280,6 +282,7 @@ if(GLOBE_BUILD_TESTS)
     add_test(NAME ${name} COMMAND test_${name} ${CMAKE_SOURCE_DIR})
     set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  target_link_libraries(test_map_names PRIVATE globe_embedded_places globe_embedded_countries)
   # The terrain program's ocean-skip comparisons take most of its time, so CTest runs its groups
   # separately (`ctest -R '^terrain'` runs them all; the program with no group runs them all too).
   add_executable(test_terrain tests/test_terrain.cpp)
