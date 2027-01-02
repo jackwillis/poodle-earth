@@ -45,6 +45,13 @@ struct LabelPlacement {
     std::optional<LabelPlacementKey> key;
     std::size_t countries = 0, large_cities = 0, small_cities = 0;
     bool valid_for(const LabelPlacementKey& k) const { return key && *key == k; }
+    // Whether these names may stay up as they are over a redraw of the same view: there are some,
+    // none is of a kind the reader has turned off, and the fonts are the ones they were placed in.
+    bool still_wanted(bool country_names, bool city_names, std::uint32_t fonts) const {
+        return key && countries + large_cities + small_cities != 0 && key->fonts == fonts &&
+               (countries == 0 || country_names) &&
+               (large_cities + small_cities == 0 || city_names);
+    }
     void clear() { *this = {}; }
 };
 

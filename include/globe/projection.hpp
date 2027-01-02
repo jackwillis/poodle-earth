@@ -63,6 +63,10 @@ std::optional<CenterScaleBar> center_scale_bar(double radius_px, int max_width_p
 // True if both cameras show the same view of the globe at the same viewport and center, at any
 // radius: only the zoom differs.
 bool same_orientation(const Camera& a, const Camera& b);
+// The same orientation at the same zoom: everything on the globe projects to the same pixels.
+inline bool same_projection(const Camera& a, const Camera& b) {
+    return a.radius_px == b.radius_px && same_orientation(a, b);
+}
 
 // Fails (nullopt) on non-finite values, non-positive radius or out-of-range viewport size.
 std::optional<Camera> make_camera(const CameraParams& params);

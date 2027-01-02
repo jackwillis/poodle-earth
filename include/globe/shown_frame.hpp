@@ -30,14 +30,28 @@ bool country_labels_during_drag(const Model& model);
 // plus the first refinement band. A release that moved the view adds one to the generation
 // without moving the camera, so the kept names still fit the view they are drawn on. Any later
 // generation change (a new view, a resize, cancelled work) drops them, as do a new drag and the
-// first presentation that may draw labels_ready() labels.
+// first presentation that may draw labels_ready() labels. redrawn() keeps names, of cities too,
+// over a new generation of the same view in the same way.
 class ReleasedDragNames {
   public:
     // After update() has applied a PointerUp. `shown`: the drag's last frame showed country names.
     void released(const Model& model, bool shown) {
         generation_ = shown ? std::optional<std::uint64_t>(model.generation) : std::nullopt;
     }
-    // True while the front end should draw the drag's names instead of placing new ones.
+    // Before update(): the names placed for generation `placed` are on screen for the model's view.
+    bool up(const Model& model, std::optional<std::uint64_t> placed) const {
+        return placed && (keep(model) || (labels_ready(model) && *placed == model.generation));
+    }
+    // After update() has applied any other message. A new generation can show the view it already
+    // showed: the graticule, the borders or the look changed, or finer terrain arrived. Every name
+    // still stands where it would be placed again, so names that were `up` stay. `before` is the
+    // camera and `generation` the generation from before the message.
+    void redrawn(const Model& model, const Camera& before, std::uint64_t generation, bool up) {
+        if (up && model.generation != generation && !presentation_held(model) &&
+            same_projection(model.camera, before))
+            generation_ = model.generation;
+    }
+    // True while the front end should draw the names it has instead of placing new ones.
     bool keep(const Model& model) const;
     void drop() { generation_.reset(); }
 

@@ -142,6 +142,31 @@ int main() {
         released.released(m, false);
         CHECK(!released.keep(m));
 
+        // A redraw of the same view keeps names that were up, also twice in a row; names that were
+        // not up, or were placed for another view, are not brought back.
+        {
+            std::uint64_t u = 0;
+            Model v = two_level_model(u);
+            settle(v, u);
+            ReleasedDragNames names;
+            const auto toggle = [&](Command command, std::optional<std::uint64_t> placed) {
+                const auto camera = v.camera;
+                const auto generation = v.generation;
+                const bool up = names.up(v, placed);
+                (void)update(v, CommandIssued{u += 5, command});
+                names.redrawn(v, camera, generation, up);
+                return up;
+            };
+            const auto placed = v.generation;
+            CHECK(!names.up(v, std::nullopt) && !names.up(v, placed - 1));
+            CHECK(toggle(Command::ToggleBorders, placed));
+            CHECK(v.generation == placed + 1 && !labels_ready(v) && names.keep(v));
+            CHECK(toggle(Command::CycleStyle, placed) && names.keep(v));
+            CHECK(!toggle(Command::ToggleDragMode, placed + 1) || names.keep(v)); // nothing redrawn
+            CHECK(toggle(Command::Left, placed) && !names.keep(v));
+            CHECK(!toggle(Command::ToggleBorders, placed) && !names.keep(v));
+        }
+
         // A new drag takes over from kept names, and drop() forgets them.
         released.released(m, true);
         CHECK(released.keep(m));
