@@ -2,8 +2,17 @@
 
 For [#38](https://github.com/jackwillis/poodle-earth/issues/38), [#342](https://github.com/jackwillis/poodle-earth/issues/342),
 [#151](https://github.com/jackwillis/poodle-earth/issues/151), [#92](https://github.com/jackwillis/poodle-earth/issues/92) and
-[#53](https://github.com/jackwillis/poodle-earth/issues/53). **Nothing here is approved, and nothing here changes a pack or the program.** It gathers what is ready
-for the owner's judgement and adds a recommendation to each part. Recommendations are an agent's opinion.
+[#53](https://github.com/jackwillis/poodle-earth/issues/53). It gathers what was ready for the owner's judgement and adds a
+recommendation to each part. Recommendations are an agent's opinion. This page changes no pack and no program.
+
+**Owner decisions, 2027-01-02:**
+
+- Country names: all 20, including CAR, DRC, PNG and NZ.
+- Capitals: the 61 ordinary rows, each after its second-source check. The 15 special rows are not approved.
+- Lake shores: next, with the 44 lakes of `MIN_ZOOM` 2.0 or less.
+- Rivers: rank 4, when their turn comes.
+- Sea names: yes, and Natural Earth's marine areas are approved as a source.
+- Still open: the contested sea names and the Southern Ocean.
 
 ## Country names
 
